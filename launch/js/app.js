@@ -150,7 +150,7 @@
   // Account menu
   const dd = $('#acctdd'), ab = $('#acctbtn');
   const menu = (on) => { dd.hidden = !on; ab.setAttribute('aria-expanded', on); };
-  ab.onclick = (e) => { e.stopPropagation(); menu(dd.hidden); };
+  ab.onclick = (e) => { e.stopPropagation(); const on = dd.hidden; if (on) { const x = $('#invbox'), y = $('#invbtn'); if (x && !x.hidden) { x.hidden = true; y && y.setAttribute('aria-expanded', false); } } menu(on); };   // one menu at a time: opening this one closes the invite box
   document.addEventListener('click', (e) => { if (!dd.hidden && (!e.target.closest('#acctdd') || e.target.closest('a'))) menu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
   // Invite friends: the gift button and its small box (desktop only; phones use the "Invite friends" line of the menu)
@@ -162,18 +162,20 @@
     if (!error && data && data.status === 'ok') INVD = data;
     return INVD;
   };
-  const copyBtn = (btn, input) => {
+  const copyBtn = (btn, input, done) => {
     btn.onclick = async () => {
       const t = input.value; if (!t) return;
       try { await navigator.clipboard.writeText(t); } catch (_) { input.select(); document.execCommand && document.execCommand('copy'); }
       const was = btn.textContent; btn.textContent = C.copy.site.invite.copied; setTimeout(() => { btn.textContent = was; }, 1500);
+      if (done) setTimeout(done, 1000);
     };
   };
   const ib = $('#invbtn'), ibox = $('#invbox');
   if (ib && ibox) {
     const box = (on) => { ibox.hidden = !on; ib.setAttribute('aria-expanded', on); };
-    ib.onclick = async (e) => { e.stopPropagation(); const on = ibox.hidden; box(on); if (on) { const d = await myInvite(); if (d) $('#invlink').value = inviteUrl(d.code); } };
-    copyBtn($('#invcopy'), $('#invlink'));
+    ib.onclick = async (e) => { e.stopPropagation(); const on = ibox.hidden; if (on) menu(false); box(on);   // one menu at a time
+      if (on) { const d = await myInvite(); if (d) $('#invlink').value = inviteUrl(d.code); } };
+    copyBtn($('#invcopy'), $('#invlink'), () => box(false));   // the header box says "Copied" and closes itself a second later
     document.addEventListener('click', (e) => { if (!ibox.hidden && !e.target.closest('#invw')) box(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') box(false); });
   }
