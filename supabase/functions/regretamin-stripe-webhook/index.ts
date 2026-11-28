@@ -12,6 +12,19 @@ const admin = paidAdmin();
 // Checks per month. Plans sold now (Pre-seed, Seed, Incubator) are made by create-checkout as kind "custom" (below); the keys here are only the retired Starter/Pro plans, kept so their invoices still grant credits. Code-unlocked plans have kind "custom" with checks in subscription metadata (set by create-checkout).
 // Yearly-billed plans are refilled monthly by the DB job refill_yearly_checks(); monthly ones by each paid invoice.
 const PLAN: Record<string, number> = { m10: 10, m30: 30, y10: 10, y30: 30 };
+// Invite friends (28 Nov 2026): a friend's first real payment unlocks 5 more invites for whoever invited them, once per friend (the database keeps invites.paid_at, so a
+// repeated or retried event changes nothing). "Real" = live mode, money actually paid (not a free or 100%-off invoice) and not the owner-only $1 test ("Test $1").
+// Like payment recording, this extra never fails the webhook: a database error is logged with the invoice or session id and the event still answers 200,
+// so Stripe does not retry for days or switch the endpoint off (which would stop credits for everyone).
+async function friendPaid(uid: string, live: boolean, paidCents: number | null | undefined, name: string | null | undefined, ref: string): Promise<void> {
+  if (!live || !uid || !(Number(paidCents) > 0) || name === "Test $1") return;
+  try {
+    const { error } = await admin.rpc("invite_friend_paid", { p_user: uid });
+    if (error) console.error("invite_friend_paid failed", ref, error.message);
+  } catch (e) {
+    console.error("invite_friend_paid threw", ref, String(e));
+  }
+}
 const monthLater = (t: number) => { const d = new Date(t * 1000); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString(); };
 // Admin analytics (28 Nov 2026): every real payment is also written to `payments` (amount in cents, livemode, test-sale flag).
 // Added after the credits are granted and never changes them; the database ignores a repeat of the same invoice or session.
@@ -52,6 +65,7 @@ Deno.serve(async (req) => {
         if (paid) await recordPayment({ p_user: uid, p_amount: s.amount_total ?? 0, p_currency: s.currency, p_description: s.metadata.name || "Single check",
           p_invoice: null, p_session: s.id, p_receipt: null, p_customer: s.customer as string | null, p_sub: null, p_live: ev.livemode,
           p_test_sale: s.metadata.name === "Test $1" });
+        await friendPaid(uid, ev.livemode, s.amount_total, s.metadata?.name, s.id);
       }
     }
     if (s.mode === "subscription" && paid && !s.metadata?.user_id) {
@@ -89,6 +103,7 @@ Deno.serve(async (req) => {
       await recordPayment({ p_user: uid, p_amount: inv.amount_paid, p_currency: inv.currency, p_description: sub.metadata.name || String(kind),
         p_invoice: inv.id, p_session: null, p_receipt: inv.hosted_invoice_url ?? null, p_customer: sub.customer as string, p_sub: sub.id,
         p_live: ev.livemode, p_test_sale: false });
+      await friendPaid(uid, ev.livemode, inv.amount_paid, sub.metadata?.name, inv.id);
     }
   }
   if (ev.type === "customer.subscription.updated") {

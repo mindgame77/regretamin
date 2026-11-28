@@ -12,6 +12,16 @@
   // Close any popup with x, Esc or a click on the backdrop
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.ov:not([hidden])').forEach(closeOv); });
   document.addEventListener('mousedown', (e) => { if (e.target.classList && e.target.classList.contains('ov')) closeOv(e.target); });
+  // Invite friends (founder, 28 Nov 2026): /i/<code> sends the visitor here as /?i=CODE. The code is kept in this browser until the friend's first
+  // sign-in, when redeem_invite() (database) decides whether it counts and adds the credits. Nothing is added by this page.
+  const INV = 'regretamin.invite';
+  (() => {
+    const q = new URLSearchParams(location.search), c = (q.get('i') || '').toUpperCase();
+    if (!q.has('i')) return;
+    if (/^[A-Z0-9]{4,12}$/.test(c)) { window.REGRET_INVITE_LANDING = c; try { localStorage.setItem(INV, JSON.stringify({ c, t: Date.now() })); } catch (_) { /* private mode */ } }
+    q.delete('i'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  })();
+  const invCode = () => { try { const v = JSON.parse(localStorage.getItem(INV) || 'null'); return v && Date.now() - v.t < 30 * 864e5 ? v.c : ''; } catch (_) { return ''; } };
   const PEND = 'regretamin.pendingBuy';
   const setPend = (k, code) => localStorage.setItem(PEND, JSON.stringify({ k, code, t: Date.now() }));
   const clearPend = () => localStorage.removeItem(PEND);
@@ -51,9 +61,16 @@
     const s = $('#sus'); if (s) s.textContent = inn ? SU.sign_sub : SU.sub;
     const a = $('#sufootnew'), b = $('#sufootin'); if (a) a.hidden = inn; if (b) b.hidden = !inn;
     const sg = $('#signup'); if (sg) sg.classList.remove('buy');
+    const iv = !inn && !!invCode() && !!SU.invited_title;   // a friend's link: "A friend invited you." and +50
+    card.classList.toggle('invited', iv);
+    if (iv) {
+      if (h) h.textContent = SU.invited_title; if (s) s.textContent = SU.invited_sub;
+      const bb = card.querySelector('.sg4 b'); if (bb) bb.textContent = SU.invited_badge;
+    } else { const bb = card.querySelector('.sg4 b'); if (bb && bb.textContent === SU.invited_badge) bb.textContent = '+4'; }
   }
   const sul = (id, mode) => { const b = document.getElementById(id); if (b) b.onclick = (e) => { e.preventDefault(); signupMode(mode); }; };
   sul('sulinkin', 'in'); sul('sulinknew', 'new');
+  if (invCode() && window.REGRET_AU === undefined && document.getElementById('signup')) setTimeout(() => { signupMode('new'); open('signup'); }, 0);   // arrived from a friend's link, not signed in
   // Stripe billing portal (Account "Manage" and the "You already have a plan" link); out = element for the failure message
   async function portal(out) {
     out.textContent = '';
@@ -76,7 +93,7 @@
   // Header auth state: the inline <head> script set html.au-in / html.au-out / html.au-wait from the cached Supabase session in
   // localStorage, so the first frame already shows the account button (or Sign in), never a Sign in flash. hdr() sets the real state.
   const hdr = (signedIn, email) => {
-    $('#signin').hidden = signedIn; $('#acct').hidden = !signedIn;
+    $('#signin').hidden = signedIn; $('#acct').hidden = !signedIn; { const w = $('#invw'); if (w) w.hidden = !signedIn; }
     if (signedIn && email && !$('#av').textContent) $('#av').textContent = email[0].toUpperCase();
     const root = document.documentElement.classList;
     root.remove('au-in', 'au-out', 'au-wait');
@@ -128,7 +145,7 @@
     $('#ddplan').textContent = P ? fmt(T.plan_menu, { name: P.name, n: P.checks }) : T.plan_free;
     $('#ddleft').textContent = leftOf(ACCT);
     document.querySelectorAll('[data-in]').forEach(x => x.hidden = false);
-    if ($('#account')) await paintAccount(); if ($('#mychecks')) await paintMyChecks(); if ($('#myfirms')) await paintMyFirms(); if ($('#myscore')) await paintMyScore();
+    if ($('#account')) await paintAccount(); if ($('#mychecks')) await paintMyChecks(); if ($('#myfirms')) await paintMyFirms(); if ($('#myscore')) await paintMyScore(); if ($('#myinvite')) await paintInvite();
   }
   // Account menu
   const dd = $('#acctdd'), ab = $('#acctbtn');
@@ -136,6 +153,56 @@
   ab.onclick = (e) => { e.stopPropagation(); menu(dd.hidden); };
   document.addEventListener('click', (e) => { if (!dd.hidden && (!e.target.closest('#acctdd') || e.target.closest('a'))) menu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+  // Invite friends: the gift button and its small box (desktop only; phones use the "Invite friends" line of the menu)
+  const inviteUrl = (code) => 'https://regretamin.com/i/' + code;
+  let INVD = null;
+  const myInvite = async (fresh) => {
+    if (INVD && !fresh) return INVD;
+    const { data, error } = await sb.rpc('my_invite');
+    if (!error && data && data.status === 'ok') INVD = data;
+    return INVD;
+  };
+  const copyBtn = (btn, input) => {
+    btn.onclick = async () => {
+      const t = input.value; if (!t) return;
+      try { await navigator.clipboard.writeText(t); } catch (_) { input.select(); document.execCommand && document.execCommand('copy'); }
+      const was = btn.textContent; btn.textContent = C.copy.site.invite.copied; setTimeout(() => { btn.textContent = was; }, 1500);
+    };
+  };
+  const ib = $('#invbtn'), ibox = $('#invbox');
+  if (ib && ibox) {
+    const box = (on) => { ibox.hidden = !on; ib.setAttribute('aria-expanded', on); };
+    ib.onclick = async (e) => { e.stopPropagation(); const on = ibox.hidden; box(on); if (on) { const d = await myInvite(); if (d) $('#invlink').value = inviteUrl(d.code); } };
+    copyBtn($('#invcopy'), $('#invlink'));
+    document.addEventListener('click', (e) => { if (!ibox.hidden && !e.target.closest('#invw')) box(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') box(false); });
+  }
+  async function paintInvite() {
+    const d = await myInvite(true); if (!d) return;
+    $('#ivlink').value = inviteUrl(d.code); copyBtn($('#ivcopy'), $('#ivlink'));
+    $('#ivn').textContent = d.used + ' of ' + d.limit;
+    const left = Math.max(0, d.limit - d.used), p = document.querySelector('#myinvite [data-s="1"]');
+    if (p) p.textContent = 'You have ' + d.limit + ' invites' + (d.used ? ', ' + left + ' left.' : '.');
+    $('#ivlist').innerHTML = d.emails.length ? d.emails.map(e => '<div>' + esc(e) + '</div>').join('') : '<div class="none">' + esc(C.copy.site.invite.none) + '</div>';
+  }
+  // The code kept from a friend's link is handed to the database once, at the first sign-in of a new account.
+  let REDEEMING = false;
+  async function redeemInvite(session) {
+    // A friend's code is kept in this browser; when the email link opens in another browser it is not, so a brand-new account asks once
+    // without one and the database uses the code the account was created with (sent along with the magic link).
+    const c = invCode(), u = session && session.user;
+    const fresh = !!u && Date.now() - Date.parse(u.created_at) < 48 * 36e5;
+    let tried = ''; try { tried = localStorage.getItem('regretamin.invtried') || ''; } catch (_) {}
+    if ((!c && !(fresh && tried !== u.id)) || REDEEMING || !sb) return;
+    REDEEMING = true;
+    try {
+      const { data, error } = await sb.rpc('redeem_invite', { p_code: c || null });
+      if (error) return;   // network or server trouble: keep the code and try at the next sign-in
+      localStorage.removeItem(INV);
+      if (u) { try { localStorage.setItem('regretamin.invtried', u.id); } catch (_) {} }
+      if (data && data.status === 'ok') { BAL_OK = null; INVD = null; PAINT_TRY = 0; setTimeout(paint, 0); }
+    } catch (_) { /* keep the code */ } finally { REDEEMING = false; }
+  }
   // Burger menu (phones): the panel holds the same links as the header
   const bg = $('#burger'), mpn = $('#mpn');
   if (bg && mpn) {
@@ -560,6 +627,7 @@
   if (sb) sb.auth.onAuthStateChange((ev, session) => {
     if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) { try { const r = JSON.parse(sessionStorage.getItem('rg_ret') || 'null'); sessionStorage.removeItem('rg_ret'); if (r && Date.now() - r.t < 600000 && typeof r.p === 'string' && /^\/vc\/[^/]+\/((?:full|checks)\/)?$/.test(r.p) && r.p !== location.pathname) { location.replace(location.origin + r.p); return; } } catch (x) {} }
     if (ev === 'SIGNED_IN' && session) setTimeout(() => { const sr = srcNow(); sb.rpc('note_signup_source', { p_src: sr.src || null, p_code: sr.code || null }).then(() => {}, () => {}); }, 0); // first sign-in of a new account only; the database ignores older accounts
+    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) setTimeout(() => redeemInvite(session), 0);
     if (ev === 'SIGNED_IN') setTimeout(() => { PAINT_TRY = 0; paint(); }, 0); // nothing transfers at sign-in: the account has its own 4
     else if ((ev === 'INITIAL_SESSION' || ev === 'TOKEN_REFRESHED') && session && !ACCT && !PAINT_TRY) setTimeout(() => { paint(); }, 0); // session became usable after the first paint
     if (ev === 'SIGNED_OUT') setTimeout(() => { PAINT_TRY = 0; ACCT = null; BAL_OK = null; paint(); }, 0);

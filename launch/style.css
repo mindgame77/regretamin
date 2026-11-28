@@ -2246,3 +2246,20 @@ body>nav .bg,.mpn{display:none}
 nav .logo .lg{display:flex;flex-direction:column;gap:3px}
 nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#586964;white-space:nowrap}
 @media (max-width:1000px){nav .logo .lgt{display:none}}
+
+/* ---------- Invite friends (founder, 28 Nov 2026): the gift button and small box in the header, the account page, the invited sign-up wording. */
+.ivw{position:relative;display:inline-flex;align-items:center}.ivw[hidden]{display:none}
+.ivb{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;border:1.5px solid #E2E7E5;background:#fff;color:#10201C;cursor:pointer;padding:0}
+.ivb:hover,.ivb[aria-expanded=true]{border-color:#10201C;background:#FDEBD9}
+.ivbox{position:absolute;right:0;top:50px;width:360px;max-width:calc(100vw - 24px);background:#fff;border:1.5px solid #10201C;border-radius:16px;padding:18px;box-shadow:0 12px 30px rgba(16,32,28,.14);z-index:60;text-align:left;white-space:normal}
+.ivbox[hidden]{display:none}.ivbox b{display:block;font-size:17px;font-weight:600}.ivbox p{margin:5px 0 12px;font-size:14px;line-height:1.4;color:#3B4A45}
+.ivl{display:flex;gap:8px}.ivlink{flex:1;min-width:0;height:46px;border:1.5px solid #10201C;border-radius:12px;padding:0 14px;font:400 14px 'Geist Mono',ui-monospace,monospace;color:#10201C;background:#fff}
+.ivcopy{height:46px;padding:0 20px;border-radius:12px;border:0;background:#10201C;color:#fff;font:600 15px 'Geist',sans-serif;white-space:nowrap;cursor:pointer}
+@media (max-width:640px){.ivw{display:none!important}}
+.iv{max-width:820px}.iv .ivh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px}.iv h1{margin:0}.iv .ivn{font-size:22px;font-weight:600}
+.iv .ivs{list-style:none;margin:18px 0 0;padding:18px;border:1.5px solid #E2E7E5;border-radius:16px;display:flex;flex-direction:column;gap:14px}
+.iv .ivs li{display:flex;gap:12px;align-items:flex-start}.iv .ivs li>span{flex:none;width:28px;height:28px;border:1.5px solid #10201C;border-radius:8px;display:flex;align-items:center;justify-content:center;font:600 13px 'Geist',sans-serif}
+.iv .ivs b{font-size:15px;font-weight:600}.iv .ivs p{margin:2px 0 0;font-size:14px;color:#3B4A45}
+.iv h2{margin:26px 0 8px;font-size:20px;font-weight:600}.iv .ivlist{border-top:1px solid #EEF1F0}.iv .ivlist div{padding:13px 0;border-bottom:1px solid #EEF1F0;font-size:15px;overflow-wrap:anywhere}.iv .ivlist .none{color:#586964}
+.sgcard.invited .sg4 b{font-size:28px;line-height:1;letter-spacing:0;padding:6px 10px;border-radius:8px;background:#F0861E;color:#10201C;font-weight:600}
+.sgcard.invited .sg4 span{display:none}

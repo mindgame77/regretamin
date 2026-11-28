@@ -42,7 +42,7 @@
   try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { ref = ''; }
   if (ref === location.hostname.replace(/^www\./, '')) ref = '';
   var src = (qs.get('utm_source') || ref || 'direct').toLowerCase();
-  var m = path.match(/^\/p\/([^/]+)/), code = (m && m[1]) || qs.get('invite') || qs.get('ref') || '';
+  var m = path.match(/^\/p\/([^/]+)/), code = (m && m[1]) || window.REGRET_INVITE_LANDING || qs.get('invite') || qs.get('ref') || '';
   // The source of this visit, for app.js to record at registration (kept in memory; stored in the browser only with consent).
   window.REGRET_SRC = { src: src, code: code };
   try { if (consent && !sessionStorage.getItem('rg.src')) sessionStorage.setItem('rg.src', JSON.stringify(window.REGRET_SRC)); } catch (e) { /* ignore */ }

@@ -79,6 +79,12 @@ GA_HEAD = ("<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLa
            f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA_ID}"></script>')
 
 
+# Our own stroke drawing of a gift (not an emoji), for the header's invite button (design: invite-friends, screen 4).
+GIFT = ('<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="8" width="18" height="4"></rect><path d="M5 12v9h14v-9"></path><path d="M12 8v13"></path>'
+        '<path d="M12 8c-1.5-3.5-6-3.5-6-1s3 1 6 1c3 0 6 1.5 6-1s-4.5-2.5-6 1"></path></svg>')
+
+
 def phone_menu(root, active):
     """Panel opened by the burger button on phones (css hides it on wider screens). Same links as the header, minus Pricing and the ids (ids stay on the real header)."""
     n = S['nav']
@@ -93,6 +99,8 @@ def page(path, body, root, title=S['brand'], company=False, active='', head='', 
     scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script>' if firms else '')
     nav = (f'<nav><a class="logo" href="{root}"><img src="{root}logo.svg" alt=""><span class="lg"><span>{S["brand"]}</span><span class="lgt">{S["brand_tag"]}</span></span></a><div class="r">'
            f'{nav_links(S, root, "main", active)}'
+           f'<span class="ivw" id="invw" hidden><button type="button" class="ivb" id="invbtn" aria-label="{S["invite"]["box_aria"]}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
+           f'<div class="ivbox" id="invbox" hidden><b>{S["invite"]["box_title"]}</b><p>{S["invite"]["box_text"]}</p><div class="ivl"><input class="ivlink" id="invlink" readonly aria-label="{S["invite"]["link_aria"]}"><button type="button" class="ivcopy" id="invcopy">{S["invite"]["copy"]}</button></div></div></span>'
            f'<span class="navr" id="acct" hidden><button type="button" class="ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="av" id="av"></span><span class="nm">{n["account_btn"]}</span></button>'
            f'<div class="dd" id="acctdd" hidden><div class="hd2"><div class="em" id="ddem"></div><div class="pl2" id="ddplan"></div><div class="bal"><span>{n["checks_left"]}</span><b id="ddleft"></b></div></div>'
            f'{nav_links(S, root, "account", active)}<a href="#" data-open="paywall">{n["buy_more"]}</a><div class="sep"></div><a class="so" href="#" id="signout">{n["sign_out"]}</a></div></span>'
