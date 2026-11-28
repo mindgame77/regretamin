@@ -85,7 +85,7 @@
       + `<div class="box"><h2>From visit to payment</h2><table>${fun}</table></div>`
       + `<div class="box"><h2>New registrations</h2>${table([['When'], ['Email'], ['From'], ['Invite'], ['Since']], reg, 'No new registrations in this period.')}</div>`
       + `<div class="box"><h2>New deck uploads</h2>${table([['When'], ['Email'], ['Deck'], ['Stage and field'], ['Deck score'], ['Verdict'], ['Full research']], decks, 'No decks in this period.')}</div>`
-      + `<div class="two gap"><div class="box"><h2>Registrations through an invite</h2>${table([['Invited by'], ['Who joined'], ['Credits', 1]], inv, 'No invites yet.')}</div>`
+      + `<div class="two gap"><div class="box"><h2>Registrations through an invite</h2>${table([['Invited by'], ['Who joined'], ['Credits each', 1]], inv, 'No invites yet.')}</div>`
       + `<div class="box"><h2>Firms people asked for</h2>${table([['Firm'], ['When'], ['By whom']], asks, 'Nobody asked for a firm in this period.')}</div></div>`
       + `<div class="two"><div class="box"><h2>Most opened firms</h2>${table([['Firm'], ['Opened', 1]], firms, 'No firm opened in this period.')}</div>`
       + `<div class="box"><h2>What it cost us</h2><table><tr><td>Pitch reports made</td><td class="n">${fmt(K.reports)}</td></tr><tr><td>Full researches</td><td class="n">${fmt(K.researches)}</td></tr>`
