@@ -172,3 +172,11 @@ def test_nobody_can_read_or_call_what_they_should_not():
             c.rollback(); c.close(); c = _conn(); u = _user(c, "x@example.com"); _as(c, u)
     finally:
         c.rollback(); c.close()
+
+
+def test_admin_report_keeps_the_analytics_fixes_and_reads_invites():
+    m = read('supabase', 'migrations', '20261128215644_admin_report_invites.sql')
+    assert "(path = '/' or path like '/map%')" in m and m.count('livemode is true and not') >= 4 and 'signup_source' in m   # PR 563 fixes kept
+    assert 'public.invites' in m and "'invite', (select ui.email" in m and "jsonb_build_array(0, 0)" not in m
+    nanon = read('supabase', 'migrations', '20261128215657_admin_report_no_anon.sql')
+    assert 'from anon' in nanon and 'to authenticated' in nanon
