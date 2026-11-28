@@ -15,9 +15,14 @@ const PLAN: Record<string, number> = { m10: 10, m30: 30, y10: 10, y30: 30 };
 const monthLater = (t: number) => { const d = new Date(t * 1000); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString(); };
 // Admin analytics (28 Nov 2026): every real payment is also written to `payments` (amount in cents, livemode, test-sale flag).
 // Added after the credits are granted and never changes them; the database ignores a repeat of the same invoice or session.
+// Analytics must never fail the webhook: a failure is logged and the event still answers 200, so Stripe does not retry or switch the endpoint off.
 async function recordPayment(a: Record<string, unknown>) {
-  const { error } = await admin.rpc("record_payment", a);
-  return !error;
+  try {
+    const { error } = await admin.rpc("record_payment", a);
+    if (error) console.error("record_payment failed", a.p_invoice ?? a.p_session, error.message);
+  } catch (e) {
+    console.error("record_payment threw", a.p_invoice ?? a.p_session, String(e));
+  }
 }
 Deno.serve(async (req) => {
   let ev: Stripe.Event | null = null;
@@ -44,9 +49,9 @@ Deno.serve(async (req) => {
         }
         const { error } = await admin.rpc("grant_checks", { p_user: uid, p_kind: "grant_single", p_amount: 1, p_event: guest ? s.id : ev.id, p_customer: s.customer as string | null });
         if (error) return new Response("db error", { status: 500 });
-        if (paid && !await recordPayment({ p_user: uid, p_amount: s.amount_total ?? 0, p_currency: s.currency, p_description: s.metadata.name || "Single check",
+        if (paid) await recordPayment({ p_user: uid, p_amount: s.amount_total ?? 0, p_currency: s.currency, p_description: s.metadata.name || "Single check",
           p_invoice: null, p_session: s.id, p_receipt: null, p_customer: s.customer as string | null, p_sub: null, p_live: ev.livemode,
-          p_test_sale: s.metadata.name === "Test $1" })) return new Response("db error", { status: 500 });
+          p_test_sale: s.metadata.name === "Test $1" });
       }
     }
     if (s.mode === "subscription" && paid && !s.metadata?.user_id) {
@@ -81,9 +86,9 @@ Deno.serve(async (req) => {
         p_plan: kind, p_period_end: new Date(sub.current_period_end * 1000).toISOString(), p_customer: sub.customer as string, p_sub: sub.id,
         p_monthly: n, p_next_refill: yearly ? monthLater(sub.current_period_start) : null, p_plan_name: sub.metadata.name ?? null });
       if (error) return new Response("db error", { status: 500 });
-      if (!await recordPayment({ p_user: uid, p_amount: inv.amount_paid, p_currency: inv.currency, p_description: sub.metadata.name || String(kind),
+      await recordPayment({ p_user: uid, p_amount: inv.amount_paid, p_currency: inv.currency, p_description: sub.metadata.name || String(kind),
         p_invoice: inv.id, p_session: null, p_receipt: inv.hosted_invoice_url ?? null, p_customer: sub.customer as string, p_sub: sub.id,
-        p_live: ev.livemode, p_test_sale: false })) return new Response("db error", { status: 500 });
+        p_live: ev.livemode, p_test_sale: false });
     }
   }
   if (ev.type === "customer.subscription.updated") {

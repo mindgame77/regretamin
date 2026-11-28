@@ -1,3 +1,4 @@
+import uuid
 """Admin analytics (28 Nov 2026, claude/plans/admin-analytics.md): the page is closed to everyone but admin accounts, the visitor door is capped,
 and every block of admin_report() answers on a small fixture. The first group needs no database; the second runs when DATABASE_URL is set."""
 import glob, json, os, re, subprocess, sys
@@ -76,7 +77,7 @@ def test_registration_source_and_payments_are_recorded_by_the_fixes():
     assert m.count('livemode is true and not') + m.count('livemode is true and not p.') >= 5 and m.count('not is_test_sale') + m.count('not p.is_test_sale') >= 5 and 'record_payment' in m
     assert 'grant execute on function public.record_payment' in m and 'to service_role' in m
     hook = read('supabase', 'functions', 'regretamin-stripe-webhook', 'index.ts')
-    assert hook.count('recordPayment(') == 3 and 'Test $1' in hook and 'p_live: ev.livemode' in hook
+    assert hook.count('recordPayment(') == 3 and 'if (!await recordPayment' not in hook and 'console.error("record_payment' in hook and 'Test $1' in hook and 'p_live: ev.livemode' in hook
     app = read('launch', 'js', 'app.js')
     assert 'note_signup_source' in app and 'data: { src:' in app
 
@@ -156,5 +157,24 @@ def test_every_block_answers_on_a_small_fixture_and_closes_to_non_admins():
         assert c.execute("select admin_report(7)").fetchone()[0] is None                                      # a signed-in non-admin gets nothing
         _as(c, None)
         assert c.execute("select admin_report(7)").fetchone()[0] is None                                      # so does a signed-out visitor
+    finally:
+        c.rollback(); c.close()
+
+
+def test_a_recorded_live_payment_reaches_the_funnel_and_the_persons_row():
+    c = _conn()
+    if c.execute("select to_regprocedure('public.record_payment(uuid,integer,text,text,text,text,text,text,text,boolean,boolean)')").fetchone()[0] is None:
+        c.close(); pytest.skip("fixes migration not in this database")
+    try:
+        u = str(uuid.uuid4())
+        c.execute("insert into auth.users (id, instance_id, aud, role, email, created_at) values (%s, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', %s, now())", (u, f"pay-{u}@example.com"))
+        if c.execute("select 1 from profiles where id = %s", (u,)).fetchone() is None:
+            pytest.skip("no profile row is made for a new user here")
+        c.execute("select record_payment(%s, 4900, 'usd', 'Pre-seed', 'in_t1', null, null, 'cus', 'sub', true, false)", (u,))
+        c.execute("select record_payment(%s, 100, 'usd', 'Test $1', null, 'cs_t1', null, 'cus', null, true, true)", (u,))
+        row = c.execute("select user_id = profile_id from payments where stripe_invoice_id = 'in_t1'").fetchone()
+        assert row[0] is True                                                 # user_id follows profile_id by itself
+        paid = c.execute("select count(distinct user_id), coalesce(sum(amount), 0) from payments where status = 'paid' and livemode is true and not is_test_sale and user_id = %s", (u,)).fetchone()
+        assert paid == (1, 4900)                                              # the funnel and the person row see it; the $1 test does not count
     finally:
         c.rollback(); c.close()
