@@ -6,7 +6,7 @@
   const host = document.getElementById('adm'), notfound = document.getElementById('adm404');
   if (!sb || !host) return;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const AMBER = '#C77700', INK = '#14112B';
+  const AMBER = '#C77700', INK = '#10201C';
   const MAPS = [['trends', 'Trends'], ['top', 'Top 100'], ['flow', 'Money flow'], ['founders', 'Founders'], ['pathfinders', 'Pathfinders']];
   let DAYS = 7, TOKEN = 0;
 
