@@ -65,9 +65,9 @@ def test_invite_link_function_only_redirects_with_a_valid_code():
 def test_webhook_only_counts_a_real_live_first_payment():
     ts = read('supabase', 'functions', 'regretamin-stripe-webhook', 'index.ts')
     fn = ts[ts.index('async function friendPaid'):ts.index('const monthLater')]
-    assert '!live' in fn and 'paidCents' in fn and '"Test $1"' in fn and 'invite_friend_paid' in fn and 'status: 500' in fn
+    assert '!live' in fn and 'paidCents' in fn and '"Test $1"' in fn and 'invite_friend_paid' in fn and 'status: 500' not in fn and 'console.error("invite_friend_paid' in fn   # never fails the webhook
     assert ts.count('friendPaid(') == 3                                                         # the definition and two calls
-    assert 'friendPaid(uid, ev.livemode, s.amount_total, s.metadata?.name)' in ts and 'friendPaid(uid, ev.livemode, inv.amount_paid, sub.metadata?.name)' in ts
+    assert 'friendPaid(uid, ev.livemode, s.amount_total, s.metadata?.name, s.id)' in ts and 'friendPaid(uid, ev.livemode, inv.amount_paid, sub.metadata?.name, inv.id)' in ts and 'if (bad) return bad' not in ts.replace('handlePastDue','')[ts.index('async function friendPaid'):ts.index('Deno.serve')]
     assert ts.index('"grant_checks"', ts.index('async function friendPaid')) < ts.index('friendPaid(uid, ev.livemode, s.amount_total')   # after the grant, never instead of it
 
 
@@ -180,3 +180,12 @@ def test_admin_report_keeps_the_analytics_fixes_and_reads_invites():
     assert 'public.invites' in m and "'invite', (select ui.email" in m and "jsonb_build_array(0, 0)" not in m
     nanon = read('supabase', 'migrations', '20261128215657_admin_report_no_anon.sql')
     assert 'from anon' in nanon and 'to authenticated' in nanon
+
+
+def test_invite_survives_the_email_link_opening_in_another_browser():
+    app = read('launch', 'js', 'app.js')
+    assert "p_code: c || null" in app and "regretamin.invtried" in app and "redeemInvite(session)" in app   # a new account asks once even with no stored code
+    m = read('supabase', 'migrations', '20261128221958_invite_friends_fallback_code.sql')
+    assert "raw_user_meta_data->>'code'" in m and "nullif(btrim(p_code), '')" in m
+    for check in ("'self'", "'already'", "'not_new'", "'full'", "invites where inviter_id"):   # every existing check is kept
+        assert check in m

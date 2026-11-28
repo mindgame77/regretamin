@@ -187,13 +187,19 @@
   }
   // The code kept from a friend's link is handed to the database once, at the first sign-in of a new account.
   let REDEEMING = false;
-  async function redeemInvite() {
-    const c = invCode(); if (!c || REDEEMING || !sb) return;
+  async function redeemInvite(session) {
+    // A friend's code is kept in this browser; when the email link opens in another browser it is not, so a brand-new account asks once
+    // without one and the database uses the code the account was created with (sent along with the magic link).
+    const c = invCode(), u = session && session.user;
+    const fresh = !!u && Date.now() - Date.parse(u.created_at) < 48 * 36e5;
+    let tried = ''; try { tried = localStorage.getItem('regretamin.invtried') || ''; } catch (_) {}
+    if ((!c && !(fresh && tried !== u.id)) || REDEEMING || !sb) return;
     REDEEMING = true;
     try {
-      const { data, error } = await sb.rpc('redeem_invite', { p_code: c });
+      const { data, error } = await sb.rpc('redeem_invite', { p_code: c || null });
       if (error) return;   // network or server trouble: keep the code and try at the next sign-in
       localStorage.removeItem(INV);
+      if (u) { try { localStorage.setItem('regretamin.invtried', u.id); } catch (_) {} }
       if (data && data.status === 'ok') { BAL_OK = null; INVD = null; PAINT_TRY = 0; setTimeout(paint, 0); }
     } catch (_) { /* keep the code */ } finally { REDEEMING = false; }
   }
@@ -621,7 +627,7 @@
   if (sb) sb.auth.onAuthStateChange((ev, session) => {
     if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) { try { const r = JSON.parse(sessionStorage.getItem('rg_ret') || 'null'); sessionStorage.removeItem('rg_ret'); if (r && Date.now() - r.t < 600000 && typeof r.p === 'string' && /^\/vc\/[^/]+\/((?:full|checks)\/)?$/.test(r.p) && r.p !== location.pathname) { location.replace(location.origin + r.p); return; } } catch (x) {} }
     if (ev === 'SIGNED_IN' && session) setTimeout(() => { const sr = srcNow(); sb.rpc('note_signup_source', { p_src: sr.src || null, p_code: sr.code || null }).then(() => {}, () => {}); }, 0); // first sign-in of a new account only; the database ignores older accounts
-    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) setTimeout(redeemInvite, 0);
+    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) setTimeout(() => redeemInvite(session), 0);
     if (ev === 'SIGNED_IN') setTimeout(() => { PAINT_TRY = 0; paint(); }, 0); // nothing transfers at sign-in: the account has its own 4
     else if ((ev === 'INITIAL_SESSION' || ev === 'TOKEN_REFRESHED') && session && !ACCT && !PAINT_TRY) setTimeout(() => { paint(); }, 0); // session became usable after the first paint
     if (ev === 'SIGNED_OUT') setTimeout(() => { PAINT_TRY = 0; ACCT = null; BAL_OK = null; paint(); }, 0);
