@@ -2422,7 +2422,7 @@
     const E = Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
     if (!E.length) return '<p class="cempty">No deals in this range</p>';
     const mx = c[E[0]];
-    return E.map(r => '<div class="rr"><span>' + esc(r) + '</span><div class="t"><div class="f" style="width:' + (c[r] / mx * 100) + '%;background:' + (RC[r] || '#6C3BFF') + '"></div></div><em>' + c[r] + '</em></div>').join('');
+    return E.map(r => '<div class="rr"><span>' + esc(r) + '</span><div class="t"><div class="f" style="width:' + (c[r] / mx * 100) + '%;background:' + (RC[r] || '#10201C') + '"></div></div><em>' + c[r] + '</em></div>').join('');
   }
   function barsHtml(ds) {
     const T = topSectors(ds), keys = yearKeys(ds);
@@ -2453,8 +2453,8 @@
       svg += '<text x="' + (x + w / 2) + '" y="' + (H + 22) + '" text-anchor="middle" font-size="12" fill="#8C88A3" font-family="DM Sans, sans-serif">' + esc("'" + b.k.slice(2)) + '</text>';
       pts.push([(i * bw + bw / 2), (H + 8 - b.led * u)]);
     });
-    svg += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="#14112B" stroke-width="2"/>';
-    svg += pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.5" fill="#14112B"/>').join('');
+    svg += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="#10201C" stroke-width="2"/>';
+    svg += pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.5" fill="#10201C"/>').join('');
     const legend = T.concat(['Other']).map(s => '<span><i style="background:' + sectorColor(s) + '"></i>' + esc(s) + '</span>').join('');
     return '<svg role="img" aria-label="Announced deals by sector. The line is deals led by the firm." width="100%" viewBox="-32 -16 ' + (W + 40) + ' ' + (H + 52) + '">' + svg + '</svg><div class="ll">' + legend + '<span class="led"><i></i>Led by VC</span></div>';
   }
