@@ -189,3 +189,13 @@ def test_invite_survives_the_email_link_opening_in_another_browser():
     assert "raw_user_meta_data->>'code'" in m and "nullif(btrim(p_code), '')" in m
     for check in ("'self'", "'already'", "'not_new'", "'full'", "invites where inviter_id"):   # every existing check is kept
         assert check in m
+
+
+def test_invite_box_and_account_menu_are_never_open_together_and_the_box_closes_after_copy():
+    """Founder, 28 Nov 2026: opening the gift box closes the account menu and the reverse; after Copy the header box closes itself."""
+    import pathlib
+    js = (pathlib.Path(__file__).resolve().parent.parent / 'launch' / 'js' / 'app.js').read_text()
+    assert "if (on) menu(false); box(on);" in js
+    assert "x.hidden = true" in js and "menu(on); };" in js
+    assert "copyBtn($('#invcopy'), $('#invlink'), () => box(false));" in js
+    assert "if (done) setTimeout(done, 1000);" in js
