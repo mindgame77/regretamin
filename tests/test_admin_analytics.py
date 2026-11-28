@@ -61,6 +61,24 @@ def test_tracking_script_uses_the_existing_visitor_id_and_stops_when_hidden():
 def test_privacy_page_says_we_count_visits_ourselves():
     p = json.loads(read('launch', 'copy.json'))['site']['legal']['privacy']
     assert 'count visits ourselves' in p and 'November 28, 2026' in p
+    assert 'anonymous statistics' in p and 'To object' in p and 'We do not store your IP address' in p
+
+
+def test_tracking_has_two_modes_and_the_home_page_is_the_map():
+    js = read('launch', 'js', 'track.js')
+    assert "getItem('rg.consent') === 'yes'" in js and 'p_anon: anon || null' in js    # no id sent without consent
+    assert "path === '/'" in js and 'window.REGRET_SRC' in js
+    assert "(path = '/' or path like '/map%')" in read('supabase', 'migrations', '20261128212156_admin_analytics_fixes.sql')
+
+
+def test_registration_source_and_payments_are_recorded_by_the_fixes():
+    m = read('supabase', 'migrations', '20261128212156_admin_analytics_fixes.sql')
+    assert m.count('livemode is true and not') + m.count('livemode is true and not p.') >= 5 and m.count('not is_test_sale') + m.count('not p.is_test_sale') >= 5 and 'record_payment' in m
+    assert 'grant execute on function public.record_payment' in m and 'to service_role' in m
+    hook = read('supabase', 'functions', 'regretamin-stripe-webhook', 'index.ts')
+    assert hook.count('recordPayment(') == 3 and 'Test $1' in hook and 'p_live: ev.livemode' in hook
+    app = read('launch', 'js', 'app.js')
+    assert 'note_signup_source' in app and 'data: { src:' in app
 
 
 # ---- with a database (the migration applied) ----

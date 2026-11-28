@@ -519,9 +519,14 @@
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back() } }).catch((x) => ({ error: x }));
     if (error && b) { b.disabled = false; b.classList.remove('ld'); b.innerHTML = was; }
   };
+  const srcNow = () => { // this visit's source: kept in memory by track.js; in the browser only if cookies were accepted
+    try { const j = JSON.parse(sessionStorage.getItem('rg.src') || 'null'); if (j && j.src) return j; } catch (x) {}
+    return window.REGRET_SRC || {};
+  };
   const magic = async (email, out) => {
     if (!sb || !email) return;
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back() } });
+    const sr = srcNow(); // where this visit came from, saved with the new account (works with or without the cookie choice)
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: back(), data: { src: sr.src || '', code: sr.code || '' } } });
     out.textContent = error ? error.message : T.magic_sent;
   };
   const m = $('#magic'); if (m) m.onclick = () => magic($('#em').value.trim(), $('#sumsg'));
@@ -554,6 +559,7 @@
   document.querySelectorAll('[data-magic]').forEach(f => f.onsubmit = (e) => { e.preventDefault(); magic(f.email.value.trim(), f.parentNode.parentNode.querySelector('[data-magicmsg]')); });
   if (sb) sb.auth.onAuthStateChange((ev, session) => {
     if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) { try { const r = JSON.parse(sessionStorage.getItem('rg_ret') || 'null'); sessionStorage.removeItem('rg_ret'); if (r && Date.now() - r.t < 600000 && typeof r.p === 'string' && /^\/vc\/[^/]+\/((?:full|checks)\/)?$/.test(r.p) && r.p !== location.pathname) { location.replace(location.origin + r.p); return; } } catch (x) {} }
+    if (ev === 'SIGNED_IN' && session) setTimeout(() => { const sr = srcNow(); sb.rpc('note_signup_source', { p_src: sr.src || null, p_code: sr.code || null }).then(() => {}, () => {}); }, 0); // first sign-in of a new account only; the database ignores older accounts
     if (ev === 'SIGNED_IN') setTimeout(() => { PAINT_TRY = 0; paint(); }, 0); // nothing transfers at sign-in: the account has its own 4
     else if ((ev === 'INITIAL_SESSION' || ev === 'TOKEN_REFRESHED') && session && !ACCT && !PAINT_TRY) setTimeout(() => { paint(); }, 0); // session became usable after the first paint
     if (ev === 'SIGNED_OUT') setTimeout(() => { PAINT_TRY = 0; ACCT = null; BAL_OK = null; paint(); }, 0);
