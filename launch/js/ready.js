@@ -248,7 +248,7 @@
       const sum = f.summary && f.summary.text ? `<div class="rd-sum"><span>Summary:</span> ${esc(f.summary.text)} <em>${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</em></div>` : '';
       const pill = bs.filter((b) => AWARDED.includes(b.v)).map((b) => bdg(b.k, b.v, b.n, true)).join('');
       const way = bs.filter((b) => !AWARDED.includes(b.v)).map((b) => fact(b.k, b.v, b.n, true)).join('');
-      return `<div class="rd-cc"><div class="rd-cch"><span class="rd-ord">${i + 1}</span>${logo(f)}<div>${firmA(f)}<p>${esc(place)}</p>${(f.marks || []).map((m) => `<span class="rd-mark">${CUP}${esc(m)}</span>`).join('')}</div>${pill}${t.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(t.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : ''}</div>`
+      return `<div class="rd-cc"><div class="rd-cch"><span class="rd-ord">${i + 1}</span>${logo(f)}<div>${firmA(f)}<p>${esc(place)}</p>${(f.marks || []).map((m) => `<span class="rd-mark">${CUP}${esc(m)}</span>`).join('')}</div>${pill}${t.apply && (ready || !(r && r.v === 3)) ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(t.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : ''}</div>`
         + `<div class="rd-ccb"><div><p class="rd-cap">Why we suggest it</p><div class="rd-fts">${why}</div>${sum}</div><div><p class="rd-cap">How to get in</p><div class="rd-fts rd-col">${way + size || '<span class="rd-pl">Nothing on record yet.</span>'}</div></div></div>`
         + (f.say ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(ready ? f.say : String(f.say).replace(/\s*Go now\.$/, ' Fix your red flags first, then go.'))}</b></div>` : '') + '</div>';
     };
@@ -298,7 +298,7 @@
     $('rd-s3').innerHTML = researchHtml(j.research, r);
     const st3 = $('rd-st3'), st4 = $('rd-st4');
     if (st3) { st3.classList.add('rd-paid'); const h = st3.querySelector('h2'); if (h) h.outerHTML = PAID_H; }
-    if (st4) st4.remove();
+    if (st4 && r.v !== 3) st4.remove();   // v: 3 keeps its firms block (its slots and reasons are not in part B)
     renumber();
   }
 
@@ -309,6 +309,10 @@
     const co = r.company || {}, L = [AI_ASK, '', `REVIEW OF: ${[co.name, co.stage, co.sector].filter(Boolean).join(', ')}`, `VERDICT: ${r.verdict || ''}${r.scores && r.scores.deck != null ? ' Deck score: ' + r.scores.deck + '/10.' : ''}`];
     const tag = (f) => (f.by === 'proof' ? 'EARN IT' : 'REWRITE');
     const flags = (title, list) => { if (!list.length) return; L.push('', title); list.forEach((f, i) => L.push(`${i + 1}. [${tag(f)}] ${f.what}${f.where ? ' (' + f.where + ')' : ''}. Why it matters: ${f.why} Fix: ${f.fix}`)); };
+    if (r.v === 3 && r.next) L.push(r.next.text);
+    if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${r.read.story || ''} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
+    if (r.v === 3 && r.checks && r.checks.ask && r.checks.ask.text) L.push(`MY ASK: ${r.checks.ask.text}`);
+    if (r.v === 3 && r.checks && r.checks.stage) L.push(`MY STAGE: investors will read it as ${r.checks.stage.reads}. ${r.checks.stage.why || ''}`);
     if (r.lead) L.push('', `LEAD WITH THIS: ${r.lead.text}${r.lead.where ? ' (' + r.lead.where + ')' : ''}`);
     if ((r.special || []).length) { L.push('', 'SPECIAL IN MY FIELD (keep and move up):'); r.special.forEach((x) => L.push(`- ${x.what}${x.where ? ' (' + x.where + ')' : ''}`)); }
     if ((r.good || []).length) { L.push('', 'WHAT IS GOOD (keep):'); r.good.forEach((g) => L.push(`- ${g.what}${g.where ? ' (' + g.where + ')' : ''}`)); }
@@ -345,6 +349,53 @@
   // Every block of the report carries a number, counted down the page: What's good is 1 (founder, 26 Nov: "one should be at
   // what's good"; "give the box a number as well. So it's 1, 2, and whatever"). Counted from what is on the page, so the
   // numbers stay right when a block is missing, when the research replaces the firms block, and when the Feedback box shows.
+
+  // ---- Firm suggestions, step 1 (claude/plans/firm-suggestions.md, founder 28 Nov 2026). Reports with v: 3 only; older reports keep their look.
+  const READ_NOTE = 'This is how we read your deck. Wrong? Tell us in the comment when you submit again.';
+  function readBox(r) {
+    const d = r.read || {}, co = r.company || {};
+    let names; try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { names = null; }
+    const stage = d.stage_read === 'Idea' ? 'Idea' : d.stage_read || co.stage;
+    const stageTxt = d.stage_claimed && d.stage_read && d.stage_claimed !== d.stage_read ? `${stage} <em>(the deck says ${esc(String(d.stage_claimed).toLowerCase())})</em>` : esc(stage || '');
+    const cell = (k, v) => `<div><span class="rd-cap">${k}</span><b>${v}</b></div>`;
+    return `<div class="rd-read"><p class="rd-cap">How we read your deck</p><p class="rd-story">${esc(d.story || co.one_line || '')}</p>`
+      + `<div class="rd-readg">${cell('Stage', stageTxt)}${cell('Country', esc(d.country ? (names ? names.of(d.country) : d.country) : 'Not in the deck'))}`
+      + `${cell('Sectors', esc((d.sectors || []).join(', ') || co.sector || ''))}${cell('Ask', esc(d.ask_usd ? money(d.ask_usd) : 'Not in the deck'))}</div>`
+      + `<p class="rd-readn">${esc(READ_NOTE)}</p></div>`;
+  }
+  function nextLine(r) {
+    const n = r.next || {}, c = r.checks || {};
+    const notes = [c.stage ? `<p class="rd-chk"><b>Your stage.</b> You say ${esc(String(c.stage.claimed).toLowerCase())}; investors will read it as ${esc(c.stage.reads === 'Idea' ? 'an idea' : String(c.stage.reads).toLowerCase())}. ${esc(c.stage.why || '')}${c.stage.reads !== 'Idea' ? ` The firms below are picked for ${esc(String(c.stage.reads).toLowerCase())}.` : ''}</p>` : '',
+      c.ask && c.ask.text ? `<p class="rd-chk"><b>Your ask.</b> ${esc(c.ask.text)}</p>` : ''].join('');
+    return `<div class="rd-next1 rd-n-${esc(n.kind || 'fix')}"><b>${esc(n.text || '')}</b>${notes}</div>`;
+  }
+  const TIER = { best: 'Your best match', strong: 'Strong targets', rest: 'Also a fit', aim: 'Who to aim at once this is fixed', feedback: 'Knows your field: ask for feedback, not money' };
+  function pickRow(f, ready) {
+    const place = [f.city, f.country].filter(Boolean).join(', ');
+    const why = (f.reasons || []).map((x) => `<li class="rd-rk-${esc(x.k)}">${esc(x.text)}</li>`).join('');
+    const pitch = ready && f.tier !== 'feedback' && f.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(f.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : '';
+    const full = ready && f.tier !== 'feedback';
+    const sum = full && f.summary && f.summary.text ? `<div class="rd-sum"><span>Summary:</span> ${esc(f.summary.text)} <em>${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</em></div>` : '';
+    const say = full && f.say ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(f.say)}</b></div>` : '';
+    return `<div class="rd-cc rd-pk"><div class="rd-cch"><span class="rd-ord">${f.position}</span>${logo(f)}<div><a class="rd-nm" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>`
+      + `<p>${esc(place)}${f.n12 != null ? ' · ' + f.n12 + ' deal' + (Number(f.n12) === 1 ? '' : 's') + ' in the last 12 months' : ''}</p>${f.match === 'wider' ? '<span class="rd-wide">Wider match</span>' : ''}</div>${pitch}</div>`
+      + `<p class="rd-cap">Why it fits</p><ul class="rd-whys">${why}</ul>${sum}${say}</div>`;
+  }
+  function picksHtml(r) {
+    const firms = r.firms || [], deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= 8;
+    if (!firms.length) return '<p class="rd-none">We found no firm with a deal in the last 12 months at your stage in your sectors.</p>';
+    let out = '', last = '';
+    for (const f of firms) {
+      if (f.tier !== last && f.tier !== 'aim') { out += `<p class="rd-cap rd-tier">${esc(TIER[f.tier] || '')}</p>`; last = f.tier; }
+      out += pickRow(f, ready);
+    }
+    if (r.wider) out += '<p class="rd-pl">Fewer than five firms match your exact sectors, so the list is filled from your broad field (marked "Wider match").</p>';
+    const o = r.outstanding;
+    if (o) out += `<div class="rd-outst"><b>Your deck is outstanding.</b> You can approach any active firm in your field. <a href="${esc(o.link)}" target="_blank" rel="noopener">See every firm at your stage in your sectors</a>`
+      + ((o.latest || []).length ? `<p class="rd-pl">The latest to invest there: ${o.latest.map((x) => `<a target="_blank" rel="noopener" href="/vc/${encodeURIComponent(x.slug)}/">${esc(x.name)}</a>`).join(', ')}.</p>` : '') + '</div>';
+    return out;
+  }
+
   function renumber() {
     const all = Array.from(res.querySelectorAll('.rd-step')).filter((x) => !x.hidden);
     all.forEach((x, i) => {
@@ -357,7 +408,7 @@
   const redStep = (r) => ((r.good || []).length || r.lead || (r.special || []).length ? 2 : 1);
 
   function draw(r, same) {
-    const co = r.company || {};
+    const co = r.company || {}, v3 = r.v === 3;
     const line = [co.name, co.stage ? co.stage.toLowerCase() : '', co.sector && co.sector !== 'Other' ? co.sector : '', co.ask_usd ? 'raising ' + money(co.ask_usd) : '', co.based_in].filter(Boolean).join(' · ');
     const reds = r.reds || [], yel = r.yellows || [], firms = r.firms || [], then = r.then || [];
     const lead = r.lead ? `<div class="rd-lead">${CUP}<div><b>Lead with this.</b> ${esc(r.lead.text)}${r.lead.where ? ' <span class="rd-wh">' + esc(r.lead.where) + '</span>' : ''}</div><span class="rd-imp rd-ten">10<i>/10</i></span></div>` : '';
@@ -367,11 +418,16 @@
     const goodBox = good.length || lead || fire ? step(1, `<h2>What's good</h2>${fire ? `<p class="rd-cap rd-spcap">Special in your field</p>${fire}` : ''}${good.length ? `<div class="rd-row rd-g rd-hd"><span></span><span>What</span><span>Where</span><span>Score</span><span>Why investors like it</span></div>` + good.map((g) => `<div class="rd-row rd-g">${g.score >= 9 ? CUP : '<i class="rd-dot rd-grn"></i>'}<b>${esc(g.what)}</b><span class="rd-wh">${esc(g.where)}</span><span class="rd-imp rd-grn">${g.score}<i>/10</i></span><span>${esc(g.why)}</span></div>`).join('') : ''}${lead}`, false, 'rd-st0', 'rd-good') : '';
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
       + (same ? '<p class="rd-same">You already sent us this deck. Here is the result.</p>' : '') + `<div class="rd-bar"><h1>Your raise report</h1><span class="rd-who">${esc(line)}</span><button type="button" class="rd-btn rd-k" id="rd-pdf">Download PDF</button><button type="button" class="rd-btn" id="rd-ai">Copy for AI</button><button type="button" class="rd-btn" id="rd-again">Upload a new version</button></div>`
+      + (v3 ? nextLine(r) + readBox(r) : '')
       + `<div class="rd-verdict"><div><p class="rd-cap">Verdict</p><h2>${esc(r.verdict)}</h2></div>${scores ? tile('Deck', scores.deck) : ''}</div>`   // founder, 26 Nov: the founders score is kept on the report (scores.founders) but not shown; the four-step strip is gone
       + goodBox
       + step(1, `<h2>Get rid of the red flags <small>${reds.length ? reds.length + ' · most important first' : 'none found'}</small></h2>${reds.length ? head('How to fix it') + rows(reds, 'rd-red') : ''}`)
       + step(2, `<h2>Improve these <small>${yel.length ? yel.length + ' · not deal-breakers, but investors will notice' : 'nothing stood out'}</small></h2>${yel.length ? head('How to improve it') + rows(yel, 'rd-yel') : ''}`)
-      + (r.research
+      + (v3
+        ? (r.research ? step(3, `${PAID_H}<div id="rd-s3">${researchHtml(r.research, r)}</div>`, false, 'rd-st3', 'rd-paid')
+                      : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT)}</div>`, false, 'rd-st3'))
+          + step(4, `<h2>${(r.scores && r.scores.deck != null && r.scores.deck < 8) ? 'Who to aim at once this is fixed' : 'Pitch these firms, in this order'}</h2>${whereBox(r)}${picksHtml(r)}`, true, 'rd-st4')
+        : r.research
         ? step(3, `${PAID_H}<div id="rd-s3">${researchHtml(r.research, r)}</div>`, true, 'rd-st3', 'rd-paid')
         : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT)}</div>`, false, 'rd-st3')
           + step(4, `<h2>Pitch these firms, in this order</h2>${firms.length ? `<div class="rd-sub"><span class="rd-tag">Start here</span><span>They fit your stage and field and are writing cheques now.</span></div>${whereBox(r)}${firms.slice(0, FREE_FIRMS).map(firmRow).join('')}<div id="rd-f4">${moreFirms(r)}</div>` : '<p class="rd-none">We found no firm with a recent deal at your stage in your field.</p>'}`, true, 'rd-st4'));

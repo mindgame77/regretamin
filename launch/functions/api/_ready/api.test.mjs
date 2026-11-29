@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { onRequestPost } from '../ready.js';
 
 // A dry run of /api/ready with stand-ins for the database and the model.
-function world({ geo, credits = 'ok', charge = 'ok' }) {
+function world({ geo, credits = 'ok', charge = 'ok', v3 = null }) {
   const calls = [], state = { row: { id: 'x', deck_path: 'u1/a.pdf', linkedin: null, note: null, status: 'new', result: null } };
   const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
   const fetchStub = async (url, opt = {}) => {
@@ -15,6 +15,8 @@ function world({ geo, credits = 'ok', charge = 'ok' }) {
     if (u.includes('/rpc/ready_charge')) { state.charged = JSON.parse(opt.body); return ok({ status: charge }); }
     if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/a.pdf?token=t' });
     if (u.includes('api.anthropic.com')) return ok({ content: [{ type: 'text', text: JSON.stringify({ company: { name: 'Obimy', stage: 'Seed', sector: 'Consumer', country: 'ua' }, flags: [{ n: 4, level: 'red', fix_by: 'words' }] }) }], usage: { input_tokens: 10, output_tokens: 5 } });
+    if (u.includes('/rpc/v2_ready_firms_v3')) { state.v3Args = JSON.parse(opt.body); return v3 ? ok(v3) : new Response('{"message":"no such function"}', { status: 404 }); }
+    if (u.includes('/rpc/ready_suggestions_log')) { state.logged = JSON.parse(opt.body); return ok(state.logged.p_rows.length); }
     if (u.includes('/rpc/v2_ready_firms_geo')) { state.geoArgs = JSON.parse(opt.body); return geo ? ok({ firms: [{ slug: 'ta', name: 'TA Ventures', fit: 0, n90: 1, geo: 'country', n_country: 2 }], then: [], country: state.geoArgs.p_country }) : new Response('{"code":"PGRST202"}', { status: 404 }); }
     if (u.includes('/rpc/v2_ready_firms')) return ok({ firms: [{ slug: 'old', name: 'Old Fund', fit: 2, n90: 1 }], then: [] });
     throw new Error('unexpected ' + u);
@@ -100,5 +102,33 @@ test('Claude is asked first; Gemini is only the spare', async () => {
   try {
     const a = await run(false); assert.deepEqual(a.seen, ['claude']); assert.equal(a.status, 200);        // Gemini is not even asked
     const b = await run(true); assert.deepEqual(b.seen, ['claude', 'gemini']);                           // the spare answers when Claude fails
+  } finally { globalThis.fetch = real; }
+});
+
+// Firm suggestions, step 1: the new picker answers; its firms are put in slots, the report carries v: 3, and the log is written.
+const V3 = { v: 3, stage: 'Seed', decks_30d: 0, ask_rounds: null, latest: [], firms: [
+  { slug: 'a', name: 'A Fund', match: 'narrow', score: 50, sectors: ['Consumer'], n24: 10, n24_sector: 6, n12: 5, stage_pct: 40, ever: true, apply: 'https://a.example/apply' },
+  { slug: 'b', name: 'B Fund', match: 'narrow', score: 30, sectors: ['Consumer'], n24: 10, n24_sector: 3, n12: 4, ever: true },
+  { slug: 'w', name: 'W Fund', match: 'wider', score: 20, sectors: [], n24: 10, n24_sector: 2, n12: 3, ever: true }] };
+test('the new picker: firms in slots, the next step, and the suggestion log; the old picks are not asked', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true, v3: V3 }); globalThis.fetch = w.fetchStub;
+    const r = await (await w.ask({})).json();
+    assert.equal(r.report.v, 3);
+    assert.equal(w.state.v3Args.p_country, 'UA'); assert.deepEqual(w.state.v3Args.p_competitors, []);
+    assert.deepEqual(r.report.firms.map((f) => [f.slug, f.tier, f.match]), [['a', 'aim', 'narrow'], ['b', 'aim', 'narrow'], ['w', 'aim', 'wider']]);
+    assert.equal(r.report.next.kind, 'fix');                                         // a red flag on the ask: not ready
+    assert.ok(r.report.read && r.report.read.story !== undefined);
+    assert.deepEqual(w.state.logged.p_rows.map((x) => x.slug), ['a', 'b', 'w']);
+    assert.ok(!w.calls.some((c) => c.includes('v2_ready_firms_geo')));
+  } finally { globalThis.fetch = real; }
+});
+test('when the new picker fails, the older picks answer and nothing is logged', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true }); globalThis.fetch = w.fetchStub;
+    const r = await (await w.ask({})).json();
+    assert.deepEqual(r.report.firms.map((f) => f.slug), ['ta']); assert.notEqual(r.report.v, 3); assert.equal(w.state.logged, undefined);
   } finally { globalThis.fetch = real; }
 });

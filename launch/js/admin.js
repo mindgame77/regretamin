@@ -93,6 +93,17 @@
     host.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => load(+b.dataset.d)));
   }
 
+  // Firms suggested in pitch reports (claude/plans/firm-suggestions.md), from the suggestion log. admin_suggestions() answers
+  // nothing to anyone who is not an admin. Missing function (not yet applied): the box is simply not drawn.
+  async function suggestions(d, me) {
+    let got = null;
+    try { got = await sb.rpc('admin_suggestions', { p_days: d }); } catch (e) { got = null; }
+    if (me !== TOKEN || !got || got.error || !got.data) return;
+    const S = got.data, rows = (S.firms || []).map((f) => `<tr><td><a href="/vc/${encodeURIComponent(f.slug)}/" target="_blank" rel="noopener">${esc(f.name)}</a></td><td class="n">${fmt(f.times)}</td><td class="n">${fmt(f.top)}</td><td class="n">${fmt(f.best)}</td><td class="n">${fmt(f.share)}%</td><td class="n">${fmt(f.wider)}</td><td>${esc(when(f.last))}</td></tr>`);
+    host.insertAdjacentHTML('beforeend', `<div class="box" id="adm-sugg"><h2>Firms suggested in pitch reports (${fmt(S.decks)} report${S.decks === 1 ? '' : 's'})</h2>`
+      + table([['Firm'], ['Shown', 1], ['In the top slots', 1], ['Best match', 1], ['Share of reports', 1], ['As wider match', 1], ['Last shown']], rows, 'No firm suggested in this period.') + '</div>');
+  }
+
   async function load(d) {
     DAYS = d; const me = ++TOKEN;
     if (!host.hidden) host.style.opacity = '.5';
@@ -101,6 +112,7 @@
     if (error || !data) { host.hidden = true; if (notfound) notfound.hidden = false; return; }   // not an admin (or the call failed): back to "page not found"
     host.style.opacity = ''; if (notfound) notfound.hidden = true; host.hidden = false;
     document.title = 'Analytics · Regretamin'; draw(data);
+    suggestions(d, me);
   }
 
   (async () => {

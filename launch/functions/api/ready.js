@@ -5,11 +5,12 @@
 //   1. who is asking (their Supabase session), and their report row (they can only read their own);
 //   2. a link to their deck that works for 15 minutes, handed to the model with the checklist;
 //   3. fixed rules turn the model's answers into the verdict and the importance numbers (./_ready/rules.js);
-//   4. firms that fit, from our own database (v2_ready_firms);
+//   4. firms that fit, from our own database (v2_ready_firms_v3; v2_ready_firms_geo / v2_ready_firms when it fails);
 //   5. the report is saved on their row and sent back.
 // Secrets live in Cloudflare (the founder puts them there): ANTHROPIC_API_KEY (used first) and GEMINI_API_KEY (the spare; founder, 26 Nov: "let's try Gemini ...
 // Neon"). READY_MODEL may name another model of the same maker.
-import { systemPrompt, parseModelJson, assemble, reFirm } from './_ready/rules.js';
+import { systemPrompt, parseModelJson, assemble, reFirm, pickArgs, withPicks } from './_ready/rules.js';
+import { logRows } from './_ready/pick.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -39,8 +40,28 @@ export async function onRequestPost(ctx) {
     const ask = async (fn, a) => { try { const fr = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(a) }); return fr.ok ? await fr.json() : null; } catch (e) { return null; } };
     return (await ask('v2_ready_firms_geo', { ...args, p_country: country || null })) || (await ask('v2_ready_firms', args));
   };
+  // Firm suggestions, step 1 (claude/plans/firm-suggestions.md): the new picker. Narrow sectors, hard filters, points, rotation.
+  // If it fails (or is not in the database yet) the report falls back to the older picks above, as before.
+  const callRpc = async (fn, a) => { try { const fr = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(a) }); return fr.ok ? await fr.json() : null; } catch (e) { return null; } };
+  const pickV3 = async (report, country) => {
+    const { sc, args } = pickArgs(report, country, id);
+    const answer = await callRpc('v2_ready_firms_v3', args);
+    if (!answer || !Array.isArray(answer.firms)) return null;
+    return withPicks(report, answer, sc);
+  };
+  // The suggestion log: written once the report is delivered. Best effort: a failed log never stops the report.
+  const logPicks = (report) => (report && report.v === 3 ? callRpc('ready_suggestions_log', { p_report: id, p_rows: logRows(report.firms || []) }) : null);
+
   // The founder says where they are based (asked only when the deck did not say): pick the firms again. Not once the research is made.
   const country = body && typeof body.country === 'string' && /^[A-Za-z]{2}$/.test(body.country) ? body.country.toUpperCase() : null;
+  if (country && row.status === 'done' && row.result && !row.result.research && row.result.v === 3) {
+    const report = await pickV3({ ...row.result, company: { ...(row.result.company || {}), country, country_from: 'founder' } }, country);
+    if (report) {
+      await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify({ result: report }) }).catch(() => {});
+      await logPicks(report);
+      return json({ report, id });
+    }
+  }
   if (country && row.status === 'done' && row.result && !row.result.research) {
     const firms = await pick(row.result.company || {}, country);
     if (!firms) return json({ error: 'firms_unavailable' }, 502);
@@ -90,12 +111,13 @@ export async function onRequestPost(ctx) {
   const answers = parseModelJson(text);
   if (!answers) return fail('model_answer_unreadable');
 
-  const firms = await pick(answers.company || {}, /^[A-Za-z]{2}$/.test(String((answers.company || {}).country || '').trim()) ? String(answers.company.country).trim().toUpperCase() : null);
-
-  const report = assemble(answers, firms);
+  const deckCountry = /^[A-Za-z]{2}$/.test(String((answers.company || {}).country || '').trim()) ? String(answers.company.country).trim().toUpperCase() : null;
+  let report = await pickV3(assemble(answers, null), deckCountry);
+  if (!report) report = assemble(answers, await pick(answers.company || {}, deckCountry));   // the older picks, as before
   const paid = await rpc('ready_charge', { p_report: id, p_kind: 'report' });
   if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
   await save({ status: 'done', result: report, model, tokens_in: usage.in || null, tokens_out: usage.out || null, finished_at: new Date().toISOString(), error: null });
+  await logPicks(report);
   return json({ report, id });
 }
 
