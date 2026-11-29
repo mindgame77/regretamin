@@ -46,9 +46,17 @@ const RESEARCH = {
       move: 'Parts lookup is one step of the repair. Hayloft owns the whole booking.' },
   ],
   investors: [
-    { slug: 'demo-northfield', name: 'Northfield Capital', apply: 'https://example.com/apply/northfield', badges: [{ k: 'spec', v: 'Laser Focus', n: 'Most deals in one field' }, { k: 'lead', v: 'Often leads', n: 'led 6 of its 11 deals last year: ask it to lead' }] },
-    { slug: 'demo-grainbelt', name: 'Grainbelt Ventures', badges: [{ k: 'lead', v: 'Sometimes leads', n: 'led 1 of its 8 deals last year' }] },
-    { slug: 'demo-tillwater', name: 'Tillwater Partners', badges: [{ k: 'up', v: 'Hot & Fresh', n: 'New fund in 2026' }] },
+    // What they look for (round 4): Northfield one statement with "You have"; Grainbelt four, three matched; Tillwater one, no
+    // match; Harrow and Ridgeline nothing known (no column).
+    { slug: 'demo-northfield', name: 'Northfield Capital', apply: 'https://example.com/apply/northfield', badges: [{ k: 'spec', v: 'Laser Focus', n: 'Most deals in one field' }, { k: 'lead', v: 'Often leads', n: 'led 6 of its 11 deals last year: ask it to lead' }, { k: 'chq', v: '$250K to $1M', n: 'Cheque size' }],
+      wants: [{ id: '1', text: 'Back operators who have done the job they are automating.', who: 'Example Partner', title: 'Partner', year: 2025, src: 'https://example.com/northfield/thesis', have: 'You ran a dealer service desk for nine years.' }] },
+    { slug: 'demo-grainbelt', name: 'Grainbelt Ventures', badges: [{ k: 'lead', v: 'Sometimes leads', n: 'led 1 of its 8 deals last year' }],
+      wants: [{ id: '2', text: 'Founders who already sell to the customer.', who: 'Example Partner', title: 'Partner', year: 2024, src: 'https://example.com/grainbelt/a', have: 'You signed a pilot with a 40-store dealer group.' },
+        { id: '3', text: 'A technical co-founder from day one.', who: 'Grainbelt Ventures', title: 'Firm', year: 2025, src: 'https://example.com/grainbelt/b' },
+        { id: '4', text: 'Software that replaces paperwork.', who: 'Example Partner', title: 'Partner', year: 2023, src: 'https://example.com/grainbelt/c', have: 'Your agent books the repair and orders the part in one call.' },
+        { id: '5', text: 'Rural markets the big funds skip.', who: 'Example Partner', title: 'Partner', year: 2023, src: 'https://example.com/grainbelt/d', have: 'You sell to farm equipment dealers.' }] },
+    { slug: 'demo-tillwater', name: 'Tillwater Partners', badges: [{ k: 'up', v: 'Hot & Fresh', n: 'New fund in 2026' }],
+      wants: [{ id: '6', text: 'Marketplaces with a clear take rate.', who: 'Example Partner', title: 'Partner', year: 2025, src: 'https://example.com/tillwater/thesis' }] },
   ],
   skip: [{ slug: 'demo-silo', name: 'Silo Ventures', backed: ['FieldFix'] }, { slug: 'demo-baler', name: 'Baler Capital', backed: ['Tracto', 'PartsPilot'] },
     { slug: 'demo-furrow', name: 'Furrow Partners', backed: ['FieldFix'] }, { slug: 'demo-combine', name: 'Combine Ventures', backed: ['Tracto'] }],
@@ -58,6 +66,7 @@ const RESEARCH = {
     { name: 'TractorTalk', outcome: 'Shut down', years: '2015 to 2019', happened: 'Closed after dealers would not pay per booking.', src: 'https://example.com/tractortalk', founders: ['Another Founder'] },
   ],
   rounds: { n: 36, stage: STAGE, sector: 'AI agents', p25: 750000, p50: 1500000, p75: 2500000, p90: 4000000, ask: 1200000,
+    amounts: [200000, 250000, 300000, 400000, 500000, 500000, 600000, 700000, 750000, 750000, 800000, 1000000, 1000000, 1200000, 1250000, 1500000, 1500000, 1500000, 1500000, 1750000, 2000000, 2000000, 2000000, 2250000, 2500000, 2500000, 2500000, 2750000, 3000000, 3000000, 3500000, 4000000, 4000000, 5000000, 6000000, 8000000],   // round 4: the dot chart
     line: 'Your ask of $1.2M sits inside the middle half of similar rounds.',
     peers: { uni: 41, unis: ['Example State University'], co: 35, cos: ['Example Tractor Co'], built: 28, known: 22, line: 'Put the nine years at the dealer desk on the team slide.' } },
   now: { competitors: '3 companies an investor will compare you with.', firms: 'Firms picked for your stage and field.', tried: '3 startups tried this before.' },
@@ -109,6 +118,10 @@ export const DEMOS = {
   'first-wait': { title: 'The first wait while the report is made, then "Your report is ready."', report: BASE, research: 'finished-below-8', wait: true },
   'before-research': { title: 'Before the research is bought (deck 4.6/10)', report: BASE, research: 'finished-below-8' },
   'finished-below-8': { title: 'Research done, deck under 8: no Pitch buttons', report: done(BASE, FIRMS_LOW) },
+  // 29 Nov 15:04: from a deck score of 7 the firms come in their groups with "What to say"; Pitch stays at 8. A 7.x deck has no
+  // red flags (with any red flag the score stays at 7.0 or less), so it is the polish-only case.
+  'finished-7': { title: 'Research done, deck 7.4/10: firm groups and What to say, no Pitch', report: done({ ...BASE, verdict: 'Ready to send.', reds: [],
+    scores: { deck: 7.4, founders: 7.2, dp: 1 } }, (() => { let k = 0; return FIRMS_LOW.map((f) => (f.tier === 'aim' ? { ...f, tier: k++ === 0 ? 'best' : k <= 4 ? 'strong' : 'rest' } : f)); })()) },
   'finished-8': { title: 'Research done, deck 8.4/10: every firm group, Pitch active', report: done(ready(BASE), FIRMS_READY) },
   outstanding: { title: 'Research done, outstanding deck (9.3/10)', report: { ...done(ready(BASE), FIRMS_READY), scores: { deck: 9.3, founders: 9.1, dp: 1 },
     outstanding: { link: '/investors/?sectors=AI%20agents|Agriculture&stages=Pre-seed', latest: [{ slug: 'demo-northfield', name: 'Northfield Capital', date: '2026-11-12' }, { slug: 'demo-tillwater', name: 'Tillwater Partners', date: '2026-10-30' }] } } },

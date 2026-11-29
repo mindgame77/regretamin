@@ -37,7 +37,7 @@ test('before the research: locked parts show at most a count, and no locked name
   assert.equal((html.match(/id="offer"/g) || []).length, 1);
   assert.ok(html.includes('4 more firms that fit'), 'the count of locked firms');
   assert.ok(html.indexOf('id="offer"') < html.indexOf('id="comp"'), 'the offer sits above the locked competitors');
-  assert.ok(html.includes('rr-ml'), 'locked menu items');
+  assert.ok(!html.includes('rr-ml') && html.includes('href="#comp" class="rr-mi"'), 'locked sections are flat menu entries, no lock (round 4)');
   assert.ok(html.includes('Unlock · 15 credits'));
 });
 
@@ -50,8 +50,9 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Knows your sector, not buying now', 'Long shots', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
-  assert.ok(order.every((i) => i > 0), 'five groups and the skip box: ' + order);
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
+  assert.ok(order.every((i) => i > 0), 'three groups and the skip box: ' + order);
+  assert.ok(!html.includes('Knows your sector, not buying now') && !html.includes('>Long shots<'), 'two groups no longer shown (29 Nov 15:04)');
   assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!html.includes('Who to aim at once this is fixed'));
@@ -114,7 +115,7 @@ test('old reports still open: what is there shows, the rest is left out cleanly'
 test('the closing note and the feedback box are there, with labels', () => {
   const html = draw('finished-8');
   assert.ok(html.includes('<label for="rd-fbt"') && html.includes('id="rd-fbgo"'));
-  assert.ok(/aria-label="Scroll the slides left"|aria-label="[^"]+" data-scroll|data-scroll="-1" aria-label="/.test(html), 'icon buttons have labels');
+  assert.ok(/data-step="-1" aria-label="Previous slide"/.test(html) && /data-step="1" aria-label="Next slide"/.test(html), 'icon buttons have labels');
   for (const m of html.matchAll(/<button[^>]*class="[^"]*rr-btni[^"]*"[^>]*>/g)) assert.match(m[0], /aria-label="[^"]+"/);
 });
 
@@ -149,7 +150,7 @@ test('phone: nothing scrolls sideways but the strip (CSS rules)', () => {
 
 test('founder notes 29 Nov: no subtitles, count sentences or header line anywhere', () => {
   for (const name of Object.keys(DEMOS)) {
-    const rep = DEMOS[name].report, html = draw(name), flat = text(html).replace(/\s+/g, ' ');
+    const rep = DEMOS[name].report, html = draw(name), flat = text(html).replace(/\s+/g, ' ').replace(copy.firms.polish_first, '');   // the polish bar says "Then pitch." on purpose (29 Nov 15:24)
     for (const line of Object.values((rep.research && rep.research.now) || {})) assert.ok(!flat.includes(line), name + ': subtitle from the research: ' + line);
     for (const gone of ['Then pitch.', 'Who to aim at once this is fixed', 'Firms picked for your stage and field', 'Fewer than five firms match', 'companies an investor will compare you with', 'startups tried this before']) assert.ok(!flat.includes(gone), name + ': ' + gone);
     const co = rep.company || {};
@@ -198,13 +199,13 @@ test("the closing note carries the founder's photo, the same file as the pricing
   assert.doesNotMatch(all.site.pricing.explain, /\b25\b/);
 });
 
-test('firms that hold a competitor: only the pale red skip box, never a card, never numbered', () => {
+test('firms that hold a competitor: only the red group (round 4), never a card, never numbered', () => {
   const html = draw('finished-8');
   const cards = html.split('<article class="rr-card rr-firm">').slice(1).map((c) => c.slice(0, c.indexOf('</article>')));
   assert.ok(!cards.some((c) => c.includes('Silo Ventures')), 'Silo is not a firm card');
   const nums = cards.map((c) => Number((c.match(/<span class="rr-num rr-ink">(\d+)<\/span>/) || [])[1]));
   assert.deepEqual(nums, nums.map((_, i) => i + 1), 'numbering has no gap');
-  const box = html.slice(html.indexOf('<div class="rr-skip">'));
+  const box = html.slice(html.indexOf('<div class="rr-group rr-gr rr-holds">'));
   const rows = box.slice(0, box.indexOf('</ul>')).split('<li>').slice(1);
   assert.equal(rows.length, 4, 'one row per firm, held firm merged with the research list');
   const silo = rows.find((r) => r.includes('Silo Ventures'));
@@ -213,40 +214,50 @@ test('firms that hold a competitor: only the pale red skip box, never a card, ne
   for (const r of rows) assert.ok(!/Austin|rr-btn|rr-num|Pitch|rr-col/.test(r), 'name and "backed" only: ' + r);
   const css = read('launch/style.css');
   assert.ok(css.includes('.rr-skipl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), 'three columns on desktop');
-  assert.ok(css.includes('.rr-skip{background:var(--redb)'));
+  assert.ok(!css.includes('.rr-skip{') && css.includes('.rr-gr .rr-gh .rr-h3{color:var(--red)}'), 'the pale red box is gone; a red heading');
+  assert.ok(!box.slice(0, box.indexOf('</ul>')).includes('rr-card'), 'a plain list, no box');
 });
 
-test('knows your sector and long shots: a light row with one plain fact, no number, no Pitch, no columns', () => {
-  const html = draw('finished-8');
-  for (const name of ['Copperline Ventures', 'Longacre Fund']) {
-    const i = html.indexOf(name), row = html.slice(html.lastIndexOf('<li', i), html.indexOf('</li>', i));
-    assert.ok(row.includes('rr-lrow'), name);
-    assert.ok(!/Pitch|rr-col|rr-grid4|rr-num rr-ink|rr-quiet/.test(row), name + ' looks like a light row');
-  }
-  assert.ok(html.includes('It backed AI agents before and has stopped. Ask for feedback, not money.'));
-  assert.ok(html.includes('2 of its 140 deals were pre-seed'));
+test('knows your sector and long shots: not shown, not sent to the page, kept in the stored report (29 Nov 15:04)', async () => {
+  const { forPage } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  const stored = DEMOS['finished-8'].report;
+  assert.ok(stored.firms.some((f) => f.tier === 'feedback') && stored.firms.some((f) => f.tier === 'long'), 'the stored report keeps them');
+  const sent = forPage(stored);
+  assert.ok(!sent.firms.some((f) => f.tier === 'feedback' || f.tier === 'long'), 'the page is not sent them');
+  assert.ok(!JSON.stringify(sent).includes('Copperline Ventures') && !JSON.stringify(sent).includes('Longacre Fund'));
+  assert.equal(forPage(DEMOS['before-research'].report), DEMOS['before-research'].report, 'nothing to take out: the same report');
+  const html = draw('finished-8'), pdf = R.renderPdf(stored, { copy });
+  for (const name of ['Copperline Ventures', 'Longacre Fund']) assert.ok(!html.includes(name) && !pdf.includes(name), name + ': not on the page, not in the PDF');
+  // every way the page gets a report goes through forPage
+  for (const f of ['ready.js', 'research.js', 'ready-demo.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('forPage('), f);
+  const page = read('launch/js/ready.js');
+  assert.ok(!/select\('[^']*result/.test(page), 'the page never reads the stored row itself');
+  assert.ok(page.includes("fetch('/api/ready-view'"));
 });
 
-test('"Your ask" is its own section after the firms, locked before the research', () => {
+test('"Your ask" is a card in Part 3 after the firms, with the drawn title and today\'s content; locked before the research', () => {
   const html = draw('finished-8');
-  assert.ok(html.indexOf('id="firms"') < html.indexOf('id="ask"') && html.indexOf('id="ask"') < html.indexOf('id="tried"'));
+  assert.ok(html.indexOf('id="tried"') < html.indexOf('id="firms"') && html.indexOf('id="firms"') < html.indexOf('id="ask"'));
+  assert.ok(html.includes('<section id="ask" aria-label="Your ask against similar rounds" class="rr-card rr-ask">') && html.includes('<h3 class="rr-h3">Your ask against similar rounds</h3>'));
   assert.ok(html.indexOf('href="#firms"') < html.indexOf('href="#ask"'), 'its own menu entry, after the firms');
   const firms = html.slice(html.indexOf('id="firms"'), html.indexOf('id="ask"'));
   assert.ok(!firms.includes('rr-scale'), 'no ask inside the firms section');
-  const ask = html.slice(html.indexOf('id="ask"'), html.indexOf('id="tried"'));
-  const order = ['Your ask of $1.2M sits inside the middle half of similar rounds.', '36 AI agents pre-seed rounds in the last 24 months', 'rr-scale', 'What the founders who raised $1.2M or more had', '41% had a founder from a top university', 'What to do:</span> Put the nine years'].map((x) => ask.indexOf(x));
+  const ask = html.slice(html.indexOf('id="ask"'), html.indexOf('</section>', html.indexOf('id="ask"')));
+  // round 4, as drawn: no answer line, the dot chart, no "What to do:"
+  const order = ['36 AI agents pre-seed rounds in the last 24 months', 'class="rr-dots"', 'What the founders who raised $1.2M or more had', '41% had a founder from a top university'].map((x) => ask.indexOf(x));
+  assert.ok(!ask.includes('Your ask of $1.2M sits inside') && !ask.includes('What to do:') && !ask.includes('rr-scale'), 'nothing the frame does not have');
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(!/Most often|such rounds where we know/.test(ask), 'no grey sub-lines under the peers');
   assert.equal((ask.match(/<li class="rr-quiet">/g) || []).length, 3, 'three peer tiles');
-  assert.ok(!ask.includes('rr-do') && !ask.includes('Be ready to defend'), 'no "Do this next" bar in this section');
+  assert.ok(!ask.includes('class="rr-do"') && !ask.includes('Be ready to defend'), 'no "Do this next" bar in this section');
   assert.ok(html.slice(html.indexOf('id="comp"'), html.indexOf('id="firms"')).includes('rr-do'), 'the other sections keep theirs');
   const none = draw('no-ask'), a2 = none.slice(none.indexOf('id="ask"'));
-  assert.ok(a2.includes('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-peers'), 'no ask: the warning, no takeaway');
-  assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('rr-do'), 'and no action bar either');
-  const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('id="tried"'));
+  assert.ok(a2.includes('Your deck names no ask') && a2.indexOf('rr-dots') < a2.indexOf('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-dyou'), 'no ask: the chart, then the red warning, no yellow dot');
+  assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('class="rr-do"'), 'and no action bar either');
+  const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('</section>', before.indexOf('id="ask"')));
   assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
-  assert.ok(before.includes('href="#ask" class="rr-mi rr-ml"'), 'locked in the menu');
+  assert.ok(before.includes('href="#ask" class="rr-mi"'), 'in the flat menu');
 });
 
 test('step 2: the waiting steps come from copy.json, seven each, and the running research takes the offer block\'s place', () => {
@@ -282,8 +293,8 @@ test('step 3: firm groups as drawn, Pitch inside "what to say", the outstanding 
   const say = nf.slice(nf.indexOf('rr-say'));
   assert.ok(say.includes('What to say') && say.includes('class="rr-btn rr-pitch"') && say.includes('Pitch Northfield Capital'), 'Pitch sits with what to say');
   assert.ok(!card('Harrow Fund').includes('>Best match<'));
-  const ridge = html.slice(html.lastIndexOf('<li', html.indexOf('Ridgeline Seed')), html.indexOf('</li>', html.indexOf('Ridgeline Seed')));
-  assert.ok(ridge.includes('rr-lrow') && !ridge.includes('rr-pitch'), 'Also a fit is a light row');
+  const ridge = card('Ridgeline Seed');
+  assert.ok(ridge.includes('class="rr-card rr-firm"') && /<span class="rr-num rr-ink">5<\/span>/.test(ridge), 'Also a fit is a full, numbered card (round 4)');
   assert.ok(!html.includes('rr-lockp') && !/Opens at a deck score/.test(html), 'no locked Pitch button (founder, B3 edits)');
   const out = draw('outstanding');
   const o = out.slice(out.indexOf('<div class="rr-outst">'));
@@ -331,14 +342,17 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
     assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
   }
   const f = pdf('finished-8');
-  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Firms that fit<', 'Skip these firms', '>Your ask<', '>Who tried this before<', 'A note from Olexi'].map((s) => f.indexOf(s));
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Skip these firms', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
   const b = pdf('before-research');
   assert.ok(b.includes('1. Fix first') && b.indexOf('1. Fix first') < b.indexOf('2. Then polish'));
   assert.ok(b.includes('>Full research<') && b.includes('Unlock it on your report page at regretamin.com.'), 'report only: one closing line');
-  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask<'));
+  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask'));
+  // round 4, step 5: the report-only version ends after the deck part and the two free firms
+  assert.ok(b.indexOf('3. Keep') < b.indexOf('>Firms that fit<') && b.indexOf('>Firms that fit<') < b.indexOf('>Full research<'), 'deck, then the two free firms, then the closing line');
+  assert.equal((b.match(/<h3>\d\. /g) || []).length, 2, 'the two free firms');
   const locked = DEMOS['finished-below-8'].report, shown = new Set(DEMOS['before-research'].report.firms.map((x) => x.name));
   for (const x of locked.firms) if (!shown.has(x.name)) assert.ok(!b.includes(x.name), 'locked firm in the PDF: ' + x.name);
   for (const c of locked.research.competitors) assert.ok(!b.includes(c.name), 'competitor in the PDF: ' + c.name);
@@ -381,7 +395,7 @@ test('Download PDF saves a .pdf file: the same document as a pdfmake definition,
   assert.ok(js.includes("$('rd-pdf').addEventListener('click', (e) => savePdf(r, e.currentTarget));"), 'Download PDF saves the file');
   assert.ok(js.includes(".download(R.pdfName(r, now), ok)") && js.includes("const PDFLIB = '/assets/vendor/pdfmake-0.2.23.min.js'"), 'pdfmake, pinned, our own copy');
   assert.ok(!/<script[^>]+pdfmake/.test(read('launch/pages/ready.py')) && js.includes('function loadPdfLib()'), 'loaded only when the button is pressed');
-  assert.ok(js.includes('savePdf(got.data.result'), "My score's Download PDF too");
+  assert.ok(js.includes("savePdf(result, $('rd-pdf'))"), "My score's Download PDF too");
   assert.ok(!/fetch\([^)]*pdf/i.test(js), 'no upload of report content');
   assert.ok(fs.existsSync(new URL('launch/assets/vendor/pdfmake-0.2.23.min.js', root)) && fs.existsSync(new URL('launch/assets/fonts/Geist-Regular.ttf', root)) && fs.existsSync(new URL('launch/assets/fonts/OFL.txt', root)));
 });
@@ -420,4 +434,215 @@ test('the deck score to one decimal: new reports "4.6", "7.0"; old reports keep 
   assert.ok(read('launch/js/ready.js').includes("' Deck score: ' + window.RegretReport.scoreText(r) + '/10.'"), 'Copy for AI');
   const app = read('launch/js/app.js');
   assert.ok(app.includes('dp:result->scores->>dp') && app.includes('r.dp ? Number(r.deck).toFixed(1) : r.deck'), 'My score copes with old whole numbers and new decimals');
+});
+
+test('round 4 step 1: the page in four numbered parts, in order, each with its band', () => {
+  const html = draw('finished-8');
+  const parts = [...html.matchAll(/<div class="rr-part rr-part(\d)" id="part\d" data-part="\d"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">(\d)<\/span><h2 class="rr-display">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2], m[3]]);
+  assert.deepEqual(parts, [['1', '1', 'Your deck'], ['2', '2', 'Your landscape'], ['3', '3', 'Your raise'], ['4', '4', 'Your feedback']]);
+  const at = (s2) => html.indexOf(s2), pos = (n) => at(`data-part="${n}"`);
+  const inPart = (id, n) => at(`id="${id}"`) > pos(n) && (n === 4 || at(`id="${id}"`) < pos(n + 1));
+  for (const id of ['read', 'next', 'exceptional', 'deck']) assert.ok(inPart(id, 1), id);
+  for (const id of ['comp', 'tried']) assert.ok(inPart(id, 2), id);
+  for (const id of ['firms', 'ask']) assert.ok(inPart(id, 3), id);
+  assert.ok(inPart('feedback', 4));
+  const order = ['id="read"', 'id="next"', 'id="exceptional"', 'id="deck"', 'id="comp"', 'id="tried"', 'id="firms"', 'rr-holds', 'id="ask"'].map(at);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the drawn order');
+  const p3 = html.slice(pos(3), pos(4));
+  const bar = p3.lastIndexOf('class="rr-do"');
+  assert.ok(bar > p3.indexOf('id="ask"') && (p3.match(/class="rr-do"/g) || []).length === 1, 'one Do this next bar, at the end of Part 3, after Your ask');
+  assert.ok(html.includes('<section id="read" aria-label="How we read your deck" class="rr-card">'), 'How we read your deck: a white card');
+  assert.ok(html.includes('<section id="feedback" aria-label="Your feedback" class="rr-card rr-close">'));
+  const css = read('launch/style.css');
+  assert.ok(css.includes('.rr-part1{background:var(--surf)}.rr-part2{background:var(--noteb)}.rr-part3{background:var(--revb)}.rr-part4{background:var(--clrb)}'), 'the site\'s own colours');
+  assert.ok(css.includes('.rr-fb #rd-fbgo{align-self:flex-end}'), 'Send feedback on the right');
+  for (const t2 of ['parts.deck', 'parts.landscape', 'parts.raise', 'parts.feedback', 'ask.title']) { const [a, b] = t2.split('.'); assert.ok(typeof copy[a][b] === 'string', t2); }
+  const low = draw('finished-below-8');
+  assert.equal((low.match(/class="rr-bandp"/g) || []).length, 4);
+});
+
+test('round 4 step 2: the flat menu and the slide area as drawn', () => {
+  const html = draw('finished-8');
+  const menu = html.slice(html.indexOf('<ol class="rr-menu">'), html.indexOf('</ol>', html.indexOf('<ol class="rr-menu">')));
+  const labels = [...menu.matchAll(/<a href="#([a-z]+)" class="rr-mi"[^>]*><span>([^<]+)<\/span>/g)].map((m) => m[1] + ':' + m[2].replace('&#39;', "'").replace(/&rsquo;|’/, "'"));
+  assert.deepEqual(labels.map((l) => l.split(':')[0]), ['read', 'next', 'exceptional', 'deck', 'comp', 'tried', 'firms', 'ask', 'feedback']);
+  assert.equal(copy.menu.next, 'Score'); assert.equal(copy.menu.deck, 'Your deck, slide by slide'); assert.equal(copy.menu.feedback, 'Your feedback');
+  assert.ok(!/rr-num|rr-ml|<svg/.test(menu), 'no counts, no locks');
+  const sheet = html.slice(html.indexOf('<ol class="rr-bmenu">'), html.indexOf('</ol>', html.indexOf('<ol class="rr-bmenu">')));
+  assert.deepEqual([...sheet.matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), labels.map((l) => l.split(':')[0]), 'the sheet is the same list');
+  // slide area: opens on Whole deck; no preview, no ← → buttons, no "exceptional on this slide" link
+  assert.ok(/data-tile="whole" aria-pressed="true"/.test(html), 'opens on Whole deck');
+  assert.ok(/data-panel="whole"[^>]*>/.test(html) && !/data-panel="whole"[^>]*hidden/.test(html));
+  assert.ok(!html.includes('rr-pleft') && !html.includes('rr-pright') && !html.includes('href="#exceptional">'), 'nothing the frame does not have');
+  assert.ok(/data-step="-1"[^>]* disabled/.test(html) && !/data-step="1"[^>]* disabled/.test(html), 'left arrow disabled on the first tile');
+  assert.ok(!html.includes('data-scroll'), 'the arrows choose slides, they do not scroll');
+  const css = read('launch/style.css');
+  assert.ok(css.includes('.rr-tile:hover .rr-shot{transform:translateY(-3px)') && /prefers-reduced-motion:reduce\)\{\.rr-tile \.rr-shot\{transition:none\}\.rr-tile:hover \.rr-shot\{transform:none\}/.test(css), 'hover lift, none with reduced motion');
+  // an empty slide
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  const one = R.render(r, { copy });
+  assert.ok(one.includes(copy.deck.none) || R.slideMap(r).every((tl) => tl.red.length + tl.amber.length + tl.good.length), 'empty slides say nothing to change');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("res.querySelectorAll('[data-step]')") && js.includes('keepInView'), 'the side arrows pick the previous / next slide and keep it in view');
+});
+
+test('round 4 step 3: locked and running fitted into the parts; the menu lists only what is on the page', () => {
+  const part = (html, n) => { const i = html.indexOf(`id="part${n}"`); if (i < 0) return ''; const j = html.indexOf('class="rr-part ', i + 10); return html.slice(i, j < 0 ? undefined : j); };
+  const before = draw('before-research');
+  const p2 = part(before, 2), p3 = part(before, 3);
+  assert.ok(p2.indexOf('id="offer"') > 0 && p2.indexOf('id="offer"') < p2.indexOf('id="comp"'), 'the offer block at the top of Part 2');
+  assert.equal((before.match(/id="offer"/g) || []).length, 1, 'once');
+  assert.ok(/id="comp"[\s\S]*rr-lockc[\s\S]*id="tried"[\s\S]*rr-lockc/.test(p2), 'Part 2 locked, band shown');
+  assert.equal((p3.match(/class="rr-card rr-firm"/g) || []).length, 2, 'the two free firms');
+  assert.ok(/rr-firm[\s\S]*rr-lockc[\s\S]*id="ask"[\s\S]*rr-lockc/.test(p3), 'then the locked lines for the rest and for the ask');
+  assert.ok(!p3.includes('class="rr-do"'), 'no Do this next before the research');
+  const run = R.render(DEMOS['before-research'].report, { copy, running: true });
+  assert.ok(part(run, 2).indexOf('id="offer"') < part(run, 2).indexOf('id="comp"') && part(run, 2).includes('rr-steps'), 'the steps take the offer block\'s place');
+  assert.equal((run.match(/rr-mdot/g) || []).length * 1, 2 * 4, 'the four entries being worked on pulse, in the menu and the sheet');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("redraw(r, '#part2', { running: true })") && !js.includes("'#comp'"), 'redraws bring Part 2 into view');
+  for (const name of Object.keys(DEMOS)) {
+    const html = draw(name);
+    for (const m of html.matchAll(/<a href="#([a-z]+)" class="rr-mi"/g)) assert.ok(html.includes(`id="${m[1]}"`), `${name}: menu entry ${m[1]} is on the page`);
+    for (const n of [1, 2, 3, 4]) { const p = part(html, n); if (p) assert.ok(/<section /.test(p), `${name}: part ${n} has something in it`); }
+  }
+});
+
+test('round 4 step 4: phone: the bands and cards stack, the strip scrolls, the sheet is the flat list', () => {
+  const css = read('launch/style.css');
+  assert.ok(/@media \(max-width:700px\)\{\.rr-part\{padding:6px 6px 18px\}\.rr-bandp\{padding:20px\}/.test(css), 'parts and bands tighten on a phone');
+  assert.ok(/@media \(max-width:700px\)\{\.rr-stripw \.rr-btni\{display:none\}/.test(css), 'the strip scrolls by touch');
+  const html = draw('before-research');
+  const list = (cls) => [...html.slice(html.indexOf(`<ol class="${cls}">`)).split('</ol>')[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(list('rr-bmenu'), list('rr-menu'));
+});
+
+test('round 4: firm cards as drawn: what they look for, They want / You have, column hidden when nothing is known', () => {
+  const html = draw('finished-8');
+  const card = (name) => { const i = html.indexOf(`>${name}<`); return html.slice(html.lastIndexOf('<article', i), html.indexOf('</article>', i)); };
+  const nf = card('Northfield Capital');
+  assert.ok(nf.includes('What they look for') && nf.includes('They want') && nf.includes('You have') && nf.includes('You ran a dealer service desk for nine years.'), 'one statement, matched');
+  assert.ok(nf.includes('href="https://example.com/northfield/thesis">Source</a>') && nf.includes('Example Partner, 2025'));
+  assert.ok(!nf.includes('How to get in') && !nf.includes('Nothing on record yet'), '"How to get in" is gone');
+  const actv = nf.slice(nf.indexOf('>Activity<'), nf.indexOf('>At your stage<'));
+  assert.ok(actv.includes('Often leads') && actv.includes('$250K to $1M') && actv.includes('Cheque size'), 'leads and cheque size under Activity');
+  assert.ok(!/rr-small">We back|class="rr-small">Back operators/.test(nf), 'no grey summary line');
+  const gb = card('Grainbelt Ventures');
+  assert.equal((gb.match(/class="rr-wbox"/g) || []).length, 4, 'four statements, full width');
+  assert.equal((gb.match(/>You have</g) || []).length, 3, 'three matched');
+  assert.ok(gb.includes('rr-grid4 rr-g3'), 'three columns above them');
+  const tw = card('Tillwater Partners');
+  assert.ok(tw.includes('They want') && !tw.includes('You have'), 'a statement, no match: They want alone');
+  const hf = card('Harrow Fund');
+  assert.ok(!hf.includes('What they look for') && hf.includes('rr-grid4 rr-g3'), 'nothing known: no column, three columns use the width');
+  // before the research: the two free firms show "They want" only
+  const before = draw('before-research');
+  const bnf = before.slice(before.lastIndexOf('<article', before.indexOf('>Northfield Capital<')), before.indexOf('</article>', before.indexOf('>Northfield Capital<')));
+  assert.ok(bnf.includes('They want') && !bnf.includes('You have'), 'before the research: They want only');
+  for (const n of ['Grainbelt', 'Tillwater', 'Harrow', 'Ridgeline']) if (!DEMOS['before-research'].report.firms.some((f) => f.name.startsWith(n))) assert.ok(!before.includes(n), 'locked firm absent: ' + n);
+  // a statement whose source is not http(s): no link
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.research.investors[0].wants[0].src = 'javascript:alert(1)';
+  assert.ok(!R.render(r, { copy }).includes('javascript:'), 'source link only with a real http(s) address');
+});
+
+test('round 4: Your ask as drawn: one ring per round, For you over the middle half, the ask marked; old reports keep today\'s content', () => {
+  const html = draw('finished-8'), ask = html.slice(html.indexOf('id="ask"'), html.indexOf('</section>', html.indexOf('id="ask"')));
+  const rr = DEMOS['finished-8'].report.research.rounds;
+  assert.equal((ask.match(/<i style="left:[\d.]+%;--k:\d+"><\/i>/g) || []).length, rr.amounts.length, 'one ring per round');
+  assert.ok(ask.includes('>For you<') && ask.includes('$750K–$2.5M'), 'For you = the quartiles');
+  assert.ok(ask.includes('class="rr-dyou"') && ask.includes('You: $1.2M.'), 'the founder\'s ask marked, and said in the label');
+  assert.ok(ask.includes('>$0M<') && ask.includes('>$10M<'), 'the axis');
+  const zone = ask.match(/rr-dzone" aria-hidden="true" style="left:([\d.]+)%;width:([\d.]+)%"/);
+  assert.ok(zone && Math.abs(Number(zone[1]) - 7.5) < 0.1 && Math.abs(Number(zone[2]) - 17.5) < 0.1, 'the zone spans p25 to p75');
+  const old = draw('old-format-research'), oa = old.slice(old.indexOf('id="ask"'));
+  if (!(DEMOS['old-format-research'].report.research.rounds || {}).amounts) assert.ok(!oa.includes('rr-dots'), 'a report without the amounts keeps today\'s content');
+});
+
+test('round 4: nothing the frame does not have: Part 3 opens with the firm groups, labels keep their mono type', () => {
+  for (const name of ['finished-8', 'finished-below-8', 'before-research']) {
+    const html = draw(name), p3 = html.slice(html.indexOf('id="part3"'));
+    assert.ok(!p3.includes('<h2 class="rr-h2">Firms that fit</h2>'), name + ': no "Firms that fit" heading line');
+    assert.ok(html.includes('<section id="firms" aria-label="Firms that fit"'), name + ': the section keeps its name for the menu');
+  }
+  const css = read('launch/style.css');
+  assert.ok(css.includes(".rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}"));
+  assert.ok(/\.rr-notet\{display:flex;flex-direction:column;gap:8px\}/.test(css), 'the note runs the card\'s width');
+});
+
+test('Pitch: the label is "Pitch"; only with an apply link we hold; from a score of 8 (29 Nov 15:04)', () => {
+  const html = draw('finished-8');
+  const btns = [...html.matchAll(/<a class="rr-btn rr-pitch"[^>]*href="([^"]+)" aria-label="Pitch ([^"]+)">Pitch<svg/g)];
+  assert.ok(btns.length >= 3, 'the label is Pitch; the firm name is for screen readers only');
+  const withLink = DEMOS['finished-8'].report.firms.filter((f) => f.apply && !['feedback', 'long', 'held'].includes(f.tier)).length;
+  assert.equal(btns.length, withLink, 'a button only where we hold an apply link');
+  assert.ok(!html.includes('>Pitch Northfield Capital<'));
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.firms[0].apply = null; r.research.investors[0].apply = '';
+  assert.ok(!R.render(r, { copy }).includes('aria-label="Pitch Northfield Capital"'), 'no apply link: no button');
+  assert.ok(!draw('finished-7').includes('rr-pitch'), 'under 8: no Pitch');
+});
+
+test('firm groups and "What to say" from a score of 7; under 7 one plain list (29 Nov 15:04)', async () => {
+  const seven = draw('finished-7');
+  assert.ok(seven.includes('>Best match<') && seven.includes('>Strong targets<') && seven.includes('>Also a fit<') && seven.includes('What to say'), '7.4: the groups and What to say');
+  const low = draw('finished-below-8');
+  assert.ok(!low.includes('>Best match<') && !low.includes('What to say'), '6: one plain list, as before');
+  // an older 7.x report holding one plain list gets the same groups, in the same order
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-below-8'].report)); old.scores = { deck: 7, founders: 7 };
+  const oh = R.render(old, { copy });
+  assert.ok(oh.indexOf('>Best match<') < oh.indexOf('Northfield Capital') && oh.indexOf('>Strong targets<') < oh.indexOf('Grainbelt Ventures') && oh.indexOf('>Also a fit<') < oh.indexOf('Ridgeline Seed'));
+  // the picker: groups from 7, everything else as it was
+  const { arrange, GROUPS_AT, READY_AT, PICK } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  assert.equal(GROUPS_AT, 7); assert.equal(READY_AT, 8);
+  const answer = { firms: Array.from({ length: 9 }, (_, i) => ({ slug: 'f' + i, score: 10 - i, match: 'narrow', ever: true })) };
+  const at7 = arrange(answer, { ready: false, groups: true, stage: 'Seed' }).firms, at6 = arrange(answer, { ready: false, groups: false, stage: 'Seed' }).firms, at8 = arrange(answer, { ready: true, stage: 'Seed' }).firms;
+  assert.deepEqual(at7.map((f) => f.tier), ['best', 'strong', 'strong', 'strong', 'rest'], '7: the groups, the same five firms as under 8 before');
+  assert.equal(at7.length, PICK.AIM_SHOWN, 'the number of firms is unchanged');
+  assert.ok(at6.every((f) => f.tier === 'aim'));
+  assert.deepEqual(at8.slice(0, 5).map((f) => f.tier), ['best', 'strong', 'strong', 'strong', 'rest']);
+  assert.ok(read('launch/functions/api/_ready/rules.js').includes('groups: deck == null || deck >= GROUPS_AT') && read('launch/functions/api/_ready/recheck.js').includes('groups = deck == null || deck >= GROUPS_AT'));
+  const pdf = R.renderPdf(DEMOS['finished-7'].report, { copy });
+  assert.ok(pdf.includes('What to say:') && !pdf.includes('Apply:'), 'the PDF: what to say from 7, the apply link from 8');
+});
+
+test('"N more firms that fit" counts only firms the page can show; none left: no line (29 Nov 15:24)', async () => {
+  const { splitPicks, forPage } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  const tiers = ['best', 'strong', 'strong', 'strong', 'rest', 'feedback', 'long', 'long'];
+  const { report } = splitPicks({ firms: tiers.map((t, i) => ({ slug: 's' + i, tier: t })) });
+  assert.equal(report.firms_more, 3, 'new reports save the right count: 2 shown, 3 more that fit, the hidden groups left out');
+  // a saved report: the database's answer replaces the old count; before the research only
+  const saved = { ...DEMOS['before-research'].report, v: 3, firms_more: 6 };
+  assert.equal(forPage(saved, 2).firms_more, 2);
+  assert.equal(forPage(saved, null).firms_more, 6, 'no answer from the database: the saved number stays');
+  assert.equal(forPage({ ...saved, research: {} }, 2).firms_more, 6, 'after the research the count is not used');
+  const none = R.render(forPage(saved, 0), { copy });
+  assert.ok(!none.includes('more firms that fits') && !/rr-lockc[^>]*>\s*<p class="rr-h3">\d+ more firm/.test(none) && !none.includes('>0 more'), 'nothing left to count: no line');
+  const two = R.render(forPage(saved, 2), { copy });
+  assert.ok(two.includes('2 more firms that fit'), 'the locked line with the right number');
+  for (const f of ['ready.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('ready_picks_more'), f + ' asks the database for the right number');
+  assert.ok(fs.existsSync(new URL('supabase/migrations/20261129233000_ready_picks_more.sql', root)));
+});
+
+test('a deck with no red flags under 8 reads "Almost ready." and "Polish the yellow items to reach 8. Then pitch." (29 Nov 15:24)', async () => {
+  const seven = draw('finished-7'), flat = text(seven).replace(/\s+/g, ' ');
+  assert.ok(seven.includes('<h1 class="rr-display">Almost ready.</h1>'), 'the headline, also for a report saved with "Ready to send."');
+  assert.ok(flat.includes('Do this next Polish the yellow items to reach 8. Then pitch.') && !flat.includes('Fix the red flags first'), 'the firms\' Do this next');
+  const pdf = R.renderPdf(DEMOS['finished-7'].report, { copy });
+  assert.ok(pdf.includes('Almost ready.') && pdf.includes('Polish the yellow items to reach 8. Then pitch.') && !pdf.includes('Ready to send.'), 'the PDF');
+  assert.equal(R.verdictOf(DEMOS['finished-7'].report, copy), 'Almost ready.');
+  assert.equal(R.nextTextOf({ ...DEMOS['finished-7'].report, v: 3, next: { kind: 'fix', text: 'Next step: fix these first. Then pitch the firms below.' } }, copy), 'Polish the yellow items to reach 8. Then pitch.');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes('VERDICT: ${window.RegretReport.verdictOf(r, T)}') && js.includes('L.push(window.RegretReport.nextTextOf(r, T))'), 'Copy for AI');
+  // red flags, and 8 and up: as before
+  assert.ok(draw('finished-below-8').includes('<h1 class="rr-display">Fix 3 things first.</h1>') && text(draw('finished-below-8')).includes('Fix the red flags first. Then press Pitch.'));
+  assert.ok(draw('finished-8').includes('<h1 class="rr-display">Ready to pitch.</h1>'));
+  // when the report is made
+  const { nextStep, NEXT } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  assert.equal(nextStep(7.4, null, { verdict: 'ok' }, 0).text, NEXT.polish);
+  assert.equal(nextStep(6.6, null, { verdict: 'ok' }, 1).text, NEXT.fix);
+  assert.equal(nextStep(8.2, null, { verdict: 'ok' }, 0).kind, 'pitch');
+  const { assemble } = await import(new URL('launch/functions/api/_ready/rules.js', root).href);
+  const a = assemble({ company: { stage: 'Seed' }, flags: [{ n: 125, level: 'yellow' }], strengths: [{ n: 37, what: 'x', where: 'Slide 2' }] }, null);
+  assert.ok(a.reds.length === 0 && a.scores.deck < 8 ? a.verdict === 'Almost ready.' : a.verdict === 'Ready to send.', 'the verdict set by rule: ' + a.verdict + ' ' + a.scores.deck);
 });

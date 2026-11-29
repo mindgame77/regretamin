@@ -88,7 +88,7 @@ def test_the_pdf_says_it_was_made_with_regretamin():
     css = open(os.path.join(ROOT, "launch", "style.css")).read()
     assert "Made with Regretamin · regretamin.com" in js
     assert ".rd-made{display:none}" in css and "@media print{.rd-made{display:flex!important" in css   # in the PDF only, not on the page
-    assert ".rr-page [data-panel][hidden]{display:grid!important}" in css   # every slide is in the PDF, not only the one open
+    assert ".rr-page [data-panel][hidden]{display:flex!important}" in css   # every slide is in the PDF, not only the one open
 
 
 def test_the_full_research():
@@ -98,7 +98,7 @@ def test_the_full_research():
     js = read('launch', 'js', 'ready.js')
     rep = read('launch', 'js', 'ready-report.js')
     words = json.loads(read('launch', 'copy.json'))['ready_report']
-    assert "fetch('/api/research'" in js and "redraw(j.report, '#comp')" in js and "r.research = j.research; redraw(r, '#comp')" in js   # saved research reopens with the report
+    assert "fetch('/api/research'" in js and "redraw(j.report, '#part2')" in js and "r.research = j.research; redraw(r, '#part2')" in js   # saved research reopens with the report
     assert words['comp']['h'] == 'Competitors' and words['firms']['skip_h'].startswith('Skip these firms') and words['tried']['h'] == 'Who tried this before'
     assert words['dothis'] == 'Do this next' and words['tried']['read'] == 'Read what happened'
     for k in ('have', 'news', 'backed', 'answer'):

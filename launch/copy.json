@@ -1559,19 +1559,23 @@
   "ai_done": "Copied",
   "ai_fail": "Copy failed",
   "again": "Upload a new version",
+  "parts": {
+   "deck": "Your deck",
+   "landscape": "Your landscape",
+   "raise": "Your raise",
+   "feedback": "Your feedback"
+  },
   "menu": {
    "label": "Report sections",
    "read": "How we read your deck",
-   "next": "Your next step",
+   "next": "Score",
    "exceptional": "What’s exceptional",
-   "deck": "Your deck",
+   "deck": "Your deck, slide by slide",
    "comp": "Competitors",
    "firms": "Firms that fit",
    "ask": "Your ask",
    "tried": "Who tried this before",
-   "feedback": "Give us feedback",
-   "free": "{n} free",
-   "locked": "Locked",
+   "feedback": "Your feedback",
    "unlock": "Unlock · {n} credits",
    "sections": "Sections",
    "close": "Close"
@@ -1588,6 +1592,7 @@
   },
   "next": {
    "pitch": "Ready to pitch.",
+   "almost": "Almost ready.",
    "not_vc": "A VC is not your next step yet.",
    "not_vc_line": "Build the product or win first users, then come back.",
    "reds": [
@@ -1619,15 +1624,11 @@
    "missing": "Not in deck",
    "slide": "Slide {n}",
    "strip": "Slides",
-   "left": "Scroll slides left",
-   "right": "Scroll slides right",
+   "prev": "Previous slide",
+   "next": "Next slide",
    "earn": "Earn it",
    "rewrite": "Rewrite",
    "score_aria": "{n} out of 10",
-   "exc_on": [
-    "{n} exceptional item on this slide",
-    "{n} exceptional items on this slide"
-   ],
    "none": "Nothing to change on this slide."
   },
   "comp": {
@@ -1656,9 +1657,10 @@
    "fit": "Fit",
    "activity": "Activity",
    "stage": "At your stage",
-   "way": "How to get in",
+   "look": "What they look for",
+   "want": "They want",
+   "have": "You have",
    "say": "What to say",
-   "nothing": "Nothing on record yet",
    "wider": "Wider match",
    "fit_n": [
     "{n} {stage} deal in your field",
@@ -1677,6 +1679,7 @@
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
+   "polish_first": "Polish the yellow items to reach 8. Then pitch.",
    "outstanding": "You can approach any active firm.",
    "outstanding_link": "Investors in your field, active now",
    "outstanding_latest": "Latest to invest",
@@ -1699,7 +1702,7 @@
    "light_feedback": "Knows your sector. Not buying now.",
    "light_long": "Not what they usually do.",
    "pitch_to": "Pitch {name}",
-   "light_rest": "Fits your stage and field.",
+   "pitch": "Pitch",
    "invested": "Invested {date}",
    "view": "View firm",
    "view_aria": "View {name}",
@@ -1719,7 +1722,10 @@
    "peers_uni": "{n}% had a founder from a top university",
    "peers_co": "{n}% had a founder from a known company",
    "peers_built": "{n}% had a founder who built a company before",
-   "todo": "What to do:"
+   "todo": "What to do:",
+   "title": "Your ask against similar rounds",
+   "for_you": "For you",
+   "chart_aria": "{n} rounds like yours as rings on a line from $0 to {top}. For you, the middle half of them: {lo} to {hi}."
   },
   "tried": {
    "h": "Who tried this before",
@@ -1846,7 +1852,9 @@
    "research_line": "Not part of this report: your competitors, every firm that fits, who tried this before, and your ask against similar rounds. Unlock it on your report page at regretamin.com.",
    "note_h": "A note from Olexi",
    "feedback": "Tell me what would make this report better. Send it from your report page on regretamin.com.",
-   "busy": "Making your PDF…"
+   "busy": "Making your PDF…",
+   "want": "They want:",
+   "have": "You have:"
   }
  }
 }

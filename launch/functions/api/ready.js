@@ -10,7 +10,7 @@
 // Secrets live in Cloudflare (the founder puts them there): ANTHROPIC_API_KEY (used first) and GEMINI_API_KEY (the spare; founder, 26 Nov: "let's try Gemini ...
 // Neon"). READY_MODEL may name another model of the same maker.
 import { systemPrompt, parseModelJson, assemble, reFirm, pickArgs, withPicks } from './_ready/rules.js';
-import { splitPicks } from './_ready/pick.js';
+import { splitPicks, forPage } from './_ready/pick.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
 
@@ -73,7 +73,7 @@ export async function onRequestPost(ctx) {
     if (full) {
       const report = await keepPicks(full);
       await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify({ result: report }) }).catch(() => {});
-      return json({ report, id });
+      return json({ report: forPage(report), id });
     }
   }
   if (country && row.status === 'done' && row.result && !row.result.research) {
@@ -81,9 +81,13 @@ export async function onRequestPost(ctx) {
     if (!firms) return json({ error: 'firms_unavailable' }, 502);
     const report = row.result.v === 3 ? oldPicks(reFirm(row.result, firms, country)) : reFirm(row.result, firms, country);
     await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify({ result: report }) }).catch(() => {});
-    return json({ report, id });
+    return json({ report: forPage(report), id });
   }
-  if (row.status === 'done' && row.result) return json({ report: row.result, id });
+  if (row.status === 'done' && row.result) {   // a saved report: the right "N more firms that fit" (see ready-view.js)
+    const r = row.result;
+    const more = r.v === 3 && !r.research && r.firms_more != null ? await callRpc('ready_picks_more', { p_report: id }) : null;
+    return json({ report: forPage(r, Number.isInteger(more) ? more : null), id });
+  }
   if (!String(row.deck_path || '').startsWith(`${user.id}/`)) return json({ error: 'not_found' }, 404);
 
   // 10 credits for a report (the database decides the amount). Enough credits are checked before the model is asked; they are taken after.
@@ -144,7 +148,7 @@ export async function onRequestPost(ctx) {
   if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
   if (report.v === 3) report = await keepPicks(report);   // after the charge: ready_picks_save needs it
   await save({ status: 'done', result: report, model, tokens_in: usage.in || null, tokens_out: usage.out || null, finished_at: new Date().toISOString(), error: null });
-  return json({ report, id });
+  return json({ report: forPage(report), id });
 }
 
 // The model is one replaceable part: each maker's call takes the deck's link and the question, and gives back the text.

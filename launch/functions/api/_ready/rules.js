@@ -2,7 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding } from './pick.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -128,7 +128,8 @@ export function assemble(model, firms) {
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
       story: clip(co.story, 260), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
-    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : 'Ready to send.',
+    // no red flags but under 8 (founder, 29 Nov 15:24): "Almost ready." The page sets it by the same rule for older reports.
+    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
@@ -257,8 +258,8 @@ export function withPicks(report, answer, sc) {
   const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
-  const { firms, wider } = arrange(answer, { ready, stage, ask: co.ask_usd });
-  const next = nextStep(deck, sc, ask);
+  const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
+  const next = nextStep(deck, sc, ask, (r.reds || []).length);
   const out = { ...r, v: 3,
     read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
       country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },
