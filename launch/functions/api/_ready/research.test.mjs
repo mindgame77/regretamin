@@ -230,7 +230,7 @@ test('new-picker reports: the research is charged, then the stored firms open an
   try {
     const r = await (await onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' },
       request: new Request('https://site.example/api/research', { method: 'POST', headers: { authorization: 'Bearer good', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) })).json();
-    assert.deepEqual(order, ['charge', 'recheck', 'save', 'open', 'tips']);            // charged, re-checked, saved, opened, then the tips
+    assert.deepEqual(order, ['recheck', 'charge', 'save', 'open', 'tips']);            // re-checked (slow), then charged, saved, opened, then the tips
     assert.deepEqual(r.report.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
     assert.equal(r.report.firms_more, undefined);
     assert.deepEqual(saved.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
