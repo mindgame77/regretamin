@@ -48,13 +48,13 @@ def test_the_migration_charges_once_and_is_closed_to_visitors():
 
 
 def test_the_functions_charge_after_the_result_and_the_page_says_so():
-    for f, kind, cost in (('ready.js', 'report', 10), ('research.js', 'research', 25)):
+    for f, kind, cost in (('ready.js', 'report', 10), ('research.js', 'research', 15)):
         js = read('launch', 'functions', 'api', f)
         assert f"'ready_credits_ok', {{ p_kind: '{kind}' }}" in js and f"'ready_charge', {{ p_report: id, p_kind: '{kind}' }}" in js
         assert js.index('ready_credits_ok') < js.index('api.anthropic.com') and js.index("'ready_charge'") > js.index('assemble(') if f == 'ready.js' else True
         assert "error: 'out_of_credits'" in js and "'daily_limit'" in js
     page = read('launch', 'js', 'ready.js')
-    assert 'const COST = { report: 10, research: 25 }' in page
+    assert 'const COST = { report: 10, research: 15 }' in page
     assert '${COST.research} credits' in page and 'Nothing was charged' in page
     assert 'Get my report · 10 credits' in read('launch', 'pages', 'ready.py')
 
