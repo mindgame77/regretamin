@@ -90,7 +90,7 @@ def test_migrations_are_additive_and_locked():
 
 
 def test_v2_migration_is_additive_locked_and_back_fills_version_1_once():
-    m = read('supabase', 'migrations', '20261129002000_invite_friends_v2.sql')
+    m = read('supabase', 'migrations', '20261129002352_invite_friends_v2.sql')
     code = re.sub(r'on delete cascade', '', re.sub(r'--[^\n]*', '', m))
     assert not re.search(r'\bdrop\b|\bdelete\b|\btruncate\b', code, re.I)                                  # nothing removed
     assert code.count('update public.invites') == 1 and "column_name = 'owner_rewarded_at'" in code            # the one back-fill runs only when the column is first added
