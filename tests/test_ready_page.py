@@ -68,7 +68,7 @@ def test_the_same_deck_sent_again_shows_the_saved_report():
 def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     """Founder, 26 Nov: "those links should open in new pages", "save reports in your account", then "separate page ... my score ... or you can download the PDF"."""
     js = open(os.path.join(ROOT, "launch", "js", "ready.js")).read()
-    assert js.count('target="_blank" rel="noopener" href="/vc/') == 2 and 'href="/vc/${' not in js.replace('rel="noopener" href="/vc/${', '')
+    assert js.count('target="_blank" rel="noopener" href="/vc/') == 4 and 'href="/vc/${' not in js.replace('rel="noopener" href="/vc/${', '')
     app = open(os.path.join(ROOT, "launch", "js", "app.js")).read()
     assert "paintMyScore" in app and "from('ready_reports')" in app and "ready/?report=" in app and "&pdf=1" in app
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()
@@ -124,7 +124,7 @@ def test_feedback_of_26_nov_after_the_first_real_research():
     no news older than ten years; the PDF is plain text."""
     js = open(os.path.join(ROOT, "launch", "js", "ready.js")).read()
     css = open(os.path.join(ROOT, "launch", "style.css")).read()
-    assert "'rd-st3', 'rd-paid')" in js and "if (st4) st4.remove();" in js and 'Full research <span class="rd-tag">Paid</span>' in js
+    assert "'rd-st3', 'rd-paid')" in js and "if (st4 && r.v !== 3) st4.remove();" in js and 'Full research <span class="rd-tag">Paid</span>' in js
     assert ".rd-paid .rd-box{background:#FDEBD7" in css
     assert "deck >= 8" in js and "Fix your red flags first, then go." in js and "Fix the red flags in step ${redStep(r)} first. Then press Pitch." in js
     assert "'Earn it' : 'Rewrite'" in js

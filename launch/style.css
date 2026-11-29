@@ -2263,3 +2263,17 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .iv h2{margin:26px 0 8px;font-size:20px;font-weight:600}.iv .ivlist{border-top:1px solid #EEF1F0}.iv .ivlist div{padding:13px 0;border-bottom:1px solid #EEF1F0;font-size:15px;overflow-wrap:anywhere}.iv .ivlist .none{color:#586964}
 .sgcard.invited .sg4 b{font-size:28px;line-height:1;letter-spacing:0;padding:6px 10px;border-radius:8px;background:#F0861E;color:#10201C;font-weight:600}
 .sgcard.invited .sg4 span{display:none}
+/* Firm suggestions, step 1 (claude/plans/firm-suggestions.md): the next-step line, "How we read your deck", the firm slots. Reports with v: 3 only. */
+.rd-next1{border:1px solid #E2E7E5;border-left:4px solid #F0861E;background:#fff;border-radius:12px;padding:14px 18px;margin:0 0 14px}.rd-next1>b{font-size:17px;font-weight:600;display:block}
+.rd-next1.rd-n-pitch{border-left-color:#1F9D55}.rd-next1.rd-n-not_vc{border-left-color:#C4281C}
+.rd-chk{margin:8px 0 0;font-size:15px;color:#33443F}.rd-chk b{font-weight:600}
+.rd-read{border:1px solid #E2E7E5;background:#F7F8F8;border-radius:12px;padding:14px 18px;margin:0 0 14px}.rd-story{font-size:15px;margin:4px 0 10px}
+.rd-readg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.rd-readg b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}.rd-readg em{font-style:normal;font-weight:400;color:#6B7772}
+.rd-readn{margin:10px 0 0;font-size:13px;color:#586964}
+.rd-tier{margin:18px 0 8px}.rd-tier:first-child{margin-top:4px}.rd-pk{margin-bottom:10px}
+.rd-whys{margin:4px 0 0;padding-left:18px;font-size:15px}.rd-whys li{margin:2px 0}.rd-whys .rd-rk-wider,.rd-whys .rd-rk-stopped,.rd-whys .rd-rk-slowed{color:#6B7772}
+.rd-wide{display:inline-block;margin-top:4px;font:600 12px 'Geist Mono',monospace;text-transform:uppercase;color:#6B7772;border:1px solid #E2E7E5;border-radius:4px;padding:1px 6px}
+.rd-pk a.rd-pb{display:inline-block;background:#F0861E;color:#10201C;font-weight:600;border-radius:12px;padding:9px 16px;text-decoration:none;white-space:nowrap}.rd-pk a.rd-pb:hover{background:#E07A14}
+.rd-outst{border:1px solid #F0861E;border-radius:12px;padding:12px 16px;margin-top:12px;font-size:15px}
+@media (max-width:700px){.rd-readg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.rd-next1,.rd-read{border:0;background:none;padding:0}}

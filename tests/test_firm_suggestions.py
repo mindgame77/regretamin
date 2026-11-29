@@ -1,0 +1,273 @@
+"""Firm suggestions and next-step advice, step 1 (claude/plans/firm-suggestions.md).
+
+The rules in JavaScript always run. The database part runs only against a throwaway local Postgres named by PICKER_PG_DSN
+(for example postgresql://postgres@/postgres?host=/tmp&port=5433): it makes a fresh database, loads tests/sql/ready_picker_stub.sql
+and the migration, and checks the hard filters, the signals journal, the automatic recalculation, the log's privacy and the admin table.
+It never touches the live database."""
+import os
+import subprocess
+import uuid
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
+FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm_picker_followup.sql')
+RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
+STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
+DSN = os.environ.get('PICKER_PG_DSN', '').strip()
+
+
+def test_picker_rules():
+    for name in ('pick.test.mjs', 'sectors.test.mjs', 'recheck.test.mjs'):
+        r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_ready', name)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_migration_is_wrapped_and_additive():
+    sql = open(MIG).read().lower()
+    assert "to_regclass('public.v2_deals') is null" in sql and 'skipping' in sql
+    for bad in ('drop table', 'drop function', 'alter table public.v2_deals', 'update public.', 'truncate public.'):
+        assert bad not in sql, bad
+    # the old pickers are not redefined: the site falls back to them
+    assert 'function public.v2_ready_firms_geo' not in sql and 'function public.v2_ready_firms(' not in sql
+
+
+FIXTURE = """
+insert into v2_startups (startup_id, startup_name, st_country) values
+  (10,'F10','US'),(11,'F11','US'),(12,'F12','US'),(13,'F13','US'),(14,'F14','US'),(20,'P20','DE'),(21,'P21','US'),(40,'W40','US'),
+  (50,'C50','US'),(51,'C51','US'),(52,'C52','US'),(100,'RivalUS','US'),(101,'RivalBR','BR'),(102,'RivalX',null),
+  (103,'Ada','BR'),(104,'Ada','DE'),(105,'Stripe','BR');
+update v2_startups set domain = 'rivalbr.com' where startup_id = 101;
+update v2_startups set domain = 'ada-de.example' where startup_id = 104;
+insert into v2_startup_sectors (startup_id, sector_id, industry_name) values
+  (10,3,'Fintech'),(11,3,'Fintech'),(12,3,'Fintech'),(13,3,'Fintech'),(14,3,'Fintech'),(20,3,'Payments'),(21,3,'Payments'),(40,3,'Wealth'),
+  (50,7,'Consumer'),(51,7,'Consumer'),(52,7,'Consumer'),(100,3,'Fintech'),(101,3,'Fintech'),(102,3,'Fintech'),
+  (103,3,'Fintech'),(104,3,'Fintech'),(105,3,'Fintech');
+insert into firm_summary (firm_id, slug, display_name, hq_country, region) values
+  (1,'alpha','Alpha','US','north_america'),(2,'beta','Beta','US','north_america'),(3,'gamma','Gamma','US','north_america'),
+  (4,'delta','Delta','DE','europe'),(5,'eps','Eps','US','north_america'),(6,'zeta','Zeta','US','north_america'),(7,'eta','Eta','US','north_america'),
+  (8,'theta','Theta','US','north_america'),(9,'iota','Iota','US','north_america'),(10,'kappa','Kappa','US','north_america'),(11,'lambda','Lambda','US','north_america');
+insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency) values
+  (1,10,'Seed',current_date-60,2000000,'USD'),(1,11,'Seed',current_date-90,2000000,'USD'),(1,100,'Seed',current_date-200,3000000,'USD'),
+  (2,12,'Seed',current_date-30,1500000,'USD'),(2,13,'Seed',current_date-120,1000000,'USD'),(2,101,'Seed',current_date-300,null,null),
+  (3,14,'Seed',current_date-700,null,null),
+  (4,20,'Seed',current_date-45,null,null),
+  (5,40,'Seed',current_date-20,null,null),
+  (6,10,'Seed',current_date-50,null,null),(6,102,'Seed',current_date-80,null,null),
+  (7,10,'Seed',current_date-500,null,null),(7,11,'Seed',current_date-600,null,null),
+  (7,50,'Seed',current_date-40,null,null),(7,51,'Seed',current_date-50,null,null),(7,52,'Seed',current_date-60,null,null),
+  (8,50,'Series A',current_date-900,null,null),
+  (9,12,'Pre-seed',current_date-30,null,null),
+  (10,13,'Seed',current_date-40,null,null),(10,103,'Seed',current_date-100,null,null),
+  (11,12,'Seed',current_date-35,null,null),(11,105,'Seed',current_date-150,null,null);
+"""
+
+
+@pytest.fixture(scope='module')
+def db():
+    if not DSN:
+        pytest.skip('PICKER_PG_DSN is not set (a throwaway local Postgres)')
+    psycopg = pytest.importorskip('psycopg')
+    name = 'pick_' + uuid.uuid4().hex[:8]
+    with psycopg.connect(DSN, autocommit=True) as c:
+        c.execute(f'create database {name}')
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    dsn = make_conninfo(**{**conninfo_to_dict(DSN), 'dbname': name})
+    conn = psycopg.connect(dsn, autocommit=True)
+    conn.execute(open(STUB).read())
+    conn.execute(open(MIG).read())
+    conn.execute(open(MIG).read())          # applying twice is harmless
+    conn.execute(open(FOLLOW).read())
+    conn.execute(open(FOLLOW).read())
+    conn.execute(open(RECHECK).read())
+    conn.execute(open(RECHECK).read())
+    conn.execute(FIXTURE)
+    conn.execute('select v2_signals_recalc(null)')
+    conn.execute('delete from v2_signal_queue')
+    yield conn
+    conn.close()
+    with psycopg.connect(DSN, autocommit=True) as c:
+        c.execute(f'drop database {name} with (force)')
+
+
+def pick(db, **kw):
+    a = dict(p_stage='Seed', p_sectors=['Fintech', 'Payments'], p_country='US', p_competitors=['RivalUS', 'RivalBR', 'RivalX'], p_ask=None, p_competitor_sites=None)
+    a.update(kw)
+    return db.execute('select v2_ready_firms_v3(p_stage => %(p_stage)s, p_sectors => %(p_sectors)s, p_country => %(p_country)s, p_competitors => %(p_competitors)s, '
+                      'p_ask => %(p_ask)s, p_competitor_sites => %(p_competitor_sites)s)', a).fetchone()[0]
+
+
+def test_hard_filters(db):
+    out = pick(db)
+    by = {f['slug']: f for f in out['firms']}
+    assert 'alpha' not in by          # holds a same-region competitor (RivalUS)
+    assert 'zeta' not in by           # holds a competitor in a country unknown to us
+    assert 'gamma' not in by          # no deal in the last 12 months
+    assert 'theta' not in by          # never at pre-seed or seed, never in the field
+    assert 'iota' not in by           # only pre-seed deals: not at the deck's stage (seed)
+    assert 'iota' in [f['slug'] for f in pick(db, p_stage='Pre-seed')['firms']]
+    assert by['beta']['match'] == 'narrow' and by['beta']['elsewhere'] == [{'name': 'RivalBR', 'country': 'BR'}]   # same model elsewhere
+    assert by['delta']['match'] == 'narrow' and by['delta']['sectors'] == ['Payments']
+    assert by['eps']['match'] == 'wider'
+    assert by['eta']['feedback_only'] is True and by['eta']['stopped'] == ['Fintech']
+    narrow = [f['slug'] for f in out['firms'] if f['match'] == 'narrow']
+    assert narrow.index('beta') < narrow.index('eta')
+    assert out['narrow_n'] == 5 and out['ask_rounds'] is None      # too few amounts: the ask check stays silent
+
+
+def test_country_unknown_treats_every_competitor_as_same_market(db):
+    slugs = [f['slug'] for f in pick(db, p_country=None)['firms']]
+    assert 'beta' not in slugs and 'alpha' not in slugs
+
+
+def test_signals_update_by_themselves_when_deals_change(db):
+    assert db.execute("select signals from v2_firm_signals where firm_id = 8").fetchone()[0] == []
+    db.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) select 8, 50 + (g % 3), 'Seed', current_date - 40 - g from generate_series(1, 12) g")
+    assert db.execute('select count(*) from v2_signal_queue where firm_id = 8').fetchone()[0] == 1
+    db.execute('select v2_signals_drain(300)')
+    assert 'up' in db.execute("select signals from v2_firm_signals where firm_id = 8").fetchone()[0]
+    assert db.execute("select count(*) from v2_firm_signal_journal where firm_id = 8 and signal = 'up' and sector = ''").fetchone()[0] == 1
+    db.execute("delete from v2_deals where firm_id = 8 and round = 'Seed'")
+    db.execute('select v2_signals_drain(300)')
+    assert db.execute("select signals from v2_firm_signals where firm_id = 8").fetchone()[0] == []
+    assert db.execute("select count(*) from v2_firm_signal_journal where firm_id = 8 and signal = 'up'").fetchone()[0] == 0
+
+
+def test_incremental_equals_full(db):
+    full = db.execute('select firm_id, signals from v2_signals_compute(null) order by 1').fetchall()
+    some = db.execute("select firm_id, signals from v2_signals_compute(array[2,4,7]::bigint[]) order by 1").fetchall()
+    assert some == [r for r in full if r[0] in (2, 4, 7)]
+
+
+def _as(db, uid):
+    db.execute("select set_config('test.uid', %s, false)", ('' if uid is None else str(uid),))
+
+
+def _charge(db, uid, rep, kind):
+    db.execute('insert into check_balances (user_id) values (%s) on conflict (user_id) do nothing', (uid,))
+    db.execute('insert into credit_log (balance_id, report_id, kind, amount) select id, %s, %s, -10 from check_balances where user_id = %s', (rep, kind, uid))
+
+
+PICKS = '{"firms":[{"slug":"beta","tier":"best","match":"narrow","score":40},{"slug":"delta","tier":"strong","match":"narrow","score":30},{"slug":"eps","tier":"strong","match":"wider","score":20},{"slug":"eta","tier":"feedback","match":"narrow","score":10}],"wider":true,"outstanding":null}'
+
+
+def call(db, uid, sql, args=()):
+    db.execute('set role authenticated')
+    try:
+        _as(db, uid)
+        return db.execute(sql, args).fetchone()[0]
+    finally:
+        db.execute('reset role')
+        _as(db, None)
+
+
+def test_picks_are_logged_once_and_only_when_paid(db):
+    me, other, admin = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    rep = uuid.uuid4()
+    db.execute('insert into ready_reports (id, user_id, status) values (%s, %s, %s)', (rep, me, 'done'))
+    db.execute('insert into admins values (%s)', (admin,))
+    save = 'select ready_picks_save(%s, %s::jsonb)'
+    assert call(db, me, save, (rep, PICKS))['status'] == 'not_charged'           # no 10-credit charge yet
+    _charge(db, me, rep, 'report')
+    assert call(db, other, save, (rep, PICKS))['status'] == 'not_found'          # not their report
+    assert call(db, me, save, (rep, PICKS)) == {'status': 'ok', 'logged': 2}     # the 2 the report shows
+    assert call(db, me, save, (rep, PICKS)) == {'status': 'ok', 'logged': 0}     # logged once: a second save adds nothing
+    for _ in range(3):
+        call(db, me, save, (rep, PICKS))
+    assert db.execute('select count(*) from ready_suggestions where report_id = %s', (rep,)).fetchone()[0] == 2
+    # the rest stay closed until the research is charged
+    assert call(db, me, 'select ready_picks_open(%s)', (rep,)) is None
+    _charge(db, me, rep, 'research')
+    assert call(db, other, 'select ready_picks_open(%s)', (rep,)) is None
+    opened = call(db, me, 'select ready_picks_open(%s)', (rep,))
+    assert [f['slug'] for f in opened['firms']] == ['beta', 'delta', 'eps', 'eta']
+    call(db, me, 'select ready_picks_open(%s)', (rep,))
+    assert db.execute('select count(*) from ready_suggestions where report_id = %s', (rep,)).fetchone()[0] == 4
+    assert call(db, me, save, (rep, PICKS))['status'] == 'opened'               # no changes once opened
+    # nobody reads the log or the stored picks directly
+    for t in ('ready_suggestions', 'ready_report_picks'):
+        db.execute('set role authenticated')
+        try:
+            _as(db, me)
+            with pytest.raises(Exception):
+                db.execute(f'select * from {t}')
+        finally:
+            db.execute('rollback') if db.info.transaction_status else None
+            db.execute('reset role')
+            _as(db, None)
+    for fn in ('_ready_log(%s, null)', "_ready_charged(%s, 'report')"):
+        db.execute('set role authenticated')
+        try:
+            with pytest.raises(Exception):
+                db.execute('select ' + fn, (rep,))
+        finally:
+            db.execute('reset role')
+    # admin table
+    assert call(db, me, 'select admin_suggestions(30)') is None
+    a = call(db, admin, 'select admin_suggestions(30)')
+    assert a['decks'] == 1 and {f['slug']: f['top'] for f in a['firms']} == {'beta': 1, 'delta': 1, 'eps': 1, 'eta': 0}
+    # rotation counts read from the log
+    beta = [f for f in pick(db)['firms'] if f['slug'] == 'beta'][0]
+    assert beta['shown_30d'] == 1 and beta['last_top'] is True and beta['ever'] is True
+
+
+def test_one_writer_no_jobs_in_the_migration():
+    # the job swap is run by the PM after the founder's yes (PR 571); the migration itself schedules nothing
+    sql = open(MIG).read()
+    body = '\n'.join(l for l in sql.splitlines() if not l.lstrip().startswith('--'))
+    assert 'cron.schedule' not in body and 'cron.unschedule' not in body
+    assert 'pg_advisory_xact_lock' in body
+
+
+def slugs(out):
+    return {f['slug']: f for f in out['firms']}
+
+
+def test_competitor_names_are_matched_loosely_and_by_website(db):
+    # "Stripe, Inc." in the deck is the startup "Stripe" we hold (in Brazil): a plus for a US founder, not a conflict
+    by = slugs(pick(db, p_competitors=['Stripe, Inc.']))
+    assert by['lambda']['elsewhere'] == [{'name': 'Stripe', 'country': 'BR'}]
+    # a website match finds the competitor whatever name the deck uses
+    by = slugs(pick(db, p_competitors=['Totally Different Name'], p_competitor_sites=['https://www.rivalbr.com/about']))
+    assert by['beta']['elsewhere'] == [{'name': 'RivalBR', 'country': 'BR'}]
+
+
+def test_a_name_held_by_two_startups_counts_every_match_as_a_conflict(db):
+    out = pick(db, p_competitors=['Ada'])
+    assert 'kappa' not in slugs(out)       # holds the Brazilian "Ada": other region, but the name is ambiguous, so excluded
+    assert {c['name'] for c in out['competitors_held']} == {'Ada'} and all(c['ambiguous'] for c in out['competitors_held'])
+    # with the website, only the German "Ada" is the competitor: kappa (Brazilian Ada) is no longer a conflict
+    assert 'kappa' in slugs(pick(db, p_competitors=['Ada'], p_competitor_sites=['ada-de.example']))
+
+
+def test_the_old_six_argument_picker_is_gone():
+    sql = open(FOLLOW).read()
+    assert "drop function if exists public.v2_ready_firms_v3(text, text[], text, text[], numeric, uuid)" in sql
+    assert "set statement_timeout to '60s'" in sql
+
+
+def test_admin_sees_fallbacks_and_sector_reasons(db):
+    me, admin = uuid.uuid4(), uuid.uuid4()
+    a1, a2 = uuid.uuid4(), uuid.uuid4()
+    db.execute("insert into ready_reports (id, user_id, deck_name, status, result) values (%s, %s, 'old.pdf', 'done', "
+               "'{\"picker\":{\"used\":\"old\",\"reason\":\"v2_ready_firms_v3 took over 60 s\"},\"sectors_read\":{\"source\":\"main_reading\",\"reason\":\"no sector from the list in the answer\"}}')", (a1, me))
+    db.execute("insert into ready_reports (id, user_id, deck_name, status, result) values (%s, %s, 'new.pdf', 'done', "
+               "'{\"picker\":{\"used\":\"new\"},\"sectors_read\":{\"source\":\"sector_call\",\"reasons\":[{\"name\":\"Media\",\"why\":\"Slide 2\"}]}}')", (a2, me))
+    db.execute('insert into admins values (%s) on conflict do nothing', (admin,))
+    assert call(db, me, 'select admin_suggestions(30)') is None
+    a = call(db, admin, 'select admin_suggestions(30)')
+    assert [f['file'] for f in a['fallbacks']] == ['old.pdf']
+    assert a['fallbacks'][0]['picker'] == 'v2_ready_firms_v3 took over 60 s'
+    assert {r['file']: r['source'] for r in a['reads']} == {'old.pdf': 'main_reading', 'new.pdf': 'sector_call'}
+    assert [x['name'] for x in [r for r in a['reads'] if r['file'] == 'new.pdf'][0]['reasons']] == ['Media']
+
+
+def test_conflicts_name_the_competitor_and_twenty_are_checked(db):
+    out = pick(db)
+    assert out['conflicts'] == {'alpha': ['RivalUS'], 'zeta': ['RivalX']}    # left out, and why
+    # the 11th to 20th competitors are checked too (before: only the first 10)
+    out = pick(db, p_competitors=['Filler %d' % i for i in range(12)] + ['RivalUS'])
+    assert 'alpha' in out['conflicts'] and 'alpha' not in [f['slug'] for f in out['firms']]
+    body = '\n'.join(l for l in open(RECHECK).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'drop function' not in body and 'grant ' not in body and 'revoke ' not in body   # replaced in place, grants kept

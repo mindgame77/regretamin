@@ -2,6 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -108,12 +109,18 @@ export function assemble(model, firms) {
     v: 2,
     company: { name: clip(co.name, 60), one_line: clip(co.one_line, 140), stage, stage_stated: !!co.stage && !/unknown/i.test(String(co.stage)),
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
+      story: clip(co.story, 260), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
     verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
-    competitors_named: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 10).map((x) => clip(x, 60)),
+    // the deck's full record (28 Nov 20:50): deck content, kept on the report for the research; never shown, never on the admin page
+    record: typeof m.record === 'string' ? m.record.trim().slice(0, 200000) : (m.record && typeof m.record === 'object' ? JSON.stringify(m.record).slice(0, 200000) : ''),
+    competitors_named: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 20).map((x) => clip(x, 60)),   // 20 kept; the picker checks the first 10
+    competitor_sites: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 20).map((x, i) => {
+      const d = String((Array.isArray(m.competitor_sites) ? m.competitor_sites[i] : '') || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+      return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : null; }),
     firms: firmsOf(f, stage, co.sector, ready),
     then: Array.isArray(f.then) ? f.then : [],
   };
@@ -167,6 +174,8 @@ You get the deck as a PDF, and sometimes a note from the founder and a LinkedIn 
 
 Work in this order:
 1. Read every slide. Work out the company, its stage (Pre-seed or Seed; if the deck does not say, judge from the ask and traction and say "unknown" only if you truly cannot tell), its sector, the ask in US dollars, and where it is based.
+   Also write "story": the deck's story in one or two plain sentences (what they claim, for whom, why now). Pick "sectors": 1 to 5 names from the NARROW SECTORS list below, as many as truly apply, most important first (use "Other" only when none fits). Fill "traction" with what the deck shows: monthly revenue in US dollars ("mrr_usd"), paying customers, users, whether the product is live, and how many people work on it full time; use null for anything the deck does not show.
+   The founder's note comes first: when it corrects how a deck could be read (the sector, the stage, the country, the ask, what the company does), follow the note.
 2. List the main factual claims and how well each is proven: "proven" (a document, a named customer, a public source shown), "shown" (a screenshot, chart or link), "claimed" (the deck says so, nothing more), "assumed" (a forecast or a guess).
 3. Go through the checklist below. Raise a flag ONLY where the deck gives real evidence that the RED or YELLOW description applies. Skip rows that the deck gives you no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped. Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
 4. List what is good: up to 10 checklist rows where the deck clearly does well, with the evidence on a slide. Be as strict as with the flags. If the deck has fewer real strengths, list fewer; never pad.
@@ -183,24 +192,64 @@ For every flag write, about THIS deck, in plain words:
 For every special thing write "kind" (the exact name from the list), "what" (what it is, 14 words or fewer), "where" and "why" (one sentence on why it is rare in this field).
 For every strength write "what" (what is good, 12 words or fewer), "where" and "why" (one sentence on why an investor likes it).
 
+7. Write "record": a complete written record of the deck, so that later steps (the web research) can work from it without seeing the deck again. Plain structured text with these headings, each on its own line in capitals, and short lines under them: SLIDES (every slide in order: "Slide N:" and what it says, every claim and every number exactly as written); PRODUCT (what it is and who it is for); CUSTOMERS AND PARTNERS (every one named); TRACTION (every figure, with its slide); TEAM (each person and their background as written); MARKET (as the deck describes it, with its numbers); COMPETITORS (each one named and what the deck says about it); THE ASK (amount, terms, use of funds); UNUSUAL (anything else that stands out). Describe charts and pictures in words. Write only what the deck shows; do not judge, shorten or leave anything out to save space.
+
 Proof has a shelf life: a customer, a number, an award or a press mention that is more than four years old does not prove the point today (row 217). Technology is the exception: a patent, published research or a working system keeps its weight.
 Row 217 judges only proof the deck actually shows: when there is no proof at all, it says nothing (other rows cover missing traction). Proof must also come from a source an investor would trust: a named customer, a signed contract, a bank or payment record, an audited number, a respected publication. A number with no source, an unknown blog, "sources say" or the company's own claim alone does not count. Flag proof that is too old or too weak as "proof" (the founder has to earn better proof, wording cannot fix it).
 
 Never say the company will or will not raise money. Never tell the founder to drop the idea. Do not flatter.
 
 Answer with ONE JSON object and nothing else, in exactly this shape:
-{"company":{"name":"","one_line":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","ask_usd":0,"based_in":"","country":"","slides":0},
+{"company":{"name":"","one_line":"","story":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
+  "traction":{"mrr_usd":null,"paying_customers":null,"users":null,"product_live":null,"full_time_team":null}},
 "facts":[{"claim":"","proof":"proven|shown|claimed|assumed","where":"Slide N"}],
 "flags":[{"n":0,"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],
 "strengths":[{"n":0,"what":"","where":"Slide N","why":""}],
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
 "lead_with":{"text":"","where":"Slide N"},
-"competitors_named":[""]}
+"competitors_named":[""],
+"competitor_sites":[""],
+"record":""}
+"competitor_sites" gives, in the same order as "competitors_named", each competitor's website domain (for example "stripe.com") when the deck shows it or you are sure of it, otherwise null; never guess.
 "n" is the checklist number. Use null for "ask_usd", "based_in", "country" or "lead_with" when not known. "country" is the two-letter code of the country the company is based in (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code); never guess it from a founder's name.
 
 CHECKLIST (number | area | question | stage | red | yellow):
 ${rows}
 
+NARROW SECTORS (pick 1 to 5 for "sectors"):
+${NARROW.join(', ')}
+
 SPECIAL (name | question | counts | does not count):
 ${SPECIAL.map((r) => `${r[0]} | ${r[1]} | ${r[2]} | ${r[3]}`).join('\n')}`;
+}
+
+// Firm suggestions, step 1 (claude/plans/firm-suggestions.md). What the new picker is asked for, from the assembled report.
+export function pickArgs(report, country, id) {
+  const co = (report && report.company) || {};
+  const sc = stageCheck(co.stage, co.traction);
+  return { sc, args: { p_stage: pickStage(sc), p_sectors: co.sectors && co.sectors.length ? co.sectors : [co.sector || 'Other'], p_country: country || co.country || null,
+    p_competitors: ((report && report.competitors_named) || []).slice(0, 10), p_competitor_sites: ((report && report.competitor_sites) || []).slice(0, 10),   // the picker checks 10
+    p_ask: co.ask_usd || null, p_report: id || null } };
+}
+// The report with the new picker's answer: how we read the deck, the two checks, the next step and the firms in their slots.
+// Reports made before this keep what they have; only new reports carry v: 3.
+export function withPicks(report, answer, sc) {
+  const r = report && typeof report === 'object' ? report : {};
+  const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
+  const stage = pickStage(sc);
+  const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
+  const { firms, wider } = arrange(answer, { ready, stage, ask: co.ask_usd });
+  const next = nextStep(deck, sc, ask);
+  const out = { ...r, v: 3,
+    read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
+      country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },
+    checks: { ask, stage: sc.differs ? { claimed: sc.claimed, reads: sc.reads, why: sc.why } : null },
+    next, wider,
+    firms: firms.map((f) => ({ ...f, say: sayTo(f, stage, (f.sectors || [])[0] || co.sector, ready), marks: marksOf(f) })),
+    then: [] };
+  if (ready && isOutstanding(deck, co.traction, r.special)) {
+    const q = new URLSearchParams({ sectors: (out.read.sectors.length ? out.read.sectors : [co.sector]).join('|'), stages: stage });
+    out.outstanding = { link: '/investors/?' + q.toString().replace(/%7C/g, '|'), latest: (answer && Array.isArray(answer.latest) ? answer.latest : []).slice(0, 5) };
+  }
+  return out;
 }
