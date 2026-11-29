@@ -4,7 +4,8 @@
 -- nested loop: 11 competitors = 869,385 regular-expression pairs, 21 s on live. The time grew with each competitor.
 -- Fix, additive:
 --   * ready_startup_keys: each startup's cleaned name and website (the same _ready_norm_name / _ready_norm_domain), filled
---     here once and kept current by three statement triggers on v2_startups (insert, update, delete). Indexed.
+--     here once and kept current by three statement triggers on v2_startups (insert, update, delete). Indexed. A failure in
+--     a trigger raises a warning and never stops the import (PM review, 29 Nov).
 --   * v2_ready_firms_v3 (same 7 arguments, replaced in place, grants unchanged): looks the competitors up in that table.
 --     Nothing else in it changes; the answer is the same, firm for firm and score for score (proof in the pull request).
 do $wrapci$
@@ -42,6 +43,10 @@ begin
   on conflict (startup_id) do update set nm = excluded.nm, dom = excluded.dom
    where (ready_startup_keys.nm, ready_startup_keys.dom) is distinct from (excluded.nm, excluded.dom);
   return null;
+exception when others then
+  -- never stop an import of startups: a missed key costs one competitor match until the row changes again
+  raise warning 'ready_startup_keys not updated: %', sqlerrm;
+  return null;
 end $body$$fn$;
   execute $fn$
 create or replace function public._ready_startup_keys_drop() returns trigger
@@ -51,6 +56,10 @@ as $body$
 begin
   delete from ready_startup_keys k using old_rows o
    where k.startup_id = o.startup_id and not exists (select 1 from v2_startups s where s.startup_id = o.startup_id);
+  return null;
+exception when others then
+  -- never stop a delete of startups: a stale key is harmless (the picker joins back to v2_startups)
+  raise warning 'ready_startup_keys not cleaned: %', sqlerrm;
   return null;
 end $body$$fn$;
   execute 'revoke all on function public._ready_startup_keys_put() from public, anon, authenticated';

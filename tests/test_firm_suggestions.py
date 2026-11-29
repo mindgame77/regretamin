@@ -379,3 +379,19 @@ def test_a_charged_research_is_known_to_its_owner_only(db):
         db.execute('reset role')
     body = '\n'.join(l for l in open(RECOVER).read().lower().splitlines() if not l.lstrip().startswith('--'))
     assert 'credit_log' not in body and 'check_balances' not in body and 'update ' not in body   # reads through _ready_charged only
+
+
+def test_a_failing_key_trigger_never_stops_an_import(db):
+    # PM review (29 Nov): other bots import startups in bulk; the keys may miss a row, the import must not fail
+    db.execute('alter table ready_startup_keys rename to ready_startup_keys_away')
+    try:
+        db.execute("insert into v2_startups (startup_id, startup_name, st_country) values (950, 'Bulk One', 'US'), (951, 'Bulk Two', 'US')")
+        db.execute("update v2_startups set startup_name = 'Bulk Uno' where startup_id = 950")
+        db.execute("delete from v2_startups where startup_id = 951")
+        assert db.execute('select count(*) from v2_startups where startup_id = 950').fetchone()[0] == 1
+    finally:
+        db.execute('alter table ready_startup_keys_away rename to ready_startup_keys')
+    db.execute("update v2_startups set startup_name = 'Bulk One' where startup_id = 950")   # the next change fills the key in
+    assert db.execute("select nm from ready_startup_keys where startup_id = 950").fetchone()[0] == 'bulk one'
+    db.execute("delete from v2_startups where startup_id = 950")
+    assert _keys_are_current(db)
