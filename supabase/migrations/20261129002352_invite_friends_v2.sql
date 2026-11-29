@@ -1,5 +1,8 @@
--- Invite friends v2 (28 Nov 2026, claude/plans/invite-friends-v2.md). Changes the rules that went live with PR 564. NOT applied to the live database yet:
--- it waits for the PM review. Additive: nothing is dropped, version 1 columns and functions keep their names and arguments.
+-- Invite friends v2 (28 Nov 2026, claude/plans/invite-friends-v2.md). Changes the rules that went live with PR 564. Applied to the live database on 28 Nov 2026 as version 20261129002352,
+-- after the PM's review of PR 568. Additive: nothing is dropped, version 1 columns and functions keep their names and arguments.
+-- How it was applied: the do $wrapv2b$ block below (the 10455-line seed) was too large for one call, so the live migration holds every other block and
+-- the seed was loaded straight after it from the same pinned list (cdn.jsdelivr.net/npm/disposable-email-domains-js@2.4.0), after checking that it has
+-- 10455 domains with md5 ae5d07ab72f625c02da63de6063f0d33 (domains joined by newlines, sorted) like the list in this file. A new database built from this file gets the same rows.
 --
 --   * The link never stops: no limit on friends. The friend gets 50 credits, or only the ordinary 10 when one of four fixed rules says so:
 --       1 repeat address (dots and "+tag" removed; gmail.com and googlemail.com are one mailbox), 2 throwaway email domain (table below),
