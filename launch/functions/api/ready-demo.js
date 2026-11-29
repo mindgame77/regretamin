@@ -14,5 +14,5 @@ export async function onRequestGet(ctx) {
   if (!d) return json({ error: 'unknown_demo' }, 404);
   // what pressing "Unlock" does in this example: another example's report, or an answer the real research can give
   const after = d.research && DEMOS[d.research] ? { report: DEMOS[d.research].report } : d.research ? { error: d.research } : null;
-  return json({ name, title: d.title, report: d.report, after });
+  return json({ name, title: d.title, report: d.report, after, wait: !!d.wait });
 }

@@ -50,12 +50,24 @@
     $('rd-count').classList.toggle('rd-over', n > WORDS);
   });
 
-  function tick() {  // the steps are a clock in this version: the work is one request, so it cannot report real progress yet
-    const items = Array.from($('rd-prog').children);
-    let i = 0;
-    const paint = () => items.forEach((li, k) => { li.className = k < i ? 'rd-done' : k === i ? 'rd-now' : ''; });
-    paint(); clearInterval(timer);
-    timer = setInterval(() => { if (i < items.length - 1) { i++; paint(); } }, 14000);
+  // The waiting steps (report redesign, step 2). The work is one request, so the steps are a clock: they advance on a
+  // timer, the last one keeps pulsing until the result arrives. No bar, no percent, no countdown (build plan, rule 7).
+  const STEP_MS = { wait: 14000, running: 26000 };
+  function runSteps(ol, ms) {
+    if (!ol) return () => {};
+    const items = Array.from(ol.children);
+    let i = 0, t = 0;
+    const paint = () => items.forEach((li, k) => { li.className = k < i ? 'rr-done' : k === i ? 'rr-now' : ''; if (k === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    paint();
+    t = setInterval(() => { if (i < items.length - 1) { i++; paint(); } else clearInterval(t); }, ms);
+    return () => clearInterval(t);
+  }
+  function tick() {   // the first wait: the card is drawn from copy.json, "Reading your deck"
+    const R = window.RegretReport;
+    if (R && T.wait) wait.innerHTML = '<div class="rr-page rr-waitp">' + R.stepsCard(T.wait, 'rd-waitc') + '</div>';
+    clearInterval(timer);
+    const stop = runSteps(wait.querySelector('.rr-steps'), DEMO ? 1200 : STEP_MS.wait);
+    timer = { stop };
   }
 
   const WHY = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Nothing is wrong with your deck.', sign_in: 'Please sign in again.', not_configured: 'This address is not set up yet.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.' };
@@ -67,10 +79,10 @@
       r = await fetch('/api/ready', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) });
       j = await r.json();
     } catch (e) { j = null; }
-    clearInterval(timer);
+    if (timer && timer.stop) timer.stop();
     if (!r || !r.ok || !j || !j.report) { show(up); return j && j.error === 'out_of_credits' ? say(needMsg(j, 'report'), true) : say(WHY[j && j.error] || 'Something went wrong reading the deck. Nothing was charged. Try again.'); }
     try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {}
-    REPORT = id; draw(j.report);
+    REPORT = id; draw(j.report); celebrate('report');
   }
 
   // The deck's fingerprint: the same file always gives the same letters. It goes into the stored file's name, so the
@@ -153,32 +165,41 @@
   // (r.research_paid) is finished by the same button, free.
   const PAID_MSG = `Your ${COST.research} credits for this research are already taken. Press to finish it: you will not be charged again.`;
   const WHYR = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Try again later.', sign_in: 'Please sign in again.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.' };
-  const idle = (r) => (r.research_paid ? T.offer.finish : fill(T.offer.btn, { n: COST.research }));
   const fill = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+  // A research that did not go through: a notice bar in the offer block's place (Round 3, 5a-5c). Out of credits opens the
+  // plans pop-up as before; paid but unfinished is finished by the same button, free; anything else: nothing was charged.
+  let NOTICE = null;
   function researchFailed(r, j) {
-    const b = $('rd-buy'), msg = $('rd-rmsg'); if (!b) return;
+    stopRunning();
     const paid = (j && j.paid) || r.research_paid;
-    b.disabled = false; b.textContent = paid ? T.offer.finish : idle(r);
-    msg.textContent = j && j.error === 'out_of_credits' ? needMsg(j, 'research')
-      : paid ? 'The research stopped before it was saved. ' + PAID_MSG
-      : WHYR[j && j.error] || 'The research did not go through. Nothing was charged. Try again.';
-    if (j && j.error === 'out_of_credits' && !DEMO) { seePlans(msg); plans(); }
+    NOTICE = j && j.error === 'out_of_credits' ? { kind: 'credits', left: typeof j.left === 'number' ? j.left : null, need: j.need || COST.research }
+      : paid ? { kind: 'paid' } : { kind: 'failed', text: WHYR[j && j.error] || '' };
+    if (paid) r.research_paid = r.research_paid || true;
+    redraw(r, '#offer');
+    if (NOTICE.kind === 'credits' && !DEMO) plans();
   }
-  function researching() { const b = $('rd-buy'); if (b) { b.disabled = true; b.textContent = T.offer.running; } $('rd-rmsg').textContent = 'Searching the web and our data. Ready in a few minutes. Keep this page open.'; }
+  // While the research runs, its seven steps take the offer block's place and the locked menu entries pulse (Round 3, 1a-1d).
+  let RUNSTOP = null;
+  function researching(r) {
+    redraw(r, '#offer', { running: true });
+    RUNSTOP = runSteps(res.querySelector('#offer .rr-steps'), DEMO ? 1200 : STEP_MS.running);
+  }
+  function stopRunning() { if (RUNSTOP) RUNSTOP(); RUNSTOP = null; }
   async function research(r) {
     if (DEMO) return demoResearch(r);
     if (!sb || !REPORT || !$('rd-buy')) return;
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return $('rd-signin').click();
-    researching();
+    researching(r);
     let res2 = null, j = null;
     try {
       res2 = await fetch('/api/research', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ id: REPORT }) });
       j = await res2.json();
     } catch (e) { j = null; }
     if (!res2 || !res2.ok || !j || !j.research) return researchFailed(r, j);
-    if (j.report && j.report.v === 3) return redraw(j.report, '#comp');   // the firms opened with the research
-    r.research = j.research; redraw(r, '#comp');
+    stopRunning();
+    if (j.report && j.report.v === 3) { redraw(j.report, '#comp'); return celebrate('research'); }   // the firms opened with the research
+    r.research = j.research; redraw(r, '#comp'); celebrate('research');
   }
 
   // The report as plain text with an instruction on top, for the founder to hand to an AI together with the deck
@@ -250,22 +271,122 @@
     links.forEach((a, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
   }
 
+  // The bottom-sheet menu on a phone (Round 3, 6e): opens from "Sections", closes on a choice, the close button, Escape or a tap
+  // outside; focus goes into the sheet, stays there, and returns to the button.
+  function bindSheet() {
+    const btn = $('rd-sections'), bg = $('rd-bsheet');
+    if (!btn || !bg) return;
+    const sheet = bg.querySelector('.rr-bsheet');
+    const focusables = () => Array.from(sheet.querySelectorAll('a[href],button:not([disabled])'));
+    const close = (back) => { bg.classList.remove('rr-on'); bg.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', key, true); if (back) btn.focus({ preventScroll: true }); };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+      if (e.key !== 'Tab') return;
+      const f = focusables(), i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    };
+    btn.addEventListener('click', () => {
+      bg.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => bg.classList.add('rr-on'));
+      const f = focusables(); (f[1] || f[0]).focus({ preventScroll: true });
+      document.addEventListener('keydown', key, true);
+    });
+    $('rd-bsheetx').addEventListener('click', () => close(true));
+    bg.addEventListener('click', (e) => { if (e.target === bg) close(true); });
+    sheet.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', () => close(false)));
+  }
+
+  // Download PDF (step 5): the PDF is its own document (ready-report.js, renderPdf: "PDF 2 · By priority", text only, one
+  // column, Letter), printed from a hidden frame with the browser's own print box, where "Save as PDF" makes the file. Before
+  // 29 Nov the button printed the page itself with print styles. Text stays text: selectable, searchable, links work.
+  function makePdf(r) {
+    const R = window.RegretReport; if (!R || !R.renderPdf) return window.print();
+    const html = R.renderPdf(r, { copy: T, date: new Date().toISOString() });
+    const old = document.getElementById('rd-pdff'); if (old) old.remove();
+    const f = document.createElement('iframe');
+    f.id = 'rd-pdff'; f.title = 'PDF'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f);
+    const doc = f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+    const title = document.title, go = () => {
+      document.title = doc.title;   // the file name the browser suggests
+      const done = () => { document.title = title; };
+      f.contentWindow.addEventListener('afterprint', done, { once: true });
+      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.print(); }
+      setTimeout(done, 1000);
+    };
+    (doc.fonts && doc.fonts.ready ? Promise.race([doc.fonts.ready, new Promise((ok) => setTimeout(ok, 1500))]) : Promise.resolve()).then(() => setTimeout(go, 50));
+  }
+
   let SAME = false;
-  function redraw(r, to) { const y = window.scrollY; draw(r, SAME, true); if (to && $(to.slice(1))) $(to.slice(1)).scrollIntoView(); else window.scrollTo(0, y); }
-  function draw(r, same, keep) {
+  function redraw(r, to, extra) { const y = window.scrollY; draw(r, SAME, true, extra); if (to && $(to.slice(1))) $(to.slice(1)).scrollIntoView({ block: 'start' }); else window.scrollTo(0, y); }
+  function draw(r, same, keep, extra) {
+    if (!keep) NOTICE = null;
     SAME = !!same;
     const R = window.RegretReport;
     if (!R) { res.innerHTML = '<p>The report could not be drawn. Refresh the page.</p>'; return show(res); }
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
-      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt });
+      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
-    bindDeck(); bindMenu();
-    $('rd-pdf').addEventListener('click', () => window.print());
+    bindDeck(); bindMenu(); bindSheet();
+    $('rd-pdf').addEventListener('click', () => makePdf(r));
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = T.ai_done; } catch (e) { b.textContent = T.ai_fail; } setTimeout(() => { b.textContent = T.ai; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));
     feedback();
-    if ($('rd-buy')) $('rd-buy').addEventListener('click', () => research(r));
+    if ($('rd-buy')) $('rd-buy').addEventListener('click', () => { NOTICE = null; research(r); });
+    if ($('rd-topup')) $('rd-topup').addEventListener('click', () => (DEMO ? null : plans()));
     $('rd-again').addEventListener('click', () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} show(up); });
+  }
+
+  // ---- "Your report is ready." / "Your research is ready." (Round 3, hand-over) ---------------------------------------------
+  // The result is already on the page underneath. The page dims, the pop-up springs in, and a burst goes off: a party popper
+  // from the pop-up and two cannons from the bottom corners, pieces flipping as they fall. Gold coins for the report, green
+  // banknotes for the research. The button, Escape or a click anywhere closes it, and focus goes back where it was.
+  // Reduced motion: no burst and no spring; the pop-up simply appears.
+  const still = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function celebrate(kind) {
+    const words = (T.ready || {})[kind] || {};
+    if (!words.h) return;
+    const back = document.activeElement;
+    const veil = document.createElement('div');
+    veil.className = 'rr-veil' + (still() ? ' rr-still' : '');
+    veil.innerHTML = `<div class="rr-pop" role="dialog" aria-modal="true" aria-labelledby="rr-poph"><span class="rr-ibox rr-ibg" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg></span>`
+      + `<h2 class="rr-h2" id="rr-poph">${esc(words.h)}</h2><button type="button" class="rr-btn">${esc(words.btn)}</button></div>`;
+    document.body.appendChild(veil);
+    const btn = veil.querySelector('button'), pop = veil.querySelector('.rr-pop');
+    let canvas = null, stopBurst = () => {};
+    const close = () => {
+      stopBurst(); veil.remove(); document.removeEventListener('keydown', key, true);
+      const goal = kind === 'research' ? $('comp') : $('next');
+      if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true });
+      else if (goal) { goal.setAttribute('tabindex', '-1'); goal.focus({ preventScroll: true }); }
+    };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Tab') { e.preventDefault(); btn.focus(); } };   // focus stays in the pop-up
+    document.addEventListener('keydown', key, true);
+    veil.addEventListener('click', close);
+    requestAnimationFrame(() => { veil.classList.add('rr-on'); btn.focus({ preventScroll: true }); });
+    if (!still()) { canvas = document.createElement('canvas'); canvas.className = 'rr-burst'; canvas.setAttribute('aria-hidden', 'true'); veil.appendChild(canvas); stopBurst = burst(canvas, pop, kind === 'research' ? 'note' : 'coin'); }
+  }
+  // The burst: one pass, about three seconds, drawn on a canvas over the page. Pieces spin about their long axis as they fall.
+  function burst(canvas, from, piece) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr; const g = canvas.getContext('2d'); g.scale(dpr, dpr);
+    const box = from.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + 10;
+    const rnd = (a, b) => a + Math.random() * (b - a), bits = [];
+    const add = (x, y, ang, spread, speed, n) => { for (let i = 0; i < n; i++) { const a = ang + rnd(-spread, spread), v = rnd(speed * 0.6, speed); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0, 6.28), vr: rnd(-0.2, 0.2), f: rnd(0, 6.28), vf: rnd(0.12, 0.3), s: rnd(0.8, 1.2) }); } };
+    add(cx, cy, -Math.PI / 2, 1.2, 15, 46);                       // the party popper, from the pop-up
+    add(0, H, -Math.PI / 3, 0.35, 24, 40); add(W, H, -2 * Math.PI / 3, 0.35, 24, 40);   // two cannons, bottom corners
+    const coin = (b) => { const w = 13 * b.s * Math.abs(Math.cos(b.f)); g.fillStyle = Math.cos(b.f) > 0 ? '#E8B21E' : '#C8920E'; g.beginPath(); g.ellipse(0, 0, Math.max(1, w), 13 * b.s, 0, 0, 6.29); g.fill(); g.strokeStyle = '#9A6B05'; g.lineWidth = 1.2; g.stroke(); };
+    const note = (b) => { const w = 30 * b.s, h = 15 * b.s * Math.abs(Math.cos(b.f)); g.fillStyle = Math.cos(b.f) > 0 ? '#2E9E62' : '#0A6B43'; g.fillRect(-w / 2, -h / 2, w, Math.max(1, h)); if (h > 6) { g.fillStyle = '#E2F6EC'; g.font = `600 ${Math.round(h * 0.7)}px Geist, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 0, 1); } };
+    const t0 = performance.now(); let raf = 0;
+    const frame = (now) => {
+      g.clearRect(0, 0, W, H);
+      for (const b of bits) { b.vy += 0.45; b.vx *= 0.99; b.vy *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr; b.f += b.vf;
+        g.save(); g.translate(b.x, b.y); g.rotate(b.r); (piece === 'coin' ? coin : note)(b); g.restore(); }
+      if (now - t0 < 3800 && bits.some((b) => b.y < H + 40)) raf = requestAnimationFrame(frame); else canvas.remove();
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
   }
 
   window.REGRET_READY_DRAW = draw; window.REGRET_READY_AI = forAI;  // for tests and design checks
@@ -275,11 +396,11 @@
   const DEMO_HOST = /\.pages\.dev$/i.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   let DEMO = null;
   async function demoResearch(r) {
-    researching();
-    await new Promise((ok) => setTimeout(ok, 900));
+    researching(r);
     const a = DEMO && DEMO.after;
-    if (a && a.report) return redraw(a.report, '#comp');
-    if (a && a.error === 'running') return;   // the research keeps running: the waiting steps come in step 2
+    if (a && a.error === 'running') return;   // this example keeps running: the last step pulses
+    await new Promise((ok) => setTimeout(ok, a && a.report ? 9000 : 2500));
+    if (a && a.report) { stopRunning(); redraw(a.report, '#comp'); return celebrate('research'); }
     researchFailed(r, a ? { error: a.error, paid: r.research_paid, need: COST.research, left: 4 } : null);
   }
   async function openDemo(name) {
@@ -287,6 +408,10 @@
     try { const q = await fetch('/api/ready-demo?name=' + encodeURIComponent(name)); j = q.ok ? await q.json() : null; } catch (e) { j = null; }
     if (!j || !j.report) return;
     DEMO = j; REPORT = null;
+    if (new URLSearchParams(location.search).get('pdf') === 'show' && window.RegretReport) {   // review the PDF document itself on a preview
+      document.open(); document.write(window.RegretReport.renderPdf(j.report, { copy: T, date: new Date().toISOString() })); document.close(); return;
+    }
+    if (j.wait) { show(wait); tick(); setTimeout(() => { if (timer && timer.stop) timer.stop(); draw(j.report); celebrate('report'); }, 9500); return; }   // the first wait, then the report
     draw(j.report);
   }
 
@@ -299,6 +424,6 @@
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
     const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => window.print(), 600); }   // "Download PDF" on My score
+    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => makePdf(got.data.result), 600); }   // "Download PDF" on My score
   })();
 })();

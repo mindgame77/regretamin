@@ -106,16 +106,17 @@ const done = (r, firms) => ({ ...r, firms, firms_more: undefined, research: RESE
 const ready = (r) => ({ ...r, verdict: 'Ready to send.', reds: [], next: { kind: 'pitch', text: 'Next step: pitch now. Start with the first firm below.' }, scores: { deck: 8, founders: 8 } });
 
 export const DEMOS = {
+  'first-wait': { title: 'The first wait while the report is made, then "Your report is ready."', report: BASE, research: 'finished-below-8', wait: true },
   'before-research': { title: 'Before the research is bought (deck 6/10)', report: BASE, research: 'finished-below-8' },
   'finished-below-8': { title: 'Research done, deck under 8: no Pitch buttons', report: done(BASE, FIRMS_LOW) },
   'finished-8': { title: 'Research done, deck 8/10: every firm group, Pitch active', report: done(ready(BASE), FIRMS_READY) },
   outstanding: { title: 'Research done, outstanding deck (9/10)', report: { ...done(ready(BASE), FIRMS_READY), scores: { deck: 9, founders: 9 },
-    outstanding: { link: '/investors/?sectors=AI%20agents|Agriculture&stages=Pre-seed', latest: [{ slug: 'demo-northfield', name: 'Northfield Capital' }, { slug: 'demo-tillwater', name: 'Tillwater Partners' }] } } },
+    outstanding: { link: '/investors/?sectors=AI%20agents|Agriculture&stages=Pre-seed', latest: [{ slug: 'demo-northfield', name: 'Northfield Capital', date: '2026-11-12' }, { slug: 'demo-tillwater', name: 'Tillwater Partners', date: '2026-10-30' }] } } },
   'research-running': { title: 'Before the research, press Unlock: the research runs (waits on the steps in step 2)', report: BASE, research: 'running' },
   'not-enough-credits': { title: 'Before the research, press Unlock: not enough credits', report: BASE, research: 'out_of_credits' },
   'paid-unfinished': { title: 'Research paid but not finished: Finish the research', report: { ...BASE, research_paid: '2026-11-20T10:00:00Z' }, research: 'finished-below-8' },
   'research-failed': { title: 'Before the research, press Unlock: the research fails, nothing charged', report: BASE, research: 'failed' },
-  'no-competitors': { title: 'Research done, no competitors found', report: done(BASE, FIRMS_LOW.slice(0, 3)), patch: { competitors: [], skip: [] } },
+  'no-competitors': { title: 'Research done, no competitors and no earlier attempts found', report: done(BASE, FIRMS_LOW.slice(0, 3)), patch: { competitors: [], skip: [], tried: [], todo: { ...RESEARCH.todo, competitors: '', tried: '' } } },
   'no-ask': { title: 'Research done, the deck names no ask', report: { ...done(BASE, FIRMS_LOW.slice(0, 3)), company: { ...BASE.company, ask_usd: null }, read: { ...BASE.read, ask_usd: null } },
     patch: { rounds: { ...RESEARCH.rounds, ask: null, line: '', peers: null }, todo: { ...RESEARCH.todo, ask: 'Add your ask to the deck: the amount and what it pays for.' } } },
   'few-firms': { title: 'Research done, fewer firms than expected (wider match)', report: { ...done(BASE, FIRMS_LOW.slice(0, 2).map((f) => ({ ...f, match: 'wider' }))), wider: true } },

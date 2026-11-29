@@ -1554,7 +1554,34 @@
  "ready_report": {
   "_note": "The raise report page (report redesign, step 1, 29 Nov 2026). {x} is filled in by the code; a pair [one, many] is picked by the number.",
   "title": "Your raise report",
-  "pdf": "Download PDF",
+  "pdf": {
+   "label": "Regretamin · Raise report · {date}",
+   "file": "Regretamin raise report - {name}",
+   "kv": "{k}: {v}",
+   "score": "Deck score: {n}/10.",
+   "lead": "Lead with this",
+   "fix_h": "1. Fix first",
+   "polish_h": "2. Then polish",
+   "keep_h": "3. Keep",
+   "fix": "Fix:",
+   "why": "Why:",
+   "slide": "slide {n}",
+   "whole": "whole deck",
+   "missing": "not in the deck",
+   "has": "Has:",
+   "news": "In the news:",
+   "backed": "Backed by:",
+   "answer": "Your answer:",
+   "suggest": "Why we suggest it:",
+   "way": "How to get in:",
+   "say": "What to say:",
+   "apply": "Pitch:",
+   "research_h": "Full research",
+   "research_line": "Not part of this report: your competitors, every firm that fits, who tried this before, and your ask against similar rounds. Unlock it on your report page at regretamin.com.",
+   "note_h": "A note from Olexi",
+   "feedback": "Tell me what would make this report better. Send it from your report page on regretamin.com.",
+   "download": "Making your PDF…"
+  },
   "ai": "Copy for AI",
   "ai_done": "Copied",
   "ai_fail": "Copy failed",
@@ -1572,7 +1599,9 @@
    "feedback": "Give us feedback",
    "free": "{n} free",
    "locked": "Locked",
-   "unlock": "Unlock · {n} credits"
+   "unlock": "Unlock · {n} credits",
+   "sections": "Sections",
+   "close": "Close"
   },
   "read": {
    "label": "How we read your deck",
@@ -1637,8 +1666,10 @@
    "answer": "Your answer",
    "source": "Source",
    "raised": "raised",
-   "none": "None found with a source we could check.",
-   "nothing": "Nothing we could check."
+   "none": "No competitors found in the sources we searched.",
+   "nothing": "Nothing we could check.",
+   "none_line": "Investors will still ask. Name the closest alternatives yourself, including doing nothing.",
+   "none_todo": "Add a competition slide with two or three named alternatives."
   },
   "firms": {
    "h": "Firms that fit",
@@ -1654,7 +1685,6 @@
    "stage": "At your stage",
    "way": "How to get in",
    "say": "What to say",
-   "pitch": "Pitch",
    "nothing": "Nothing on record yet",
    "wider": "Wider match",
    "fit_n": [
@@ -1674,9 +1704,9 @@
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
-   "outstanding": "Your deck is outstanding. You can approach any active firm in your field.",
-   "outstanding_link": "See every firm at your stage in your sectors",
-   "outstanding_latest": "The latest to invest there:",
+   "outstanding": "You can approach any active firm.",
+   "outstanding_link": "Investors in your field, active now",
+   "outstanding_latest": "Latest to invest",
    "none": "We found no firm with a deal in the last 12 months at your stage in your sectors.",
    "then": "Then these: big firms that later invested where the firms above went first",
    "in12m": "in the last 12 months",
@@ -1694,7 +1724,17 @@
    "geo_home": "Based in your country",
    "geo_region": "Based in your region",
    "light_feedback": "Knows your sector. Not buying now.",
-   "light_long": "Not what they usually do."
+   "light_long": "Not what they usually do.",
+   "pitch_to": "Pitch {name}",
+   "light_rest": "Fits your stage and field.",
+   "invested": "Invested {date}",
+   "view": "View firm",
+   "view_aria": "View {name}",
+   "few": [
+    "Only one firm fits right now.",
+    "Only {n} firms fit right now."
+   ],
+   "browse": "Browse all investors"
   },
   "ask": {
    "h": "Your ask",
@@ -1718,7 +1758,8 @@
     "If you started again, what would you do in the first six months?",
     "Which investors understood it, and which wasted your time?"
    ],
-   "none": "None found with a source we could check."
+   "none": "No earlier attempts found in the sources we searched.",
+   "none_line": "That can mean an open field or a hidden graveyard. Ask investors who they saw try this."
   },
   "locked": {
    "tag": "Locked",
@@ -1755,6 +1796,56 @@
    "send": "Send feedback",
    "thanks": "Thank you. I read every one.",
    "fail": "That did not go through. Try again."
+  },
+  "wait": {
+   "h": "Reading your deck",
+   "line": "Ready in a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "steps": [
+    "Reading your deck, slide by slide",
+    "Listing every claim and how well it is proven",
+    "Checking the 217 points investors look at",
+    "Comparing with 80,000 deals in our database",
+    "Matching you with 5,732 investors",
+    "Reading what those investors say they look for",
+    "Writing your report"
+   ]
+  },
+  "running": {
+   "h": "Researching your raise",
+   "line": "This takes a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "menu": "Researching",
+   "steps": [
+    "Pulling out what your deck says you are",
+    "Searching our database and the web for your competitors",
+    "Tracking who founded and who funded each competitor",
+    "Finding startups that tried this before",
+    "Finding firms investing in your field right now",
+    "Checking those firms against your competitors’ investors",
+    "Writing up who to pitch, who to skip, and your ask"
+   ]
+  },
+  "ready": {
+   "report": {
+    "h": "Your report is ready.",
+    "btn": "See your report"
+   },
+   "research": {
+    "h": "Your research is ready.",
+    "btn": "See your research"
+   }
+  },
+  "notice": {
+   "credits_h": "You have {left} credits. The full research needs {need}.",
+   "credits_line": "Top up, then unlock. Your report stays as it is.",
+   "prices": "See prices",
+   "topup": "Top up credits",
+   "paid_h": "Paid · the research stopped before the end.",
+   "paid_line": "You will not be charged again.",
+   "failed_h": "The research failed. Nothing was charged.",
+   "failed_line": "Your {n} credits are still yours.",
+   "retry": "Try again"
   }
  }
 }
