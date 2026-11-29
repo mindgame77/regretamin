@@ -94,11 +94,15 @@ test('the function: only the owner of a finished report, made once, saved on the
     const u = String(url); calls.push(u.replace(/\?.*/, ''));
     const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return opt.headers.authorization === 'Bearer good' ? ok({ id: 'u1' }) : new Response('{}', { status: 401 });
-    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: saved ? { ...report, research: saved } : report }]);
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', deck_path: 'u1/deck.pdf', note: 'Our note.', result: saved ? { ...report, research: saved } : report }]);
+    if (u.includes('/storage/v1/object/sign/decks/u1/deck.pdf')) { assert.deepEqual(JSON.parse(opt.body), { expiresIn: 900 }); return ok({ signedURL: '/object/sign/decks/u1/deck.pdf?token=t' }); }
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { const b = JSON.parse(opt.body); if (b.result) saved = b.result.research; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) {
       const b = JSON.parse(opt.body);
-      assert.equal(b.tools[0].type, 'web_search_20250305'); assert.equal(b.tools[0].max_uses, 8); assert.ok(!('temperature' in b));
+      assert.equal(b.tools[0].type, 'web_search_20250305'); assert.equal(b.tools[0].max_uses, 25); assert.equal(b.max_tokens, 16000); assert.ok(!('temperature' in b));
+      // the deck goes with the question, as a link that works for 15 minutes; the summary and the founder's note are in the text
+      assert.deepEqual(b.messages[0].content[0], { type: 'document', source: { type: 'url', url: 'https://db.example/storage/v1/object/sign/decks/u1/deck.pdf?token=t' } });
+      assert.ok(b.messages[0].content[1].text.includes("The founder's note:\nOur note."));
       if (b.messages.length === 1) return ok({ stop_reason: 'pause_turn', content: CONTENT.slice(0, 3), usage: { input_tokens: 100, output_tokens: 10, server_tool_use: { web_search_requests: 1 } } });
       assert.equal(b.messages[1].role, 'assistant'); assert.equal(b.messages[1].content.length, 3);   // the paused answer goes back unchanged
       return ok({ stop_reason: 'end_turn', content: CONTENT.slice(3), usage: { input_tokens: 200, output_tokens: 300 } });
@@ -130,11 +134,18 @@ test('the function: only the owner of a finished report, made once, saved on the
   } finally { globalThis.fetch = real; }
 });
 
-test('five competitors at most', () => {
-  const seen = new Map(Array.from({ length: 8 }, (_, i) => ['site.example/c' + i, { url: 'https://site.example/c' + i, title: 'C' + i }]));
-  const rows = vetted({ competitors: Array.from({ length: 8 }, (_, i) => ({ name: 'C' + i, source: 'https://site.example/c' + i })) }, seen);
-  assert.equal(rows.competitors.length, 5);
-  assert.ok(/5 at most/.test(researchPrompt()));
+test('ten competitors at most (founder, 28 Nov 19:34), and only real ones', () => {
+  const seen = new Map(Array.from({ length: 14 }, (_, i) => ['site.example/c' + i, { url: 'https://site.example/c' + i, title: 'C' + i }]));
+  const rows = vetted({ competitors: Array.from({ length: 14 }, (_, i) => ({ name: 'C' + i, source: 'https://site.example/c' + i })) }, seen);
+  assert.equal(rows.competitors.length, 10);
+  assert.ok(/10 at most and only real ones/.test(researchPrompt()) && /never pad/.test(researchPrompt()));
+  assert.ok(/Use at most 25 searches/.test(researchPrompt()));
+});
+test('the question carries the founder\'s note and up to 20 named competitors', () => {
+  const q = researchAsk({ company: { name: 'X' }, competitors_named: Array.from({ length: 25 }, (_, i) => 'Rival' + i) }, 'We sell to dentists, not hospitals.');
+  assert.ok(q.includes('Rival19') && !q.includes('Rival20'));
+  assert.ok(q.includes("The founder's note:\nWe sell to dentists, not hospitals."));
+  assert.ok(q.includes('The deck is attached.'));
 });
 
 test('investor badges say only what we hold, and a firm with nothing to say is left out', () => {
@@ -196,7 +207,8 @@ test('new-picker reports: the research is charged, then the stored firms open an
     const u = String(url);
     const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return ok({ id: 'u1' });
-    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', deck_path: 'u1/deck.pdf', result: report }]);
+    if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/deck.pdf?token=t' });
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } });
     if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 15, left: 30 });

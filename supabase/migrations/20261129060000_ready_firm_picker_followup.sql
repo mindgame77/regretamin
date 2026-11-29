@@ -1,4 +1,4 @@
--- "Am I ready to pitch?": firm suggestions, follow-up of 28 Nov 2026 (PR 571; founder: "quality before speed"). NOT YET APPLIED TO LIVE.
+-- "Am I ready to pitch?": firm suggestions, follow-up of 28 Nov 2026 (PR 571; founder: "quality before speed").
 -- On top of 20261129030512_ready_firm_picker_v3 (live). The site does not call v2_ready_firms_v3 yet (PR 571 is not merged).
 --   * Competitor matching: by the competitor's website domain as well as its name; names compared without case, punctuation and
 --     company endings ("Stripe Inc" = "Stripe"); a name that matches more than one startup counts every match as a conflict, in

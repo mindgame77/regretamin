@@ -12,15 +12,20 @@
 
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 
-export const SEARCHES = 8;   // the most web searches one research may run
+// Limits of one research (founder, 28 Nov 19:34: "lift the limits that hold the full research back"; quality before cost).
+export const SEARCHES = 25;        // the most web searches one research may run (was 8)
+export const COMPETITORS = 10;     // the most competitors kept (was 5); only real ones, no padding
+export const NAMED = 20;           // competitors the deck names, passed to the research (was 10)
+export const MAX_TOKENS = 16000;   // the longest answer (was 8000)
+export const TURNS = 10;           // how often a paused search is carried on (was 5)
 
 // What the model is told.
 export function researchPrompt() {
   return `You research the market for an early-stage startup founder, using web search. You are careful and literal: you report only what a page from your search results states.
 
-You get a short description of the startup taken from its pitch deck. Search the web, then answer.
+You get the startup's pitch deck (a PDF), a short summary of what the report found in it, and sometimes a note from the founder. Read the deck, search the web, then answer.
 
-1. COMPETITORS: the top competitors, 5 at most: the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
+1. COMPETITORS: the top competitors, ${COMPETITORS} at most and only real ones (fewer is a correct answer; never pad): the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
    For each: "name"; "website" (its domain, for example acme.com); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "your_move" (what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts below; never claim the competitor lacks something; "" when the facts give nothing); "source" (the address of a page from your search results that states the funding or describes the company).
    Also "strengths": up to 3 things that make this competitor strong, as a page reports them: who its founders are and where they worked or studied, its customers or revenue, its technology, the weight of its backers. For each: "what" (16 words or fewer, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
    Also "news": up to 2 things from the last 10 years (nothing older) that a founder should know about this competitor, each with its own page: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. For each: "what" (14 words or fewer, with the year, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
@@ -39,12 +44,12 @@ When you have finished searching, answer with ONE JSON object and nothing else, 
 "tried_before":[{"name":"","years":"","outcome":"","what_happened":"","founders":[""],"source":""}]}`;
 }
 
-// The question for one report: built from what the report already holds, so the deck is not read a second time.
-export function researchAsk(report) {
+// The question for one report: the summary the report already holds and the founder's note. The deck itself goes with it (research.js).
+export function researchAsk(report, note) {
   const r = report && typeof report === 'object' ? report : {};
   const co = r.company || {};
   const facts = (Array.isArray(r.facts) ? r.facts : []).slice(0, 14).map((f) => `- ${clip(f && f.claim, 140)}`).filter((t) => t.length > 3);
-  const named = (Array.isArray(r.competitors_named) ? r.competitors_named : []).filter(Boolean).slice(0, 10);
+  const named = (Array.isArray(r.competitors_named) ? r.competitors_named : []).filter(Boolean).slice(0, NAMED);
   const special = (Array.isArray(r.special) ? r.special : []).map((x) => `- ${clip(x.what, 120)}`);
   return [
     `Startup: ${clip(co.name, 60) || 'not named'}`,
@@ -52,7 +57,8 @@ export function researchAsk(report) {
     `Stage: ${co.stage || 'unknown'}. Field: ${co.sector || 'unknown'}.${co.based_in ? ' Based in: ' + clip(co.based_in, 60) + '.' : ''}`,
     named.length ? `Competitors the deck names: ${named.join(', ')}` : 'The deck names no competitors.',
     facts.length || special.length ? `The founder's own facts (from the deck):\n${[...special, ...facts].join('\n')}` : '',
-    'Search the web, then answer with the JSON object only.',
+    note ? `The founder's note:\n${String(note).slice(0, 8000)}` : '',
+    'The deck is attached. Read it, search the web, then answer with the JSON object only.',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -133,7 +139,7 @@ export function vetted(model, seen) {
       strong: linked(c.strengths, name, seen, 3),
       // What a founder should know about this competitor (an acquisition, a shutdown, a large round), each with its own page.
       news: linked((Array.isArray(c.news) ? c.news : []).filter((n) => !tooOld(n && n.what)), name, seen, 2) };
-  }).filter(Boolean).slice(0, 5);   // founder, 26 Nov: "no more than 5 top competitors"
+  }).filter(Boolean).slice(0, COMPETITORS);   // founder, 26 Nov: 5 at most; 28 Nov 19:34: 10 at most
   const tried = (Array.isArray(m.tried_before) ? m.tried_before : []).map((t) => {
     const name = clip(t && t.name, 60), src = name ? checkSource(t.source, name, seen) : '';
     if (!name || !src || !t.what_happened) return null;

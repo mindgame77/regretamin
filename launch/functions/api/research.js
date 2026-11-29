@@ -8,7 +8,7 @@
 //      range of rounds like the founder's (v2_ready_research), and tips about the firms to pitch (v2_ready_firm_tips).
 // Needs the Cloudflare secret ANTHROPIC_API_KEY (the search tool is Claude's). READY_MODEL may name another Claude model.
 import { parseModelJson } from './_ready/rules.js';
-import { researchPrompt, researchAsk, pagesSeen, answerText, vetted, buildResearch, SEARCHES } from './_ready/research.js';
+import { researchPrompt, researchAsk, pagesSeen, answerText, vetted, buildResearch, SEARCHES, MAX_TOKENS, TURNS } from './_ready/research.js';
 import { openPicks } from './_ready/pick.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -27,8 +27,9 @@ export async function onRequestPost(ctx) {
 
   const who = await fetch(`${SB}/auth/v1/user`, { headers: mine });
   if (!who.ok) return json({ error: 'sign_in' }, 401);
+  const user = await who.json();
 
-  const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=id,status,result`, { headers: mine });
+  const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=id,status,result,deck_path,note`, { headers: mine });
   const row = rr.ok ? (await rr.json())[0] : null;
   if (!row || row.status !== 'done' || !row.result) return json({ error: 'not_found' }, 404);
   if (row.result.research) return json({ research: row.result.research, id });
@@ -46,7 +47,15 @@ export async function onRequestPost(ctx) {
   // A failed research leaves the report as it is; the reason is kept on the row so it can be read later.
   const fail = async (error, status = 502) => { await save({ error: `research: ${String(error).slice(0, 1100)}` }); return json({ error: String(error).split(':')[0] }, status); };
 
-  const got = await search(env, researchAsk(row.result));
+  // The research reads the deck itself (founder, 28 Nov 19:34), handed over the same way as the main reading: a link that works
+  // for 15 minutes, never stored or shown. Plus the report's summary and the founder's note.
+  if (!String(row.deck_path || '').startsWith(`${user.id}/`)) return json({ error: 'not_found' }, 404);
+  const path = String(row.deck_path).split('/').map(encodeURIComponent).join('/');
+  const sg = await fetch(`${SB}/storage/v1/object/sign/decks/${path}`, { method: 'POST', headers: mine, body: JSON.stringify({ expiresIn: 900 }) });
+  const signed = sg.ok ? await sg.json() : null;
+  const link = signed && (signed.signedURL || signed.signedUrl);
+  if (!link) return fail('deck_missing', 404);
+  const got = await search(env, [{ type: 'document', source: { type: 'url', url: `${SB}/storage/v1${link}` } }, { type: 'text', text: researchAsk(row.result, row.note) }]);
   if (got.error) return fail(/credit balance|quota|billing/i.test(got.error) ? `model_no_credit: ${got.error}` : got.error);
   const answer = parseModelJson(answerText(got.content));
   if (!answer) return fail('model_answer_unreadable');
@@ -67,12 +76,12 @@ export async function onRequestPost(ctx) {
   }
   const [ours, tips, peers] = await Promise.all([
     rpc('v2_ready_research', { p_names: rows.competitors.map((c) => c.name), p_domains: rows.competitors.map((c) => c.site || null), p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other') }),
-    rpc('v2_ready_firm_tips', { p_slugs: (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean).slice(0, 12) }),
+    rpc('v2_ready_firm_tips', { p_slugs: (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean) }),   // every firm shown
     Number(co.ask_usd) > 0 ? rpc('v2_ready_ask_peers', { p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other'), p_ask: Number(co.ask_usd) }) : null,
   ]);
 
   // The badges the site already awards each of those firms (the same read the firm pages use).
-  const slugs = (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean).slice(0, 12);
+  const slugs = (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean);
   const signals = {};
   await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
 
@@ -88,7 +97,7 @@ async function search(env, ask) {
   const model = /^claude/.test(env.READY_MODEL || '') ? env.READY_MODEL : 'claude-opus-5-5';
   const content = [], usage = { in: 0, out: 0 };
   let searches = 0;
-  for (let turn = 0; turn < 5; turn++) {
+  for (let turn = 0; turn < TURNS; turn++) {
     const messages = [{ role: 'user', content: ask }];
     if (content.length) messages.push({ role: 'assistant', content });
     let r;
@@ -96,7 +105,7 @@ async function search(env, ask) {
       r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: 8000, system: researchPrompt(), messages,   // no temperature: Opus 5.5 refuses the setting
+        body: JSON.stringify({ model, max_tokens: MAX_TOKENS, system: researchPrompt(), messages,   // no temperature: Opus 5.5 refuses the setting
           tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCHES }] }),
       });
     } catch (e) { return { error: 'model_unreachable' }; }
