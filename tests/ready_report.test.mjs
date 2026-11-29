@@ -475,3 +475,12 @@ test('round 4 step 3: locked and running fitted into the parts; the menu lists o
     for (const n of [1, 2, 3, 4]) { const p = part(html, n); if (p) assert.ok(/<section /.test(p), `${name}: part ${n} has something in it`); }
   }
 });
+
+test('round 4 step 4: phone: the bands and cards stack, the strip scrolls, the sheet is the flat list', () => {
+  const css = read('launch/style.css');
+  assert.ok(/@media \(max-width:700px\)\{\.rr-part\{padding:6px 6px 18px\}\.rr-bandp\{padding:20px\}/.test(css), 'parts and bands tighten on a phone');
+  assert.ok(/@media \(max-width:700px\)\{\.rr-stripw \.rr-btni\{display:none\}/.test(css), 'the strip scrolls by touch');
+  const html = draw('before-research');
+  const list = (cls) => [...html.slice(html.indexOf(`<ol class="${cls}">`)).split('</ol>')[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(list('rr-bmenu'), list('rr-menu'));
+});

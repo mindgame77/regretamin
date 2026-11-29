@@ -2313,3 +2313,5 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-tile[aria-pressed=true]:hover .rr-shot{outline-width:3px}
 .rr-stripw .rr-btni:disabled{opacity:.35;cursor:default}
 @media (prefers-reduced-motion:reduce){.rr-tile .rr-shot{transition:none}.rr-tile:hover .rr-shot{transform:none}}
+/* Round 4, step 4: on a phone the strip scrolls sideways by touch; the side arrows would leave room for one tile and a half. */
+@media (max-width:700px){.rr-stripw .rr-btni{display:none}.rr-strip{gap:10px}}
