@@ -14,6 +14,7 @@ function world({ geo, credits = 'ok', charge = 'ok', v3 = null }) {
     if (u.includes('/rpc/ready_credits_ok')) { state.gate = JSON.parse(opt.body); return ok({ status: credits, need: 10, left: 4 }); }
     if (u.includes('/rpc/ready_charge')) { state.charged = JSON.parse(opt.body); return ok({ status: charge }); }
     if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/a.pdf?token=t' });
+    if (u.includes('api.anthropic.com') && /narrow sectors it belongs to/.test(JSON.parse(opt.body).system)) { state.sectorCalls = (state.sectorCalls || 0) + 1; return state.sectorAnswer === 'fail' ? new Response('{"error":"overloaded"}', { status: 529 }) : ok({ content: [{ type: 'text', text: JSON.stringify(state.sectorAnswer || { sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }, { name: 'Nonsense' }] }) }], usage: { input_tokens: 5, output_tokens: 5 } }); }
     if (u.includes('api.anthropic.com')) return ok({ content: [{ type: 'text', text: JSON.stringify({ company: { name: 'Obimy', stage: 'Seed', sector: 'Consumer', country: 'ua' }, flags: [{ n: 4, level: 'red', fix_by: 'words' }] }) }], usage: { input_tokens: 10, output_tokens: 5 } });
     if (u.includes('/rpc/v2_ready_firms_v3')) { state.v3Args = JSON.parse(opt.body); return v3 ? ok(v3) : new Response('{"message":"no such function"}', { status: 404 }); }
     if (u.includes('/rpc/ready_picks_save')) { state.picks = JSON.parse(opt.body); state.chargedBeforePicks = !!state.charged; return ok({ status: 'ok', logged: 2 }); }
@@ -100,8 +101,9 @@ test('Claude is asked first; Gemini is only the spare', async () => {
     return { seen, status: res.status };
   };
   try {
-    const a = await run(false); assert.deepEqual(a.seen, ['claude']); assert.equal(a.status, 200);        // Gemini is not even asked
-    const b = await run(true); assert.deepEqual(b.seen, ['claude', 'gemini']);                           // the spare answers when Claude fails
+    // each maker is asked twice: the sector reading (its own call, 28 Nov) and the main reading
+    const a = await run(false); assert.deepEqual(a.seen, ['claude', 'claude']); assert.equal(a.status, 200);        // Gemini is not even asked
+    const b = await run(true); assert.deepEqual(b.seen, ['claude', 'claude', 'gemini', 'gemini']);                 // the spare answers both when Claude fails
   } finally { globalThis.fetch = real; }
 });
 
@@ -134,5 +136,40 @@ test('when the new picker fails, the older picks answer and nothing is logged', 
     const w = world({ geo: true }); globalThis.fetch = w.fetchStub;
     const r = await (await w.ask({})).json();
     assert.deepEqual(r.report.firms.map((f) => f.slug), ['ta']); assert.notEqual(r.report.v, 3); assert.equal(w.state.picks, undefined);
+  } finally { globalThis.fetch = real; }
+});
+
+test('sectors come from their own call (checked against the list), and the report records it', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true, v3: V3 }); globalThis.fetch = w.fetchStub;
+    const r = await (await w.ask({})).json();
+    assert.equal(w.state.sectorCalls, 1);
+    assert.deepEqual(r.report.company.sectors, ['Media']);                                   // "Nonsense" was dropped
+    assert.deepEqual(w.state.v3Args.p_sectors, ['Media']);
+    assert.equal(r.report.sectors_read.source, 'sector_call');
+    assert.deepEqual(r.report.sectors_read.reasons, [{ name: 'Media', why: 'Slide 2: a content app.' }]);
+    assert.deepEqual(r.report.sectors_read.dropped, ['Nonsense']);
+    assert.deepEqual(r.report.picker, { used: 'new' });
+  } finally { globalThis.fetch = real; }
+});
+test('the sector call fails or answers nothing from the list: the main reading is used and recorded', async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const bad of ['fail', { sectors: [] }, { sectors: [{ name: 'Underwater' }] }]) {
+      const w = world({ geo: true, v3: V3 }); w.state.sectorAnswer = bad; globalThis.fetch = w.fetchStub;
+      const r = await (await w.ask({})).json();
+      assert.equal(r.report.sectors_read.source, 'main_reading');
+      assert.ok(r.report.sectors_read.reason);
+      assert.equal(r.report.v, 3);                                                          // the report is still made
+    }
+  } finally { globalThis.fetch = real; }
+});
+test('the old picker answering is recorded on the report, with the reason', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true }); globalThis.fetch = w.fetchStub;
+    const r = await (await w.ask({})).json();
+    assert.equal(r.report.picker.used, 'old'); assert.match(r.report.picker.reason, /v2_ready_firms_v3 404/);
   } finally { globalThis.fetch = real; }
 });

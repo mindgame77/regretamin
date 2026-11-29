@@ -116,6 +116,9 @@ export function assemble(model, firms) {
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
     competitors_named: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 10).map((x) => clip(x, 60)),
+    competitor_sites: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 10).map((x, i) => {
+      const d = String((Array.isArray(m.competitor_sites) ? m.competitor_sites[i] : '') || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+      return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : null; }),
     firms: firmsOf(f, stage, co.sector, ready),
     then: Array.isArray(f.then) ? f.then : [],
   };
@@ -200,7 +203,9 @@ Answer with ONE JSON object and nothing else, in exactly this shape:
 "strengths":[{"n":0,"what":"","where":"Slide N","why":""}],
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
 "lead_with":{"text":"","where":"Slide N"},
-"competitors_named":[""]}
+"competitors_named":[""],
+"competitor_sites":[""]}
+"competitor_sites" gives, in the same order as "competitors_named", each competitor's website domain (for example "stripe.com") when the deck shows it or you are sure of it, otherwise null; never guess.
 "n" is the checklist number. Use null for "ask_usd", "based_in", "country" or "lead_with" when not known. "country" is the two-letter code of the country the company is based in (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code); never guess it from a founder's name.
 
 CHECKLIST (number | area | question | stage | red | yellow):
@@ -218,7 +223,8 @@ export function pickArgs(report, country, id) {
   const co = (report && report.company) || {};
   const sc = stageCheck(co.stage, co.traction);
   return { sc, args: { p_stage: pickStage(sc), p_sectors: co.sectors && co.sectors.length ? co.sectors : [co.sector || 'Other'], p_country: country || co.country || null,
-    p_competitors: (report && report.competitors_named) || [], p_ask: co.ask_usd || null, p_report: id || null } };
+    p_competitors: (report && report.competitors_named) || [], p_competitor_sites: (report && report.competitor_sites) || [],
+    p_ask: co.ask_usd || null, p_report: id || null } };
 }
 // The report with the new picker's answer: how we read the deck, the two checks, the next step and the firms in their slots.
 // Reports made before this keep what they have; only new reports carry v: 3.

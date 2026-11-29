@@ -12,13 +12,15 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
+FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129060000_ready_firm_picker_followup.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
 
 def test_picker_rules():
-    r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_ready', 'pick.test.mjs')], capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
+    for name in ('pick.test.mjs', 'sectors.test.mjs'):
+        r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_ready', name)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_migration_is_wrapped_and_additive():
@@ -33,14 +35,18 @@ def test_migration_is_wrapped_and_additive():
 FIXTURE = """
 insert into v2_startups (startup_id, startup_name, st_country) values
   (10,'F10','US'),(11,'F11','US'),(12,'F12','US'),(13,'F13','US'),(14,'F14','US'),(20,'P20','DE'),(21,'P21','US'),(40,'W40','US'),
-  (50,'C50','US'),(51,'C51','US'),(52,'C52','US'),(100,'RivalUS','US'),(101,'RivalBR','BR'),(102,'RivalX',null);
+  (50,'C50','US'),(51,'C51','US'),(52,'C52','US'),(100,'RivalUS','US'),(101,'RivalBR','BR'),(102,'RivalX',null),
+  (103,'Ada','BR'),(104,'Ada','DE'),(105,'Stripe','BR');
+update v2_startups set domain = 'rivalbr.com' where startup_id = 101;
+update v2_startups set domain = 'ada-de.example' where startup_id = 104;
 insert into v2_startup_sectors (startup_id, sector_id, industry_name) values
   (10,3,'Fintech'),(11,3,'Fintech'),(12,3,'Fintech'),(13,3,'Fintech'),(14,3,'Fintech'),(20,3,'Payments'),(21,3,'Payments'),(40,3,'Wealth'),
-  (50,7,'Consumer'),(51,7,'Consumer'),(52,7,'Consumer'),(100,3,'Fintech'),(101,3,'Fintech'),(102,3,'Fintech');
+  (50,7,'Consumer'),(51,7,'Consumer'),(52,7,'Consumer'),(100,3,'Fintech'),(101,3,'Fintech'),(102,3,'Fintech'),
+  (103,3,'Fintech'),(104,3,'Fintech'),(105,3,'Fintech');
 insert into firm_summary (firm_id, slug, display_name, hq_country, region) values
   (1,'alpha','Alpha','US','north_america'),(2,'beta','Beta','US','north_america'),(3,'gamma','Gamma','US','north_america'),
   (4,'delta','Delta','DE','europe'),(5,'eps','Eps','US','north_america'),(6,'zeta','Zeta','US','north_america'),(7,'eta','Eta','US','north_america'),
-  (8,'theta','Theta','US','north_america'),(9,'iota','Iota','US','north_america');
+  (8,'theta','Theta','US','north_america'),(9,'iota','Iota','US','north_america'),(10,'kappa','Kappa','US','north_america'),(11,'lambda','Lambda','US','north_america');
 insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency) values
   (1,10,'Seed',current_date-60,2000000,'USD'),(1,11,'Seed',current_date-90,2000000,'USD'),(1,100,'Seed',current_date-200,3000000,'USD'),
   (2,12,'Seed',current_date-30,1500000,'USD'),(2,13,'Seed',current_date-120,1000000,'USD'),(2,101,'Seed',current_date-300,null,null),
@@ -51,7 +57,9 @@ insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amoun
   (7,10,'Seed',current_date-500,null,null),(7,11,'Seed',current_date-600,null,null),
   (7,50,'Seed',current_date-40,null,null),(7,51,'Seed',current_date-50,null,null),(7,52,'Seed',current_date-60,null,null),
   (8,50,'Series A',current_date-900,null,null),
-  (9,12,'Pre-seed',current_date-30,null,null);
+  (9,12,'Pre-seed',current_date-30,null,null),
+  (10,13,'Seed',current_date-40,null,null),(10,103,'Seed',current_date-100,null,null),
+  (11,12,'Seed',current_date-35,null,null),(11,105,'Seed',current_date-150,null,null);
 """
 
 
@@ -69,6 +77,8 @@ def db():
     conn.execute(open(STUB).read())
     conn.execute(open(MIG).read())
     conn.execute(open(MIG).read())          # applying twice is harmless
+    conn.execute(open(FOLLOW).read())
+    conn.execute(open(FOLLOW).read())
     conn.execute(FIXTURE)
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
@@ -79,9 +89,10 @@ def db():
 
 
 def pick(db, **kw):
-    a = dict(p_stage='Seed', p_sectors=['Fintech', 'Payments'], p_country='US', p_competitors=['RivalUS', 'RivalBR', 'RivalX'], p_ask=None)
+    a = dict(p_stage='Seed', p_sectors=['Fintech', 'Payments'], p_country='US', p_competitors=['RivalUS', 'RivalBR', 'RivalX'], p_ask=None, p_competitor_sites=None)
     a.update(kw)
-    return db.execute('select v2_ready_firms_v3(%(p_stage)s, %(p_sectors)s, %(p_country)s, %(p_competitors)s, %(p_ask)s)', a).fetchone()[0]
+    return db.execute('select v2_ready_firms_v3(p_stage => %(p_stage)s, p_sectors => %(p_sectors)s, p_country => %(p_country)s, p_competitors => %(p_competitors)s, '
+                      'p_ask => %(p_ask)s, p_competitor_sites => %(p_competitor_sites)s)', a).fetchone()[0]
 
 
 def test_hard_filters(db):
@@ -99,7 +110,7 @@ def test_hard_filters(db):
     assert by['eta']['feedback_only'] is True and by['eta']['stopped'] == ['Fintech']
     narrow = [f['slug'] for f in out['firms'] if f['match'] == 'narrow']
     assert narrow.index('beta') < narrow.index('eta')
-    assert out['narrow_n'] == 3 and out['ask_rounds'] is None      # too few amounts: the ask check stays silent
+    assert out['narrow_n'] == 5 and out['ask_rounds'] is None      # too few amounts: the ask check stays silent
 
 
 def test_country_unknown_treats_every_competitor_as_same_market(db):
@@ -204,3 +215,46 @@ def test_one_writer_no_jobs_in_the_migration():
     body = '\n'.join(l for l in sql.splitlines() if not l.lstrip().startswith('--'))
     assert 'cron.schedule' not in body and 'cron.unschedule' not in body
     assert 'pg_advisory_xact_lock' in body
+
+
+def slugs(out):
+    return {f['slug']: f for f in out['firms']}
+
+
+def test_competitor_names_are_matched_loosely_and_by_website(db):
+    # "Stripe, Inc." in the deck is the startup "Stripe" we hold (in Brazil): a plus for a US founder, not a conflict
+    by = slugs(pick(db, p_competitors=['Stripe, Inc.']))
+    assert by['lambda']['elsewhere'] == [{'name': 'Stripe', 'country': 'BR'}]
+    # a website match finds the competitor whatever name the deck uses
+    by = slugs(pick(db, p_competitors=['Totally Different Name'], p_competitor_sites=['https://www.rivalbr.com/about']))
+    assert by['beta']['elsewhere'] == [{'name': 'RivalBR', 'country': 'BR'}]
+
+
+def test_a_name_held_by_two_startups_counts_every_match_as_a_conflict(db):
+    out = pick(db, p_competitors=['Ada'])
+    assert 'kappa' not in slugs(out)       # holds the Brazilian "Ada": other region, but the name is ambiguous, so excluded
+    assert {c['name'] for c in out['competitors_held']} == {'Ada'} and all(c['ambiguous'] for c in out['competitors_held'])
+    # with the website, only the German "Ada" is the competitor: kappa (Brazilian Ada) is no longer a conflict
+    assert 'kappa' in slugs(pick(db, p_competitors=['Ada'], p_competitor_sites=['ada-de.example']))
+
+
+def test_the_old_six_argument_picker_is_gone():
+    sql = open(FOLLOW).read()
+    assert "drop function if exists public.v2_ready_firms_v3(text, text[], text, text[], numeric, uuid)" in sql
+    assert "set statement_timeout to '60s'" in sql
+
+
+def test_admin_sees_fallbacks_and_sector_reasons(db):
+    me, admin = uuid.uuid4(), uuid.uuid4()
+    a1, a2 = uuid.uuid4(), uuid.uuid4()
+    db.execute("insert into ready_reports (id, user_id, deck_name, status, result) values (%s, %s, 'old.pdf', 'done', "
+               "'{\"picker\":{\"used\":\"old\",\"reason\":\"v2_ready_firms_v3 took over 60 s\"},\"sectors_read\":{\"source\":\"main_reading\",\"reason\":\"no sector from the list in the answer\"}}')", (a1, me))
+    db.execute("insert into ready_reports (id, user_id, deck_name, status, result) values (%s, %s, 'new.pdf', 'done', "
+               "'{\"picker\":{\"used\":\"new\"},\"sectors_read\":{\"source\":\"sector_call\",\"reasons\":[{\"name\":\"Media\",\"why\":\"Slide 2\"}]}}')", (a2, me))
+    db.execute('insert into admins values (%s) on conflict do nothing', (admin,))
+    assert call(db, me, 'select admin_suggestions(30)') is None
+    a = call(db, admin, 'select admin_suggestions(30)')
+    assert [f['file'] for f in a['fallbacks']] == ['old.pdf']
+    assert a['fallbacks'][0]['picker'] == 'v2_ready_firms_v3 took over 60 s'
+    assert {r['file']: r['source'] for r in a['reads']} == {'old.pdf': 'main_reading', 'new.pdf': 'sector_call'}
+    assert [x['name'] for x in [r for r in a['reads'] if r['file'] == 'new.pdf'][0]['reasons']] == ['Media']

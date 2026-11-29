@@ -102,6 +102,12 @@
     const S = got.data, rows = (S.firms || []).map((f) => `<tr><td><a href="/vc/${encodeURIComponent(f.slug)}/" target="_blank" rel="noopener">${esc(f.name)}</a></td><td class="n">${fmt(f.times)}</td><td class="n">${fmt(f.top)}</td><td class="n">${fmt(f.best)}</td><td class="n">${fmt(f.share)}%</td><td class="n">${fmt(f.wider)}</td><td>${esc(when(f.last))}</td></tr>`);
     host.insertAdjacentHTML('beforeend', `<div class="box" id="adm-sugg"><h2>Firms suggested in pitch reports (${fmt(S.decks)} report${S.decks === 1 ? '' : 's'})</h2>`
       + table([['Firm'], ['Shown', 1], ['In the top slots', 1], ['Best match', 1], ['Share of reports', 1], ['As wider match', 1], ['Last shown']], rows, 'No firm suggested in this period.') + '</div>');
+    // Reports that did not get the new picks or the dedicated sector reading (founder, 28 Nov: "a founder must not get the old
+    // picks without us knowing"), and the sectors read for each report with the reason for each (not shown to founders).
+    const fb = (S.fallbacks || []).map((r) => `<tr><td>${esc(when(r.at))}</td><td>${esc(r.file || '')}</td><td>${esc(r.picker || '·')}</td><td>${esc(r.sectors || '·')}</td></tr>`);
+    const rd = (S.reads || []).map((r) => `<tr><td>${esc(when(r.at))}</td><td>${esc(r.file || '')}</td><td>${(r.reasons || []).map((x) => `<b>${esc(x.name)}</b>: ${esc(x.why || '')}`).join('<br>') || esc(r.source === 'main_reading' ? 'from the main reading' : '·')}${r.closest ? '<br><i>closest fit, nothing fitted well</i>' : ''}</td></tr>`);
+    host.insertAdjacentHTML('beforeend', `<div class="box" id="adm-fallback"><h2>Reports that used a fallback</h2>${table([['When'], ['Deck'], ['Old picker, because'], ['Sectors from the main reading, because']], fb, 'Every report in this period got the new picks and the sector reading.')}</div>`
+      + `<div class="box" id="adm-reads"><h2>Sectors read, and why</h2>${table([['When'], ['Deck'], ['Sectors']], rd, 'No new reports in this period.')}</div>`);
   }
 
   async function load(d) {

@@ -1,3 +1,4 @@
+import { NARROW_NAMES } from './sectors.js';
 // Firm suggestions and next-step advice, step 1 (claude/plans/firm-suggestions.md, founder 28 Nov 2026).
 // No AI at pick time. The database (v2_ready_firms_v3) applies the hard filters and gives every candidate its points; this file
 // does the rest with fixed rules: rotation, the slots, the plain-word reasons, the ask check, the stage check and the next step.
@@ -152,11 +153,8 @@ const strip = ({ pts, ever, shown_30d, top_30d, last_top, firm_id, ...f }) => ({
 // Rows for the suggestion log (ready_suggestions_log).
 export const logRows = (firms) => firms.map((f) => ({ slug: f.slug, position: f.position, tier: f.tier, match: f.match, score: f.score }));
 
-// The 45 narrow sectors (v2_startup_sectors.industry_name). The model picks 1 to 5 of these.
-export const NARROW = ['Agriculture', 'AI agents', 'AI infrastructure', 'AI models', 'Biotech', 'Climate & Energy', 'Cloud & Data', 'Commerce', 'Construction',
-  'Consumer', 'Crypto', 'Cybersecurity', 'Deep tech', 'Defense', 'Developer tools', 'Digital health', 'Education', 'Enterprise software', 'Fintech', 'Food',
-  'Gaming', 'Govtech', 'Hardware', 'Health', 'HR Tech', 'Insurtech', 'Legal Tech', 'Logistics', 'Manufacturing', 'Marketing', 'Materials', 'Media', 'Medtech',
-  'Mobility', 'Other', 'Payments', 'Real estate', 'Robotics', 'Semiconductors', 'Space', 'Sports', 'Telecom', 'Travel', 'Wealth', 'Wellness'];
+// The 45 narrow sectors (v2_startup_sectors.industry_name), kept with their descriptions in sectors.js.
+export const NARROW = NARROW_NAMES;
 export function narrowOf(raw) {
   const by = new Map(NARROW.map((s) => [s.toLowerCase(), s]));
   const out = [];

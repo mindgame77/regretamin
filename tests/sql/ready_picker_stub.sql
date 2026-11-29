@@ -23,7 +23,7 @@ create table public.v2_funds (fund_id bigserial primary key, firm_id bigint, clo
 create table public.v2_founder_facts (fact_id bigserial primary key, founder_id bigint, startup_id bigint, fact text, value text);
 create table public.v2_firm_contacts (row_id bigserial primary key, firm_id bigint, apply_link text, is_current boolean default true, archived boolean default false, created_at timestamptz default now());
 create table public.v2_investor_principles (id bigserial primary key, firm_id bigint, investor_name text, investor_title text, summary text, published_at date, display_order int, is_current boolean default true, archived boolean default false);
-create table public.ready_reports (id uuid primary key, user_id uuid, created_at timestamptz default now(), status text, result jsonb);
+create table public.ready_reports (id uuid primary key, user_id uuid, created_at timestamptz default now(), deck_name text, status text, result jsonb);
 create table public.admins (user_id uuid primary key);
 create table public.check_balances (id uuid primary key default gen_random_uuid(), user_id uuid unique, free_left int default 0, paid_left int default 0);
 create table public.credit_log (id bigint generated always as identity primary key, balance_id uuid references public.check_balances(id), report_id uuid, kind text, amount int, created_at timestamptz default now());
