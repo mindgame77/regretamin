@@ -221,7 +221,7 @@
    "note": "We built this because we want your raise to go well. The investor you pick will be part of your life for years, so make it a good match and make it last. Go build a great company, with or without us.",
    "name": "Olexi Masky",
    "photo_alt": "Olexi Masky",
-   "explain": "10 credits to find out what's wrong with your pitch. 25 to find out who to pitch and who to skip.",
+   "explain": "10 credits to find out what's wrong with your pitch. 15 to find out who to pitch and who to skip.",
    "title_pick": "Choose your plan",
    "first": {
     "percent": 50,
@@ -1550,5 +1550,302 @@
   "save_btn": "Save",
   "saved": "Saved",
   "saved_on": "Saved {date}"
+ },
+ "ready_report": {
+  "_note": "The raise report page (report redesign, step 1, 29 Nov 2026). {x} is filled in by the code; a pair [one, many] is picked by the number.",
+  "title": "Your raise report",
+  "pdf": {
+   "label": "Regretamin · Raise report · {date}",
+   "file": "Regretamin raise report - {name}",
+   "kv": "{k}: {v}",
+   "score": "Deck score: {n}/10.",
+   "lead": "Lead with this",
+   "fix_h": "1. Fix first",
+   "polish_h": "2. Then polish",
+   "keep_h": "3. Keep",
+   "fix": "Fix:",
+   "why": "Why:",
+   "slide": "slide {n}",
+   "whole": "whole deck",
+   "missing": "not in the deck",
+   "has": "Has:",
+   "news": "In the news:",
+   "backed": "Backed by:",
+   "answer": "Your answer:",
+   "suggest": "Why we suggest it:",
+   "way": "How to get in:",
+   "say": "What to say:",
+   "apply": "Pitch:",
+   "research_h": "Full research",
+   "research_line": "Not part of this report: your competitors, every firm that fits, who tried this before, and your ask against similar rounds. Unlock it on your report page at regretamin.com.",
+   "note_h": "A note from Olexi",
+   "feedback": "Tell me what would make this report better. Send it from your report page on regretamin.com.",
+   "download": "Making your PDF…"
+  },
+  "ai": "Copy for AI",
+  "ai_done": "Copied",
+  "ai_fail": "Copy failed",
+  "again": "Upload a new version",
+  "menu": {
+   "label": "Report sections",
+   "read": "How we read your deck",
+   "next": "Your next step",
+   "exceptional": "What’s exceptional",
+   "deck": "Your deck",
+   "comp": "Competitors",
+   "firms": "Firms that fit",
+   "ask": "Your ask",
+   "tried": "Who tried this before",
+   "feedback": "Give us feedback",
+   "free": "{n} free",
+   "locked": "Locked",
+   "unlock": "Unlock · {n} credits",
+   "sections": "Sections",
+   "close": "Close"
+  },
+  "read": {
+   "label": "How we read your deck",
+   "stage": "Stage",
+   "country": "Country",
+   "sectors": "Sectors",
+   "ask": "Ask",
+   "not_in": "Not in the deck",
+   "claimed": "(the deck says {stage})",
+   "note": "Wrong? Tell us in the comment when you submit again."
+  },
+  "next": {
+   "pitch": "Ready to pitch.",
+   "not_vc": "A VC is not your next step yet.",
+   "not_vc_line": "Build the product or win first users, then come back.",
+   "reds": [
+    "{n} red flag",
+    "{n} red flags"
+   ],
+   "polish": [
+    "{n} to polish",
+    "{n} to polish"
+   ],
+   "strengths": [
+    "{n} strength",
+    "{n} strengths"
+   ],
+   "score": "/10 deck score",
+   "score_aria": "Deck score {n} of 10",
+   "stage_check": "Your stage. You say {claimed}; investors will read it as {reads}. {why}",
+   "stage_firms": "The firms below are picked for {reads}.",
+   "ask_check": "Your ask. {text}"
+  },
+  "exceptional": {
+   "h": "What’s exceptional about you",
+   "lead": "Lead with this · 10/10",
+   "move": "Move it to slide 1."
+  },
+  "deck": {
+   "h": "Your deck, slide by slide",
+   "whole": "Whole deck",
+   "missing": "Not in deck",
+   "slide": "Slide {n}",
+   "strip": "Slides",
+   "left": "Scroll slides left",
+   "right": "Scroll slides right",
+   "earn": "Earn it",
+   "rewrite": "Rewrite",
+   "score_aria": "{n} out of 10",
+   "exc_on": [
+    "{n} exceptional item on this slide",
+    "{n} exceptional items on this slide"
+   ],
+   "none": "Nothing to change on this slide."
+  },
+  "comp": {
+   "h": "Competitors",
+   "company": "Company",
+   "have": "They have",
+   "news": "In the news",
+   "backed": "Backed by",
+   "answer": "Your answer",
+   "source": "Source",
+   "raised": "raised",
+   "none": "No competitors found in the sources we searched.",
+   "nothing": "Nothing we could check.",
+   "none_line": "Investors will still ask. Name the closest alternatives yourself, including doing nothing.",
+   "none_todo": "Add a competition slide with two or three named alternatives."
+  },
+  "firms": {
+   "h": "Firms that fit",
+   "groups": {
+    "best": "Best match",
+    "strong": "Strong targets",
+    "rest": "Also a fit",
+    "feedback": "Knows your sector, not buying now",
+    "long": "Long shots"
+   },
+   "fit": "Fit",
+   "activity": "Activity",
+   "stage": "At your stage",
+   "way": "How to get in",
+   "say": "What to say",
+   "nothing": "Nothing on record yet",
+   "wider": "Wider match",
+   "fit_n": [
+    "{n} {stage} deal in your field",
+    "{n} {stage} deals in your field"
+   ],
+   "in2y": "in the last 2 years",
+   "deals": [
+    "{n} deal in the last 2 years",
+    "{n} deals in the last 2 years"
+   ],
+   "last": "last deal {date}",
+   "of_stage": "{a} of its {n} deals were {stage}",
+   "in_field": "{n} of them in your field",
+   "rounds": "Usually joins rounds of {lo} to {hi}",
+   "rounds_n": "the middle half of its {n} {stage} rounds in the last 3 years",
+   "skip_h": "Skip these firms: each holds a competitor",
+   "backed": "backed {names}",
+   "fix_first": "Fix the red flags first. Then press Pitch.",
+   "outstanding": "You can approach any active firm.",
+   "outstanding_link": "Investors in your field, active now",
+   "outstanding_latest": "Latest to invest",
+   "none": "We found no firm with a deal in the last 12 months at your stage in your sectors.",
+   "then": "Then these: big firms that later invested where the firms above went first",
+   "in12m": "in the last 12 months",
+   "deals12": [
+    "{n} deal in the last 12 months",
+    "{n} deals in the last 12 months"
+   ],
+   "n90": "{n} in the last 90 days",
+   "stage_pct": "{n}% of its deals are at your stage",
+   "sector_pct": "{n}% are in your field",
+   "geo_country": [
+    "Backed {n} startup from your country",
+    "Backed {n} startups from your country"
+   ],
+   "geo_home": "Based in your country",
+   "geo_region": "Based in your region",
+   "light_feedback": "Knows your sector. Not buying now.",
+   "light_long": "Not what they usually do.",
+   "pitch_to": "Pitch {name}",
+   "light_rest": "Fits your stage and field.",
+   "invested": "Invested {date}",
+   "view": "View firm",
+   "view_aria": "View {name}",
+   "few": [
+    "Only one firm fits right now.",
+    "Only {n} firms fit right now."
+   ],
+   "browse": "Browse all investors"
+  },
+  "ask": {
+   "h": "Your ask",
+   "none": "Your deck names no ask, so we cannot place it.",
+   "count": "{n} {what} rounds in the last 24 months with a known amount.",
+   "aria": "A quarter raised less than {p25}, the middle {p50}, a quarter raised more than {p75}, the top tenth {p90}.",
+   "you": "You: {ask}",
+   "peers_h": "What the founders who raised {ask} or more had",
+   "peers_uni": "{n}% had a founder from a top university",
+   "peers_co": "{n}% had a founder from a known company",
+   "peers_built": "{n}% had a founder who built a company before",
+   "todo": "What to do:"
+  },
+  "tried": {
+   "h": "Who tried this before",
+   "read": "Read what happened",
+   "linkedin": "{name} on LinkedIn",
+   "ask_h": "Ask these founders",
+   "q": [
+    "What ended it, in one sentence?",
+    "If you started again, what would you do in the first six months?",
+    "Which investors understood it, and which wasted your time?"
+   ],
+   "none": "No earlier attempts found in the sources we searched.",
+   "none_line": "That can mean an open field or a hidden graveyard. Ask investors who they saw try this."
+  },
+  "locked": {
+   "tag": "Locked",
+   "link": "Unlock with the full research",
+   "comp": "Your competitors, who funded them, and your answer to each",
+   "firms": [
+    "{n} more firm that fits",
+    "{n} more firms that fit"
+   ],
+   "ask": "Your ask against similar rounds",
+   "tried": "Startups that tried this before, and the founders to ask"
+  },
+  "offer": {
+   "label": "Full research",
+   "h": "Who you are up against, and who to pitch.",
+   "credits": "credits",
+   "btn": "Unlock full research · {n} credits",
+   "comp": "Competitors",
+   "firms": "Every firm that fits",
+   "more": "{n} more",
+   "tried": "Who tried this before",
+   "ask": "Your ask against similar rounds",
+   "rounds": "{n} rounds",
+   "paid": "Paid",
+   "finish": "Finish the research",
+   "running": "Researching…"
+  },
+  "dothis": "Do this next",
+  "closing": {
+   "note": "There is no perfect pitch deck. A deck is a story, and there are many ways to tell yours. But it has to be interesting, and it has to touch hearts. Numbers get you checked. A story gets you remembered.",
+   "sign": "Olexi Masky · founder of Regretamin",
+   "photo": "/assets/team/olexi.jpg",
+   "label": "Tell me what would make this report better. I read every note.",
+   "send": "Send feedback",
+   "thanks": "Thank you. I read every one.",
+   "fail": "That did not go through. Try again."
+  },
+  "wait": {
+   "h": "Reading your deck",
+   "line": "Ready in a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "steps": [
+    "Reading your deck, slide by slide",
+    "Listing every claim and how well it is proven",
+    "Checking the 217 points investors look at",
+    "Comparing with 80,000 deals in our database",
+    "Matching you with 5,732 investors",
+    "Reading what those investors say they look for",
+    "Writing your report"
+   ]
+  },
+  "running": {
+   "h": "Researching your raise",
+   "line": "This takes a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "menu": "Researching",
+   "steps": [
+    "Pulling out what your deck says you are",
+    "Searching our database and the web for your competitors",
+    "Tracking who founded and who funded each competitor",
+    "Finding startups that tried this before",
+    "Finding firms investing in your field right now",
+    "Checking those firms against your competitors’ investors",
+    "Writing up who to pitch, who to skip, and your ask"
+   ]
+  },
+  "ready": {
+   "report": {
+    "h": "Your report is ready.",
+    "btn": "See your report"
+   },
+   "research": {
+    "h": "Your research is ready.",
+    "btn": "See your research"
+   }
+  },
+  "notice": {
+   "credits_h": "You have {left} credits. The full research needs {need}.",
+   "credits_line": "Top up, then unlock. Your report stays as it is.",
+   "prices": "See prices",
+   "topup": "Top up credits",
+   "paid_h": "Paid · the research stopped before the end.",
+   "paid_line": "You will not be charged again.",
+   "failed_h": "The research failed. Nothing was charged.",
+   "failed_line": "Your {n} credits are still yours.",
+   "retry": "Try again"
+  }
  }
 }

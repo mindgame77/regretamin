@@ -7,16 +7,10 @@ def _v(name):
     return hashlib.sha256(open(os.path.join(HERE, 'js', name), 'rb').read()).hexdigest()[:10]
 
 
-STEPS = ('Reading your deck, slide by slide', 'Listing every claim and how well it is proven', 'Checking the 217 points investors look at',
-         'Comparing with 80,000 deals in our database', 'Matching you with 5,732 investors', 'Reading what those investors say they look for',
-         'Writing your report')
-
-
 def render(c):
     """"Am I ready to pitch?" (founder, 26 Nov 2026): one page in three states, the upload, the wait and the report.
     js/ready.js moves between them; the report itself comes from functions/api/ready.js. Designs: ui-1-upload-v6,
     ui-2-wait-v3, ui-3-result-v4 (project brief, 26 Nov)."""
-    steps = ''.join(f'<li><i></i>{s}</li>' for s in STEPS)
     return f'''<main class="rdy" id="rdy">
 <section class="rd-up" id="rd-up"><div class="rd-pitch"><p class="rd-cap">The #1 feedback on your pitch deck</p>
 <h1>May save years<br>of your life.</h1>
@@ -29,7 +23,6 @@ def render(c):
 <button type="submit" class="rd-go" id="rd-go">Get my report · 10 credits</button><p class="rd-msg" id="rd-msg" aria-live="polite"></p>
 <p class="rd-fine">By uploading, you agree we can store and use your deck as described in our <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a> and <a href="/terms/" target="_blank" rel="noopener">Terms</a>.</p>
 <button type="button" id="rd-signin" data-open="signup" hidden></button></form></section>
-<section class="rd-wait" id="rd-wait" hidden><h1>We're reading your deck.</h1>
-<p>Your report will be ready in a few minutes.<br>Keep this page open.</p><ol class="rd-prog" id="rd-prog">{steps}</ol></section>
+<section class="rd-wait" id="rd-wait" hidden></section>
 <section class="rd-res" id="rd-res" hidden></section>
-</main><script defer src="/ready.js?v={_v('ready.js')}"></script>'''
+</main><script defer src="/ready-report.js?v={_v('ready-report.js')}"></script><script defer src="/ready.js?v={_v('ready.js')}"></script>'''
