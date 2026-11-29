@@ -74,7 +74,10 @@ def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()
     assert "Page('account/score', my_score.render, nav='account', noindex=True)" in reg   # its own page, "My score", in the account menu
     assert json.load(open(os.path.join(ROOT, "launch", "copy.json")))["site"]["pages"]["account/score"]["nav_label"] == "My score"
-    assert "get('pdf')" in js and "window.print()" in js   # Download PDF opens the report and the save-as-PDF box
+    # Download PDF saves a file (founder, 28 Nov: "I want to download, not print"); the print box is only the fallback
+    assert "get('pdf')" in js and "savePdf(" in js and "html2pdf" in js and ".save()" in js
+    assert "addEventListener('click', () => savePdf(" in js and "addEventListener('click', () => window.print())" not in js
+    assert js.count("window.print()") == 1 and js.index("window.print()") > js.index("catch (e)")
 
 
 def test_the_pdf_says_it_was_made_with_regretamin():

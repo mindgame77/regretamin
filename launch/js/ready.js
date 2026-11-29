@@ -378,12 +378,63 @@
     res.insertAdjacentHTML('beforeend', FEEDBACK + `<p class="rd-aip"><b>Hand this to your AI, with your deck:</b> ${esc(AI_ASK)}</p>`);
     renumber();
     show(res);
-    $('rd-pdf').addEventListener('click', () => window.print());
+    $('rd-pdf').addEventListener('click', () => savePdf($('rd-pdf'), line));
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy for AI'; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));
     feedback();
     if ($('rd-buy')) $('rd-buy').addEventListener('click', () => research(r));
     $('rd-again').addEventListener('click', () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} show(up); });
+  }
+
+  // "Download PDF" saves a file straight away (founder, 28 Nov: "I want to download, not print").
+  // The PDF is made in the browser from the report on screen, laid out with the same plain print styles as before.
+  // If the PDF tool cannot load (offline, blocked), we fall back to the browser's print box.
+  const PDF_LIB = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js';
+  let pdfLib = null;
+  function loadPdfLib() {
+    if (window.html2pdf) return Promise.resolve();
+    if (!pdfLib) pdfLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = PDF_LIB; s.onload = ok; s.onerror = () => { pdfLib = null; no(new Error('pdf tool')); }; document.head.appendChild(s); });
+    return pdfLib;
+  }
+  function printRules() {   // every @media print rule of the page, as plain rules, to apply to the copy that is turned into the PDF
+    let out = '';
+    for (const sh of Array.from(document.styleSheets)) {
+      let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+      for (const r of Array.from(rules || [])) if (r.type === 4 && /print/.test(r.media.mediaText) && !/screen/.test(r.media.mediaText)) out += Array.from(r.cssRules).map((x) => x.cssText).join('\n') + '\n';
+    }
+    return out;
+  }
+  let pdfBusy = false;
+  async function savePdf(btn, line) {
+    if (pdfBusy) return;
+    pdfBusy = true;
+    const old = btn ? btn.textContent : '';
+    if (btn) { btn.textContent = 'Making PDF…'; btn.disabled = true; }
+    let box = null, hold = null;
+    try {
+      await loadPdfLib();
+      box = document.createElement('main');   // a copy of the report at paper width, off screen, so the page itself does not change
+      box.className = 'rdy';
+      box.style.cssText = 'width:702px;max-width:none;margin:0;padding:0;background:#fff';
+      const cp = res.cloneNode(true); cp.removeAttribute('id'); box.appendChild(cp);
+      hold = document.createElement('div'); hold.style.cssText = 'position:absolute;left:-10000px;top:0;width:702px'; hold.setAttribute('aria-hidden', 'true'); hold.appendChild(box); document.body.appendChild(hold);   // the PDF tool sizes the page from a copy that sits on the page
+      const name = 'Regretamin raise report' + (line ? ' - ' + String(line).split(' · ')[0] : '');
+      const rules = printRules();
+      await window.html2pdf().set({
+        margin: [14, 12, 14, 12],
+        filename: name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) + '.pdf',
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 702, x: 0, y: 0, scrollX: 0, scrollY: 0, onclone: (doc) => { const st = doc.createElement('style'); st.textContent = rules; doc.head.appendChild(st); } },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css'] }
+      }).from(box).save();
+    } catch (e) {
+      console.warn("PDF failed, printing instead", e); window.print();
+    } finally {
+      if (hold) hold.remove();
+      pdfBusy = false;
+      if (btn) { btn.textContent = old; btn.disabled = false; }
+    }
   }
 
   window.REGRET_READY_DRAW = draw; window.REGRET_READY_AI = forAI;  // for tests and design checks
@@ -395,6 +446,6 @@
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
     const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (new URLSearchParams(location.search).get('pdf')) setTimeout(() => window.print(), 600); }   // "Download PDF" on My score
+    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (new URLSearchParams(location.search).get('pdf')) { try { history.replaceState(null, '', location.pathname + '?report=' + encodeURIComponent(id)); } catch (e) {} setTimeout(() => savePdf($('rd-pdf'), ((got.data.result.company || {}).name) || ''), 600); } }   // "Download PDF" on My score
   })();
 })();
