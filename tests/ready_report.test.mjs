@@ -284,8 +284,8 @@ test('step 3: firm groups as drawn, Pitch inside "what to say", the outstanding 
   const say = nf.slice(nf.indexOf('rr-say'));
   assert.ok(say.includes('What to say') && say.includes('class="rr-btn rr-pitch"') && say.includes('Pitch Northfield Capital'), 'Pitch sits with what to say');
   assert.ok(!card('Harrow Fund').includes('>Best match<'));
-  const ridge = html.slice(html.lastIndexOf('<li', html.indexOf('Ridgeline Seed')), html.indexOf('</li>', html.indexOf('Ridgeline Seed')));
-  assert.ok(ridge.includes('rr-lrow') && !ridge.includes('rr-pitch'), 'Also a fit is a light row');
+  const ridge = card('Ridgeline Seed');
+  assert.ok(ridge.includes('class="rr-card rr-firm"') && /<span class="rr-num rr-ink">5<\/span>/.test(ridge), 'Also a fit is a full, numbered card (round 4)');
   assert.ok(!html.includes('rr-lockp') && !/Opens at a deck score/.test(html), 'no locked Pitch button (founder, B3 edits)');
   const out = draw('outstanding');
   const o = out.slice(out.indexOf('<div class="rr-outst">'));
@@ -486,4 +486,33 @@ test('round 4 step 4: phone: the bands and cards stack, the strip scrolls, the s
   const html = draw('before-research');
   const list = (cls) => [...html.slice(html.indexOf(`<ol class="${cls}">`)).split('</ol>')[0].matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(list('rr-bmenu'), list('rr-menu'));
+});
+
+test('round 4: firm cards as drawn: what they look for, They want / You have, column hidden when nothing is known', () => {
+  const html = draw('finished-8');
+  const card = (name) => { const i = html.indexOf(`>${name}<`); return html.slice(html.lastIndexOf('<article', i), html.indexOf('</article>', i)); };
+  const nf = card('Northfield Capital');
+  assert.ok(nf.includes('What they look for') && nf.includes('They want') && nf.includes('You have') && nf.includes('You ran a dealer service desk for nine years.'), 'one statement, matched');
+  assert.ok(nf.includes('href="https://example.com/northfield/thesis">Source</a>') && nf.includes('Example Partner, 2025'));
+  assert.ok(!nf.includes('How to get in') && !nf.includes('Nothing on record yet'), '"How to get in" is gone');
+  const actv = nf.slice(nf.indexOf('>Activity<'), nf.indexOf('>At your stage<'));
+  assert.ok(actv.includes('Often leads') && actv.includes('$250K to $1M') && actv.includes('Cheque size'), 'leads and cheque size under Activity');
+  assert.ok(!/rr-small">We back|class="rr-small">Back operators/.test(nf), 'no grey summary line');
+  const gb = card('Grainbelt Ventures');
+  assert.equal((gb.match(/class="rr-wbox"/g) || []).length, 4, 'four statements, full width');
+  assert.equal((gb.match(/>You have</g) || []).length, 3, 'three matched');
+  assert.ok(gb.includes('rr-grid4 rr-g3'), 'three columns above them');
+  const tw = card('Tillwater Partners');
+  assert.ok(tw.includes('They want') && !tw.includes('You have'), 'a statement, no match: They want alone');
+  const hf = card('Harrow Fund');
+  assert.ok(!hf.includes('What they look for') && hf.includes('rr-grid4 rr-g3'), 'nothing known: no column, three columns use the width');
+  // before the research: the two free firms show "They want" only
+  const before = draw('before-research');
+  const bnf = before.slice(before.lastIndexOf('<article', before.indexOf('>Northfield Capital<')), before.indexOf('</article>', before.indexOf('>Northfield Capital<')));
+  assert.ok(bnf.includes('They want') && !bnf.includes('You have'), 'before the research: They want only');
+  for (const n of ['Grainbelt', 'Tillwater', 'Harrow', 'Ridgeline']) if (!DEMOS['before-research'].report.firms.some((f) => f.name.startsWith(n))) assert.ok(!before.includes(n), 'locked firm absent: ' + n);
+  // a statement whose source is not http(s): no link
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.research.investors[0].wants[0].src = 'javascript:alert(1)';
+  assert.ok(!R.render(r, { copy }).includes('javascript:'), 'source link only with a real http(s) address');
 });

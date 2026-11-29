@@ -2315,3 +2315,18 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 @media (prefers-reduced-motion:reduce){.rr-tile .rr-shot{transition:none}.rr-tile:hover .rr-shot{transform:none}}
 /* Round 4, step 4: on a phone the strip scrolls sideways by touch; the side arrows would leave room for one tile and a half. */
 @media (max-width:700px){.rr-stripw .rr-btni{display:none}.rr-strip{gap:10px}}
+/* Round 4: the firm card as drawn. "What they look for": They want / You have, joined by a green line; several statements
+   go full width under the three columns, two to a row; nothing known: three columns. */
+.rr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rr-gap{margin-top:12px}
+.rr-want{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rr-wrow{display:flex;gap:10px;align-items:flex-start;position:relative;min-width:0}
+.rr-wt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rr-wi,.rr-wc{flex:none;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--surf)}
+.rr-wc{background:var(--clr)}
+.rr-want .rr-wrow:first-child:not(:last-child)::after{content:"";position:absolute;left:11px;top:28px;bottom:-12px;width:2px;background:var(--clr)}
+.rr-src{font-size:13px}
+.rr-wants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.rr-wbox{border:1px solid var(--line);border-radius:14px;padding:16px}
+@media (max-width:700px){.rr-g3{grid-template-columns:minmax(0,1fr)}.rr-wants{grid-template-columns:minmax(0,1fr)}}
+.rr-b6{font-weight:600}

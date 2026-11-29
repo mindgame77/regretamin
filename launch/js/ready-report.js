@@ -205,17 +205,27 @@
         : f.geo === 'region' ? `<p class="rr-small">${t('firms.geo_region')}</p>` : '';
       const fitN = two ? f.n24_fit : f.fit;
       const fit = (marks ? `<div class="rr-tags">${marks}</div>` : '') + (Number(fitN) ? `<p class="rr-body rr-b5">${t('firms.fit_n', { n: fitN, stage: stageW })}</p><p class="rr-num">${two ? t('firms.in2y') : t('firms.in12m')}</p>` : '') + geo + why;
-      const act = two ? `<p class="rr-body rr-b5">${t('firms.deals', { n: f.n24 })}</p>${f.last_deal ? `<p class="rr-num">${t('firms.last', { date: day(f.last_deal) })}</p>` : ''}`
+      const act0 = two ? `<p class="rr-body rr-b5">${t('firms.deals', { n: f.n24 })}</p>${f.last_deal ? `<p class="rr-num">${t('firms.last', { date: day(f.last_deal) })}</p>` : ''}`
         : f.n12 != null ? `<p class="rr-body rr-b5">${t('firms.deals12', { n: f.n12 })}</p>${Number(f.n90) || f.last_deal ? `<p class="rr-num">${[Number(f.n90) ? t('firms.n90', { n: f.n90 }) : '', f.last_deal ? t('firms.last', { date: day(f.last_deal) }) : ''].filter(Boolean).join(' \u00b7 ')}</p>` : ''}` : '';
       const pct = two && Number(f.n24) ? Math.round((100 * Number(f.n24_stage)) / Number(f.n24)) : f.stage_pct != null ? Number(f.stage_pct) : null;
       const stg = pct == null ? '' : `<div class="rr-track"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></div>`
         + (two ? `<p class="rr-body rr-b5">${t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW })}</p>${Number(f.n24_sector) ? `<p class="rr-num">${t('firms.in_field', { n: f.n24_sector })}</p>` : ''}`
           : `<p class="rr-body rr-b5">${t('firms.stage_pct', { n: pct })}</p>${Number(f.sector_pct) ? `<p class="rr-num">${t('firms.sector_pct', { n: f.sector_pct })}</p>` : ''}`);
-      const ways = badges.filter((b) => !AWARDED.includes(b.v)).map((b) => `<p class="rr-body rr-b5">${esc(b.v)}</p>${b.n ? `<p class="rr-num">${esc(b.n)}</p>` : ''}`).join('');
-      const size = f.rounds && f.rounds.n >= 5 ? `<p class="rr-body rr-b5">${t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) })}</p><p class="rr-num">${t('firms.rounds_n', { n: f.rounds.n, stage: stageW })}</p>` : '';
-      const way = ways + size || (x ? `<p class="rr-body rr-b5">${t('firms.nothing')}</p>` : '');
-      const full = ready && !NOPITCH[f.tier];   // under 8: no summary and no "what to say", as before
-      const sum = full && f.summary && f.summary.text ? `<p class="rr-small">${esc(f.summary.text)}${f.summary.who ? ` <span class="rr-num">${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</span>` : ''}</p>` : '';
+      // Leads and cheque size sit under Activity, as drawn (round 4); "How to get in" is gone.
+      const ways = badges.filter((b) => !AWARDED.includes(b.v)).map((b) => `<p class="rr-body rr-b5 rr-gap">${esc(b.v)}</p>${b.n ? `<p class="rr-num">${esc(b.n)}</p>` : ''}`).join('');
+      const size = f.rounds && f.rounds.n >= 5 ? `<p class="rr-body rr-b5 rr-gap">${t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) })}</p><p class="rr-num">${t('firms.rounds_n', { n: f.rounds.n, stage: stageW })}</p>` : '';
+      const full = ready && !NOPITCH[f.tier];   // under 8: no "what to say", as before
+      // What they look for (round 4): up to 4 statements, each "They want" and, with the research, "You have" when the deck
+      // shows it. Before the research: the statement the report holds, "They want" only. Nothing known: no column.
+      const wants = tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, title: f.summary.title, year: f.summary.year }] : [];
+      const pair = (w) => { const src = safeUrl(w.src);
+        return `<div class="rr-want"><div class="rr-wrow"><span class="rr-wi" aria-hidden="true">${ico('target', 14)}</span><div class="rr-wt"><span class="rr-num">${t('firms.want')}</span>`
+          + `<p class="rr-body">${esc(w.text)}${src ? ` <a class="rr-link rr-src" target="_blank" rel="noopener nofollow" href="${esc(src)}">${t('comp.source')}</a>` : ''}</p>`
+          + `${w.who || w.year ? `<p class="rr-num">${esc([w.who || w.title, w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
+          + (w.have ? `<div class="rr-wrow rr-whave"><span class="rr-wc" aria-hidden="true">${ico('check', 14, '#FFFFFF')}</span><div class="rr-wt"><span class="rr-num rr-grn">${t('firms.have')}</span><p class="rr-body rr-b6">${esc(w.have)}</p></div></div>` : '')
+          + '</div>'; };
+      const look = wants.length === 1 ? col(t('firms.look'), pair(wants[0])) : '';
+      const lookWide = wants.length > 1 ? `<div class="rr-col"><span class="rr-label">${t('firms.look')}</span><div class="rr-wants">${wants.map((w) => `<div class="rr-wbox">${pair(w)}</div>`).join('')}</div></div>` : '';
       const pitch = pitchOk ? `<a class="rr-btn rr-pitch" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch_to', { name: f.name })}${ico('arrow', 16)}</a>` : '';
       const sayText = full && f.tier !== 'long' && f.say ? `<div class="rr-sayt"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
       const say = sayText || pitch ? `<div class="rr-quiet rr-say${sayText ? '' : ' rr-sayp'}">${sayText}${pitch}</div>` : '';   // Pitch sits with what to say (Round 3, 4.8)
@@ -223,20 +233,19 @@
         + `<span class="rr-av"><img src="/assets/logos/f-${encodeURIComponent(f.slug)}.png" alt="" onerror="this.parentNode.textContent='${initials(f.name)}'"></span>`
         + `<div class="rr-fn"><div class="rr-tags">${firmLink(f, 'rr-h3 rr-nm')}${f.tier === 'best' ? `<span class="rr-tag rr-tgrn">${t('firms.groups.best')}</span>` : ''}${f.match === 'wider' ? `<span class="rr-tag">${t('firms.wider')}</span>` : ''}</div><p class="rr-num">${esc(place)}</p></div></div>`
         + `<div class="rr-tags">${awarded}</div></div>`
-        + sum + `<div class="rr-grid4">${col(t('firms.fit'), fit)}${col(t('firms.activity'), act)}${col(t('firms.stage'), stg)}${col(t('firms.way'), way)}</div>` + say + '</article>';
+        + `<div class="rr-grid4${look ? '' : ' rr-g3'}">${col(t('firms.fit'), fit)}${col(t('firms.activity'), act0 + ways + size)}${col(t('firms.stage'), stg)}${look}</div>` + lookWide + say + '</article>';
     };
     // Knows your sector, Long shots: a light row each (Round 3, artboards 4.4 and 4.5), not numbered, no Pitch.
     const lightRow = (f) => {
       const place = [f.city, f.country].filter(Boolean).join(', ');
       const fb = (f.reasons || []).find((x2) => x2.k === 'feedback');
       const fitN = f.n24_fit != null ? f.n24_fit : f.fit;
-      const fact = f.tier === 'rest' ? ((f.marks || [])[0] ? esc(f.marks[0]) : Number(fitN) ? t('firms.fit_n', { n: fitN, stage: stageW }) : t('firms.light_rest'))
-        : f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
+      const fact = f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
         : f.n24_stage != null && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : t('firms.light_long');
       return `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(f.name)}</span><div class="rr-lname">${firmLink(f, 'rr-h3 rr-nm')}${place ? `<p class="rr-num">${esc(place)}</p>` : ''}</div><p class="rr-small rr-lfact">${fact}</p></li>`;
     };
     const GTONE = { best: ['star', 'g'], strong: ['check', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
-    const LIGHT = { rest: 1, feedback: 1, long: 1 };   // Also a fit, Knows your sector, Long shots: light rows (Round 3, 4.3 to 4.5)
+    const LIGHT = { feedback: 1, long: 1 };   // Knows your sector, Long shots: light rows (Round 3, 4.4 and 4.5). Also a fit is a full card (round 4).
     let pos = 0;
     const groupHtml = groupsOf(shown).map((g) => (g.tier === 'none' || g.tier === 'aim' ? '<div class="rr-group">' : `<div class="rr-group rr-g${GTONE[g.tier][1]}"><div class="rr-gh"><span class="rr-ibox">${ico(GTONE[g.tier][0], 16)}</span><h3 class="rr-h3">${t('firms.groups.' + g.tier)}</h3></div>`)
       + (LIGHT[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
@@ -457,7 +466,7 @@
       let n = 0;
       p('h2', t('firms.h'));
       firms.forEach((f) => {
-        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { rest: 1, feedback: 1, long: 1 }[f.tier], full = ready && !light;
+        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { feedback: 1, long: 1 }[f.tier], full = ready && !light && f.tier !== 'rest';
         const label = f.tier && f.tier !== 'aim' && T.firms && T.firms.groups && T.firms.groups[f.tier] ? String(T.firms.groups[f.tier]).toLowerCase() : '';
         const facts = [Number(two ? f.n24_fit : f.fit) ? t('firms.fit_n', { n: two ? f.n24_fit : f.fit, stage: stageW }) + ' (' + (two ? t('firms.in2y') : t('firms.in12m')) + ')' : '',
           two ? t('firms.deals', { n: f.n24 }) + (f.last_deal ? ' (' + t('firms.last', { date: day(f.last_deal) }) + ')' : '') : f.n12 != null ? t('firms.deals12', { n: f.n12 }) : '',
@@ -466,7 +475,10 @@
         const way = [...(tip.badges || []).map((b) => b.v + (b.n ? ` (${b.n})` : '')), f.rounds && f.rounds.n >= 5 ? t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) }) : ''].filter(Boolean);
         const apply = full ? safeUrl(f.apply) || safeUrl(tip.apply) : '';
         B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
-          (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null, full && f.summary && f.summary.text ? { k: 's', runs: [f.summary.text] } : null,
+          (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null,
+          ...(tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [
+            { k: 's', runs: [t(P + 'want') + ' ' + w.text, w.who || w.year ? ' ' : '', w.who || w.year ? meta([w.who, w.year]) : ''] },
+            w.have ? { k: 's', runs: [t(P + 'have') + ' ', { text: w.have, b: 1 }] } : null]).filter(Boolean),
           facts.length ? { k: 's', runs: [t(P + 'suggest') + ' ' + facts.join('; ')] } : null, way.length ? { k: 's', runs: [t(P + 'way') + ' ' + way.join('; ')] } : null,
           apply ? { k: 's', runs: [t(P + 'apply') + ' ', { text: apply, link: apply }] } : null,
           full && f.say && f.tier !== 'long' ? { k: 'p', runs: [t(P + 'say') + ' ', { text: f.say, b: 1 }] } : null].filter(Boolean) });

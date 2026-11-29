@@ -1656,9 +1656,10 @@
    "fit": "Fit",
    "activity": "Activity",
    "stage": "At your stage",
-   "way": "How to get in",
+   "look": "What they look for",
+   "want": "They want",
+   "have": "You have",
    "say": "What to say",
-   "nothing": "Nothing on record yet",
    "wider": "Wider match",
    "fit_n": [
     "{n} {stage} deal in your field",
@@ -1699,7 +1700,6 @@
    "light_feedback": "Knows your sector. Not buying now.",
    "light_long": "Not what they usually do.",
    "pitch_to": "Pitch {name}",
-   "light_rest": "Fits your stage and field.",
    "invested": "Invested {date}",
    "view": "View firm",
    "view_aria": "View {name}",
@@ -1847,7 +1847,9 @@
    "research_line": "Not part of this report: your competitors, every firm that fits, who tried this before, and your ask against similar rounds. Unlock it on your report page at regretamin.com.",
    "note_h": "A note from Olexi",
    "feedback": "Tell me what would make this report better. Send it from your report page on regretamin.com.",
-   "busy": "Making your PDF…"
+   "busy": "Making your PDF…",
+   "want": "They want:",
+   "have": "You have:"
   }
  }
 }
