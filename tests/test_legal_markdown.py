@@ -34,7 +34,7 @@ def test_terms_and_privacy_render_the_approved_pages():
     assert "Pre-seed" in terms and "$29" in terms and "$290" in terms
     assert "Seed" in terms and "$99" in terms and "$990" in terms
     assert "Incubator" in terms and "$199" in terms and "$1,990" in terms
-    assert "costs 10 credits" in terms and "25 credits" in terms and "adds 10 more" in terms
+    assert "costs 10 credits" in terms and "15 credits" in terms and "adds 10 more" in terms
     assert "Starter" not in terms and "single credit" not in terms.lower()
     assert 'id="8-credits"' in terms and 'id="10-subscriptions-and-promo-codes"' in terms
     # A heading in the table of contents points at the section it names.

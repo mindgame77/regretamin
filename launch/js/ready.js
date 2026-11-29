@@ -1,6 +1,6 @@
 /* "Am I ready to pitch?" (founder, 26 Nov 2026). One page, three states: upload, wait, report.
    First working version: the deck goes to private storage, /api/ready reads it with the model and our checklist and
-   answers with the report. A report costs 10 credits and the full research 25, taken only once they are made. No email, PDF only; the page has to stay open while it works. */
+   answers with the report. A report costs 10 credits and the full research 15, taken only once they are made. No email, PDF only; the page has to stay open while it works. */
 (function () {
   const C = window.REGRET || {};
   const sb = C.url && C.key && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
@@ -18,7 +18,7 @@
   const seePlans = (m) => { m.append(' '); const a = document.createElement('a'); a.href = '/plans/'; a.dataset.open = 'paywall'; a.textContent = 'See plans'; m.append(a); };
   const say = (t, link) => { const m = $('rd-msg'); m.textContent = t || ''; if (link) { seePlans(m); plans(); } };
   // Costs in credits (the database decides what is really charged; these only label it).
-  const COST = { report: 10, research: 25 };
+  const COST = { report: 10, research: 15 };
   const words = (t) => (String(t).trim().match(/\S+/g) || []).length;
 
   // What we say when the file is not a PDF: the format we got, and how to make a PDF from where the deck probably lives (founder, 27 Nov 2026).

@@ -1,6 +1,6 @@
 // POST /api/research  { id }  with the visitor's own sign-in token: the full research for their finished report.
 // Step 3 of "Am I ready to pitch?" (founder, 26 Nov 2026). One request while the page waits; the result is saved on the
-// report (result.research), so it is made once per report and reopens with it. Costs 25 credits, taken once the research is made (ready_credits_ok before, ready_charge after): a run that fails costs nothing.
+// report (result.research), so it is made once per report and reopens with it. Costs 15 credits, taken once the research is made (ready_credits_ok before, ready_charge after): a run that fails costs nothing.
 //   1. who is asking, and their own finished report;
 //   2. the model searches the web (Claude's own web search tool) for competitors and for who tried the idea before;
 //   3. rows without a source the search really returned are dropped (./_ready/research.js);
