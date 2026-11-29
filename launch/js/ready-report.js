@@ -37,8 +37,10 @@
     shut: '<circle cx="9" cy="9" r="7"/><path d="M6.5 6.5l5 5M11.5 6.5l-5 5"/>',
     lock: '<rect x="3.5" y="8" width="11" height="8" rx="2"/><path d="M6 8V5.5a3 3 0 0 1 6 0V8"/>',
     talk: '<path d="M3 3.5h12v8.5H8l-4 3v-3H3z"/>',
+    list: '<rect x="2.5" y="3" width="13" height="12" rx="2"/><path d="M5.5 6.5h7M5.5 9.5h7M5.5 12.5h4"/>',
     bolt: '<path d="M10 1.5 3.5 10H9l-1 6.5L14.5 8H9z"/>',
     close: '<path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/>',
+    coin: '<circle cx="9" cy="9" r="7"/><path d="M11 6.5H8.3a1.5 1.5 0 0 0 0 3h1.4a1.5 1.5 0 0 1 0 3H7M9 5v1.5M9 12.5V14"/>',
   };
   const ico = (k, px, color) => `<svg aria-hidden="true" width="${px || 16}" height="${px || 16}" viewBox="0 0 18 18" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rr-i">${P[k] || P.arrow}</svg>`;
 
@@ -217,25 +219,30 @@
       const way = ways + size || (x ? `<p class="rr-body rr-b5">${t('firms.nothing')}</p>` : '');
       const full = ready && !NOPITCH[f.tier];   // under 8: no summary and no "what to say", as before
       const sum = full && f.summary && f.summary.text ? `<p class="rr-small">${esc(f.summary.text)}${f.summary.who ? ` <span class="rr-num">${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</span>` : ''}</p>` : '';
-      const say = full && f.tier !== 'long' && f.say ? `<div class="rr-quiet"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
+      const pitch = pitchOk ? `<a class="rr-btn rr-pitch" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch_to', { name: f.name })}${ico('arrow', 16)}</a>` : '';
+      const sayText = full && f.tier !== 'long' && f.say ? `<div class="rr-sayt"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
+      const say = sayText || pitch ? `<div class="rr-quiet rr-say${sayText ? '' : ' rr-sayp'}">${sayText}${pitch}</div>` : '';   // Pitch sits with what to say (Round 3, 4.8)
       return `<article class="rr-card rr-firm"><div class="rr-row1 rr-wrap rr-top0"><div class="rr-fh"><span class="rr-num rr-ink">${i + 1}</span>`
         + `<span class="rr-av"><img src="/assets/logos/f-${encodeURIComponent(f.slug)}.png" alt="" onerror="this.parentNode.textContent='${initials(f.name)}'"></span>`
-        + `<div class="rr-fn"><div class="rr-tags">${firmLink(f, 'rr-h3 rr-nm')}${f.match === 'wider' ? `<span class="rr-tag">${t('firms.wider')}</span>` : ''}<span class="rr-num">${esc(place)}</span></div></div></div>`
-        + `<div class="rr-tags">${awarded}${pitchOk ? `<a class="rr-btn" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch')}<span aria-hidden="true"> ↗</span></a>` : ''}</div></div>`
+        + `<div class="rr-fn"><div class="rr-tags">${firmLink(f, 'rr-h3 rr-nm')}${f.tier === 'best' ? `<span class="rr-tag rr-tgrn">${t('firms.groups.best')}</span>` : ''}${f.match === 'wider' ? `<span class="rr-tag">${t('firms.wider')}</span>` : ''}</div><p class="rr-num">${esc(place)}</p></div></div>`
+        + `<div class="rr-tags">${awarded}</div></div>`
         + sum + `<div class="rr-grid4">${col(t('firms.fit'), fit)}${col(t('firms.activity'), act)}${col(t('firms.stage'), stg)}${col(t('firms.way'), way)}</div>` + say + '</article>';
     };
     // Knows your sector, Long shots: a light row each (Round 3, artboards 4.4 and 4.5), not numbered, no Pitch.
     const lightRow = (f) => {
       const place = [f.city, f.country].filter(Boolean).join(', ');
       const fb = (f.reasons || []).find((x2) => x2.k === 'feedback');
-      const fact = f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
+      const fitN = f.n24_fit != null ? f.n24_fit : f.fit;
+      const fact = f.tier === 'rest' ? ((f.marks || [])[0] ? esc(f.marks[0]) : Number(fitN) ? t('firms.fit_n', { n: fitN, stage: stageW }) : t('firms.light_rest'))
+        : f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
         : f.n24_stage != null && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : t('firms.light_long');
       return `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(f.name)}</span><div class="rr-lname">${firmLink(f, 'rr-h3 rr-nm')}${place ? `<p class="rr-num">${esc(place)}</p>` : ''}</div><p class="rr-small rr-lfact">${fact}</p></li>`;
     };
-    const GTONE = { best: ['star', 'g'], strong: ['star', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
+    const GTONE = { best: ['star', 'g'], strong: ['check', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
+    const LIGHT = { rest: 1, feedback: 1, long: 1 };   // Also a fit, Knows your sector, Long shots: light rows (Round 3, 4.3 to 4.5)
     let pos = 0;
     const groupHtml = groupsOf(shown).map((g) => (g.tier === 'none' || g.tier === 'aim' ? '<div class="rr-group">' : `<div class="rr-group rr-g${GTONE[g.tier][1]}"><div class="rr-gh"><span class="rr-ibox">${ico(GTONE[g.tier][0], 16)}</span><h3 class="rr-h3">${t('firms.groups.' + g.tier)}</h3></div>`)
-      + (NOPITCH[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
+      + (LIGHT[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
     // Your ask: its own section after the firms (founder, 29 Nov). The answer, the count, the scale, the peers, what to do.
     const rr = x && x.rounds;
     const askBody = rr ? (() => {
@@ -263,15 +270,20 @@
     const skipCard = skip.length ? `<div class="rr-skip"><div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('ban', 16, '#B42318')}</span><h3 class="rr-h3 rr-red">${t('firms.skip_h')}</h3></div>`
       + `<ul class="rr-skipl">${skip.map((f) => `<li>${f.slug ? `<a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>` : esc(f.name)}${f.backed.length ? `<span class="rr-small">${t('firms.backed', { names: f.backed.join(', ') })}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const ou = r.outstanding;
-    const outst = ou ? `<div class="rr-card rr-quietc rr-outst"><p class="rr-h3">${t('firms.outstanding')}</p>${safeUrl(ou.link) ? `<a class="rr-link" href="${esc(safeUrl(ou.link))}" target="_blank" rel="noopener">${t('firms.outstanding_link')}</a>` : t('firms.outstanding_link')}`
-      + ((ou.latest || []).length ? `<p class="rr-small">${t('firms.outstanding_latest')} ${ou.latest.map((l) => firmLink(l)).join(', ')}.</p>` : '') + '</div>' : '';
+    const ouLink = ou ? safeUrl(ou.link) : '';
+    const outst = ou ? `<div class="rr-outst"><div class="rr-sh"><span class="rr-ibox rr-ibg">${ico('star', 16, '#FFFFFF')}</span><h3 class="rr-h2">${t('firms.outstanding')}</h3></div>`
+      + (ouLink ? `<span><a class="rr-btn" href="${esc(ouLink)}" target="_blank" rel="noopener">${t('firms.outstanding_link')}${ico('arrow', 16)}</a></span>` : `<p class="rr-body">${t('firms.outstanding_link')}</p>`)
+      + ((ou.latest || []).length ? `<div class="rr-card"><span class="rr-label">${t('firms.outstanding_latest')}</span><ul>${ou.latest.map((l) => `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(l.name)}</span><p class="rr-h3 rr-lname">${esc(l.name)}</p>`
+        + `<p class="rr-small rr-lfact">${l.date ? t('firms.invested', { date: day(l.date) }) : ''}</p>${l.slug ? `<a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(l.slug)}/" aria-label="${t('firms.view_aria', { name: l.name })}">${t('firms.view')}</a>` : ''}</li>`).join('')}</ul></div>` : '') + '</div>' : '';
     const then = r.then || [];
     const thenCard = then.length ? `<div class="rr-card"><p class="rr-label">${t('firms.then')}</p><ul>${then.map((l) => `<li class="rr-line">${firmLink(l)}<span class="rr-small">after ${esc(l.after)}${l.n > 1 ? ', ' + l.n + ' startups' : ''}</span></li>`).join('')}</ul></div>` : '';
     const lockCard = (title, id) => `<div class="rr-card rr-lockc"${id ? ` id="${id}"` : ''}><p class="rr-h3">${title}</p><div aria-hidden="true" class="rr-shims"><span class="rr-shim" style="width:72%"></span><span class="rr-shim" style="width:55%"></span><span class="rr-shim" style="width:64%"></span></div><a href="#offer" class="rr-link">${t('locked.link')}</a></div>`;
     const firmsLocked = !x && more ? lockCard(t('locked.firms', { n: more })) : '';
+    const nReal = shown.filter((f) => f.tier !== 'held').length;
+    const few = x && nReal < 3 ? `<div class="rr-notice rr-nn">${ico('warn', 18)}<p class="rr-body rr-ntxt">${nReal ? t('firms.few', { n: nReal }) : t('firms.none')}</p><a class="rr-link" href="/investors/" target="_blank" rel="noopener">${t('firms.browse')}</a></div>` : '';
     const firmTodo = !ready && shown.length && x ? t('firms.fix_first') : nowLine('firms');
     const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${head('target', t('firms.h'))}${o.where || ''}`
-      + (shown.length ? groupHtml : `<p class="rr-small">${t('firms.none')}</p>`)
+      + (shown.length ? groupHtml : x ? '' : `<p class="rr-small">${t('firms.none')}</p>`) + few
       + outst + firmsLocked + thenCard + skipCard + (x ? doThis(firmTodo) : '') + '</section>';
     const nFirms = shown.filter((f) => f.tier !== 'held').length;
     sections.push(['firms', t('menu.firms'), x ? String(nFirms) : t('menu.free', { n: nFirms }), !x]);
@@ -296,7 +308,7 @@
     const compSec = x ? `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'))}`
       + (comp.length ? `<div class="rr-card rr-tablec"><table class="rr-sheet"><thead><tr><th scope="col" class="rr-label" style="width:22%">${t('comp.company')}</th><th scope="col" class="rr-label" style="width:26%">${t('comp.have')}</th>`
         + `<th scope="col" class="rr-label" style="width:18%">${t('comp.news')}</th><th scope="col" class="rr-label" style="width:14%">${t('comp.backed')}</th><th scope="col" class="rr-label" style="width:20%">${t('comp.answer')}</th></tr></thead><tbody>${comp.map(compRow).join('')}</tbody></table></div>`
-        : `<p class="rr-small">${t('comp.none')}</p>`) + doThis(nowLine('competitors')) + '</section>'
+        : `<div class="rr-card rr-empty">${ico('people', 20)}<p class="rr-h3">${t('comp.none')}</p><p class="rr-small">${t('comp.none_line')}</p></div>`) + doThis(nowLine('competitors') || (comp.length ? '' : t('comp.none_todo'))) + '</section>'
       : `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'), { locked: true })}${lockCard(t('locked.comp'))}</section>`;
     sections.splice(sections.findIndex((s) => s[0] === 'firms'), 0, ['comp', t('menu.comp'), x ? String(comp.length) : '', !x]);
 
@@ -308,14 +320,22 @@
           + `${tt.years ? `<span class="rr-num">${esc(tt.years)}</span>` : ''}${tt.happened ? `<p class="rr-small">${esc(tt.happened)}</p>` : ''}<div class="rr-tags rr-links">${tt.src ? ext(tt.src, t('tried.read')) : ''}`
           + (tt.founders || []).map((f) => ext('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill(T.tried && T.tried.linkedin || '{name} on LinkedIn', { name: f }))).join('') + '</div></article>'; }).join('')}</div>`
         + `<div class="rr-card"><h3 class="rr-h3">${t('tried.ask_h')}</h3><ol>${((T.tried && T.tried.q) || []).map((q, i) => `<li class="rr-line"><span class="rr-num rr-ink">${i + 1}</span><span class="rr-body">${esc(q)}</span></li>`).join('')}</ol></div>`
-        : `<p class="rr-small">${t('tried.none')}</p>`) + doThis(nowLine('tried')) + '</section>'
+        : `<div class="rr-card rr-empty">${ico('flag', 20)}<p class="rr-h3">${t('tried.none')}</p><p class="rr-small">${t('tried.none_line')}</p></div>`) + doThis(nowLine('tried')) + '</section>'
       : `<section id="tried" aria-label="${t('tried.h')}" class="rr-sec">${head('flag', t('tried.h'), { locked: true })}${lockCard(t('locked.tried'))}</section>`;
     sections.push(['tried', t('menu.tried'), x ? String(tried.length) : '', !x]);
 
     // The one offer for the full research, until it is bought. Counts only where the report already knows them.
     const paid = !!r.research_paid;
     const offerRow = (icon, label, count) => `<li class="rr-ofr">${ico(icon, 16)}<span class="rr-body">${label}</span>${count ? `<span class="rr-num">${count}</span>` : ''}</li>`;
-    const offer = x ? '' : o.running ? stepsCard(T.running, 'offer') : `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
+    // Problem states (Round 3, 5a-5c): a notice bar. Paid but unfinished and failed take the offer block's place; out of
+    // credits sits above it (the founder tops up, then unlocks).
+    const N = o.notice || (paid ? { kind: 'paid' } : null);
+    const notice = !N || x ? '' : N.kind === 'credits'
+      ? `<div class="rr-notice rr-na" role="status">${ico('coin', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.credits_h', { left: N.left != null ? N.left : '?', need: N.need || COST.research })}</p><p class="rr-small">${t('notice.credits_line')}</p></div><a class="rr-link" href="/plans/" data-open="paywall">${t('notice.prices')}</a><button type="button" class="rr-btn" id="rd-topup">${t('notice.topup')}</button></div>`
+      : N.kind === 'paid'
+      ? `<section id="offer" aria-label="${t('offer.label')}" class="rr-notice rr-nb">${ico('warn', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.paid_h')}</p><p class="rr-small" id="rd-rmsg" aria-live="polite">${N.text ? esc(N.text) : t('notice.paid_line')}</p></div><button type="button" class="rr-btn" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${t('offer.finish')}</button></section>`
+      : `<section id="offer" aria-label="${t('offer.label')}" class="rr-notice rr-nr" role="alert">${ico('shut', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.failed_h')}</p><p class="rr-small" id="rd-rmsg">${N.text ? esc(N.text) : t('notice.failed_line', { n: COST.research })}</p></div><button type="button" class="rr-btn" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${t('notice.retry')}</button></section>`;
+    const offer = x ? '' : o.running ? stepsCard(T.running, 'offer') : N && N.kind !== 'credits' ? notice : notice + `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
       + (paid ? '' : `<div class="rr-scn"><span class="rr-display">${COST.research}</span><span class="rr-num">${t('offer.credits')}</span></div>`)
       + `<button type="button" class="rr-btn rr-btnw" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${paid ? t('offer.finish') : t('offer.btn', { n: COST.research })}</button><p class="rr-small rr-omsg" id="rd-rmsg" aria-live="polite">${o.paidMsg && paid ? esc(o.paidMsg) : ''}</p></div>`
       + `<ul class="rr-offr">${offerRow('people', t('offer.comp'))}${offerRow('target', t('offer.firms'), more ? t('offer.more', { n: more }) : '')}${offerRow('flag', t('offer.tried'))}${offerRow('ruler', t('offer.ask'), c.ask && c.ask.n ? t('offer.rounds', { n: c.ask.n }) : '')}</ul></section>`;
@@ -328,14 +348,133 @@
       + `<div class="rr-fb" id="rd-fb"><label for="rd-fbt" class="rr-h3">${t('closing.label')}</label><textarea id="rd-fbt" rows="4" maxlength="4000"></textarea><button type="button" class="rr-btn" id="rd-fbgo">${t('closing.send')}</button><p class="rr-small" id="rd-fbmsg" aria-live="polite"></p></div></section>`;
     sections.push(['feedback', t('menu.feedback'), '']);
 
-    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="rr-mi${locked ? ' rr-ml' : ''}"${id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('')}`
-      + (x || o.running ? '' : `<li class="rr-mu"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`) + '</ol></nav></aside>';
+    // The menu: a sticky list on the left on a wide screen; on a phone (and up to 1000 px) a "Sections" button that opens it
+    // as a bottom sheet (Round 3, 6e). The same entries in both.
+    const entries = (cls) => sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="${cls}${locked ? ' rr-ml' : ''}"${cls === 'rr-mi' && id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('');
+    const unlock = (cls) => (x || o.running ? '' : `<li class="${cls}"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`);
+    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${entries('rr-mi')}${unlock('rr-mu')}</ol></nav></aside>`;
+    const mbar = `<div class="rr-mbar"><button type="button" class="rr-btn rr-btn2" id="rd-sections" aria-haspopup="dialog" aria-controls="rd-bsheet" aria-expanded="false">${ico('list', 16)}${t('menu.sections')}</button></div>`;
+    const bsheet = `<div class="rr-bsheetbg" id="rd-bsheet" hidden><div class="rr-bsheet" role="dialog" aria-modal="true" aria-labelledby="rd-bsheeth"><div class="rr-handle" aria-hidden="true"></div>`
+      + `<div class="rr-row1"><h2 class="rr-h3" id="rd-bsheeth">${t('menu.sections')}</h2><button type="button" class="rr-btn rr-btn2 rr-btni" id="rd-bsheetx" aria-label="${t('menu.close')}">${ico('shut', 16)}</button></div>`
+      + `<nav aria-label="${t('menu.label')}"><ol class="rr-bmenu">${entries('rr-bmi')}${unlock('rr-bmu')}</ol></nav></div></div>`;
 
     const body = [read, next, exc, deckSec, offer, compSec, firmsSec, askSec, triedSec, closing].filter(Boolean).join('');
-    return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
+    return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}${mbar}${bsheet}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 
-  const API = { render, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  // ---- The PDF (step 5): "PDF 2 · By priority". Text only, one column, US Letter, full content. A document of its own, not
+  // the page printed: the deck feedback as a to-do (1 Fix first, 2 Then polish, 3 Keep), each item with its slide; then the
+  // research parts if bought, or one closing line about them if not (Round 3, 7). Nothing locked is in it: the research parts
+  // come only from r.research, which the report holds only once it is bought.
+  function renderPdf(r, o) {
+    o = o || {};
+    const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? '' : x, v)); };
+    const co = r.company || {}, rd = r.read || null, x = r.research || null, P = 'pdf.';
+    const deck = r.scores && r.scores.deck != null ? Number(r.scores.deck) : null, ready = deck == null || deck >= READY;
+    const stageW = String((rd && rd.stage_read !== 'Idea' && rd.stage_read) || co.stage || '').toLowerCase();
+    const where = (w) => { const p = placeOf(w); return p.key === 'missing' ? t(P + 'missing') : p.n ? t(P + 'slide', { n: p.n }) : w ? esc(String(w).toLowerCase()) : t(P + 'whole'); };
+    const m = (parts) => `<span class="m">${parts.filter(Boolean).join(' · ')}</span>`;
+    const a = (u, label) => { const h = safeUrl(u); return h ? `<a href="${esc(h)}">${esc(label)}</a>` : esc(label); };
+    const out = [];
+    const cname = (() => { const c = String((rd && rd.country) || co.country || '').toUpperCase(); try { return c ? new Intl.DisplayNames(['en'], { type: 'region' }).of(c) : ''; } catch (e) { return c; } })();
+    const when = day(o.date || new Date().toISOString());
+    out.push(`<p class="m k">${t(P + 'label', { date: when })}</p><h1>${esc(co.name || t('title'))}</h1>`
+      + `<p class="m">${[co.stage, co.sector && co.sector !== 'Other' ? co.sector : '', co.based_in].filter(Boolean).map(esc).join(' · ')}</p>`);
+    // How we read your deck
+    const story = rd ? rd.story : co.story || co.one_line, ask = rd ? rd.ask_usd : co.ask_usd;
+    const sectors = rd && rd.sectors && rd.sectors.length ? rd.sectors.join(', ') : co.sector && co.sector !== 'Other' ? co.sector : '';
+    if (story || co.stage) out.push(`<h2>${t('read.label')}</h2>${story ? `<p>${esc(story)}</p>` : ''}<p class="s">${[
+      (rd ? rd.stage_read || co.stage : co.stage) ? t(P + 'kv', { k: T.read && T.read.stage, v: (rd ? rd.stage_read || co.stage : co.stage) }) : '',
+      rd || cname ? t(P + 'kv', { k: T.read && T.read.country, v: cname || (T.read && T.read.not_in) }) : '',
+      sectors ? t(P + 'kv', { k: T.read && T.read.sectors, v: sectors }) : '',
+      t(P + 'kv', { k: T.read && T.read.ask, v: ask ? usd(ask) : T.read && T.read.not_in })].filter(Boolean).join(' · ')}</p>${rd ? `<p class="s">${t('read.note')}</p>` : ''}`);
+    // The verdict and the score
+    const reds = r.reds || [], yel = r.yellows || [], good = r.good || [];
+    const kind = r.next && r.next.kind;
+    const h = kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : esc(r.verdict || '');
+    out.push(`<h2>${h}</h2><p>${deck != null ? t(P + 'score', { n: deck }) + ' ' : ''}${[reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ')}.</p>`
+      + (kind === 'not_vc' ? `<p>${t('next.not_vc_line')}</p>` : ''));
+    // What's exceptional
+    const special = r.special || [], lead = r.lead;
+    if (special.length || lead) out.push(`<h2 class="g">${t('exceptional.h')}</h2>` + (special.length ? `<ul>${special.map((sp) => `<li><strong>${esc(sp.what)}</strong> ${m(['12/10', esc(sp.kind), sp.where ? where(sp.where) : ''])}${sp.why ? `<br><span class="s">${esc(sp.why)}</span>` : ''}</li>`).join('')}</ul>` : '')
+      + (lead ? `<p class="lead"><span class="k g">${t(P + 'lead')}</span> ${m(['10/10', lead.where ? where(lead.where) : ''])}<br>${esc(lead.text)}${placeOf(lead.where).n && placeOf(lead.where).n !== 1 ? ' ' + t('exceptional.move') : ''}</p>` : ''));
+    // The deck feedback as a to-do
+    const item = (it) => `<li><strong>${esc(it.what)}</strong> ${m([it.score != null ? esc(it.score) + '/10' : '', it.by ? (it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')) : '', where(it.where)])}`
+      + `${it.fix ? `<br>${t(P + 'fix')} ${esc(it.fix)}` : ''}${it.why ? `<br><span class="s">${t(P + 'why')} ${esc(it.why)}</span>` : ''}</li>`;
+    if (reds.length) out.push(`<h2 class="r">${t(P + 'fix_h')}</h2><ol>${reds.map(item).join('')}</ol>`);
+    if (yel.length) out.push(`<h2 class="a">${t(P + 'polish_h')}</h2><ol>${yel.map(item).join('')}</ol>`);
+    if (good.length) out.push(`<h2 class="g">${t(P + 'keep_h')}</h2><ul>${good.map((g) => `<li><strong>${esc(g.what)}</strong> ${m([g.score != null ? esc(g.score) + '/10' : '', where(g.where)])}${g.why ? `<br><span class="s">${esc(g.why)}</span>` : ''}</li>`).join('')}</ul>`);
+    const todo = (txt) => (txt ? `<p class="todo"><span class="k">${t('dothis')}</span> ${esc(txt)}</p>` : '');
+    // Competitors
+    if (x) {
+      const comp = x.competitors || [];
+      out.push(`<h2>${t('comp.h')}</h2>` + (comp.length ? comp.map((c) => {
+        const has = [c.raised ? `${esc(c.raised.text)} (${t('comp.raised')}${c.raised.date ? ' · ' + esc(day(c.raised.date)) : ''})` : '', ...(c.facts || []).map((f) => esc(f.v) + (f.n ? ` (${esc(f.n)})` : '')), ...(c.strong || []).map((g) => esc(g.what))].filter(Boolean);
+        const news = (c.news || []).map((g) => esc(g.what));
+        const backers = c.backers && c.backers.list ? c.backers.list.map((b) => esc(b.name)) : [];
+        return `<h3>${esc(c.name)}</h3>${c.what ? `<p>${esc(c.what)}</p>` : ''}<p class="s">${[has.length ? t(P + 'has') + ' ' + has.join('; ') : '', news.length ? t(P + 'news') + ' ' + news.join('; ') : '', backers.length ? t(P + 'backed') + ' ' + backers.join(', ') : ''].filter(Boolean).join('<br>')}</p>`
+          + (c.move || c.you ? `<p>${t(P + 'answer')} <strong>${esc(c.move || c.you)}</strong></p>` : '');
+      }).join('') : `<p>${t('comp.none')} ${t('comp.none_line')}</p>`) + todo((x.todo && x.todo.competitors) || (comp.length ? '' : (T.comp && T.comp.none_todo))));
+    }
+    // Firms that fit: every firm the page shows, with the reasoning, then the skip list
+    const firms = (x || r.v === 3 ? r.firms || [] : (r.firms || []).slice(0, 2)).filter((f) => f.tier !== 'held');
+    const tipOf = new Map(((x && x.investors) || []).map((f) => [f.slug, f]));
+    if (firms.length) {
+      let n = 0;
+      out.push(`<h2>${t('firms.h')}</h2>` + firms.map((f) => {
+        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { rest: 1, feedback: 1, long: 1 }[f.tier];
+        const label = f.tier && f.tier !== 'aim' && T.firms && T.firms.groups && T.firms.groups[f.tier] ? String(T.firms.groups[f.tier]).toLowerCase() : '';
+        const facts = [Number(two ? f.n24_fit : f.fit) ? t('firms.fit_n', { n: two ? f.n24_fit : f.fit, stage: stageW }) + ' (' + (two ? t('firms.in2y') : t('firms.in12m')) + ')' : '',
+          two ? t('firms.deals', { n: f.n24 }) + (f.last_deal ? ' (' + t('firms.last', { date: day(f.last_deal) }) + ')' : '') : f.n12 != null ? t('firms.deals12', { n: f.n12 }) : '',
+          two && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : f.stage_pct != null ? t('firms.stage_pct', { n: f.stage_pct }) : '',
+          ...(f.reasons || []).filter((q) => ['model', 'region', 'feedback'].includes(q.k)).map((q) => esc(q.text))].filter(Boolean);
+        const way = [...(tip.badges || []).map((b) => esc(b.v) + (b.n ? ` (${esc(b.n)})` : '')), f.rounds && f.rounds.n >= 5 ? t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) }) : ''].filter(Boolean);
+        const full = ready && !light;   // under 8: no summary and no "what to say", as on the page
+        return `<h3>${light ? '' : ++n + '. '}${esc(f.name)}${label ? ' · ' + esc(label) : ''} ${m([esc([f.city, f.country].filter(Boolean).join(', '))])}</h3>`
+          + `${(f.marks || []).length ? `<p class="s">${f.marks.map(esc).join(', ')}</p>` : ''}${full && f.summary && f.summary.text ? `<p class="s">${esc(f.summary.text)}</p>` : ''}`
+          + `<p class="s">${facts.length ? t(P + 'suggest') + ' ' + facts.join('; ') : ''}${way.length ? `<br>${t(P + 'way')} ${way.join('; ')}` : ''}${ready && !light && (f.apply || tip.apply) && safeUrl(f.apply || tip.apply) ? `<br>${t(P + 'apply')} ${a(f.apply || tip.apply, safeUrl(f.apply || tip.apply))}` : ''}</p>`
+          + (full && f.say && f.tier !== 'long' ? `<p>${t(P + 'say')} <strong>${esc(f.say)}</strong></p>` : '');
+      }).join(''));
+      const skip = new Map();
+      ((x && x.skip) || []).forEach((f) => skip.set(f.slug || f.name, { name: f.name, backed: [...(f.backed || [])] }));
+      (r.firms || []).filter((f) => f.tier === 'held').forEach((f) => { const e = skip.get(f.slug) || { name: f.name, backed: [] }; (f.holds || []).forEach((c) => { if (!e.backed.includes(c)) e.backed.push(c); }); skip.set(f.slug, e); });
+      if (skip.size) out.push(`<h3 class="r">${t('firms.skip_h')}</h3><p class="s">${Array.from(skip.values()).map((f) => `${esc(f.name)}${f.backed.length ? ' (' + esc(f.backed.join(', ')) + ')' : ''}`).join('; ')}.</p>`);
+      if (x) out.push(todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms));
+    }
+    // Your ask
+    const rr = x && x.rounds;
+    if (rr) {
+      const what = [rr.sector || '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+      out.push(`<h2>${t('ask.h')}</h2>${rr.ask ? (rr.line ? `<p><strong>${esc(rr.line)}</strong></p>` : '') : `<p><strong>${t('ask.none')}</strong></p>`}`
+        + `<p>${rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what }) + ' ' : ''}${t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) })}</p>`
+        + (rr.peers && rr.ask ? `<p class="s">${t('ask.peers_h', { ask: usd(rr.ask) })}: ${[t('ask.peers_uni', { n: rr.peers.uni }), t('ask.peers_co', { n: rr.peers.co }), t('ask.peers_built', { n: rr.peers.built })].join('; ')}.</p>`
+          + (rr.peers.line ? `<p><span class="k">${t('ask.todo')}</span> ${esc(rr.peers.line)}</p>` : '') : ''));
+    }
+    // Who tried this before
+    if (x) {
+      const tried = x.tried || [];
+      out.push(`<h2>${t('tried.h')}</h2>` + (tried.length ? tried.map((tt) => `<h3>${esc(tt.name)} ${m([esc(tt.outcome || ''), esc(tt.years || '')])}</h3>${tt.happened ? `<p>${esc(tt.happened)}</p>` : ''}`
+        + `<p class="s">${[tt.src ? a(tt.src, (T.tried && T.tried.read) || '') : '', ...(tt.founders || []).map((f) => a('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill((T.tried && T.tried.linkedin) || '{name}', { name: f })))].filter(Boolean).join(' · ')}</p>`).join('')
+        + `<h3>${t('tried.ask_h')}</h3><ol>${((T.tried && T.tried.q) || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ol>`
+        : `<p>${t('tried.none')} ${t('tried.none_line')}</p>`) + todo(x.todo && x.todo.tried));
+    } else {
+      out.push(`<h2>${t(P + 'research_h')}</h2><p>${t(P + 'research_line')}</p>`);   // report only: one closing line, no blurred blocks
+    }
+    // The note
+    const cl = T.closing || {};
+    out.push(`<h2>${t(P + 'note_h')}</h2><p>${esc(cl.note || '')}</p><p class="s">${esc(cl.sign || '')}</p><p>${t(P + 'feedback')}</p>`);
+    const title = t(P + 'file', { name: co.name || '' });
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><style>${PDF_CSS}</style></head><body><main>${out.join('')}</main></body></html>`;
+  }
+  const PDF_CSS = '@page{size:letter;margin:0.75in}html,body{margin:0;background:#fff}body{color:#10201C;font-family:Geist,Inter,system-ui,sans-serif;font-size:11pt;line-height:1.5}'
+    + 'main{max-width:7in;margin:0 auto}h1,h2,h3,p,ul,ol{margin:0}h1{font-size:24pt;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin-top:6px}'
+    + 'h2{font-size:15pt;line-height:1.25;font-weight:600;padding-top:18px;margin:22px 0 8px;border-top:1px solid #10201C;break-after:avoid}h2.g{border-top-color:#0A6B43}h2.r{border-top-color:#B42318}h2.a{border-top-color:#8A4B00}'
+    + 'h3{font-size:11pt;line-height:1.4;font-weight:600;margin-top:12px;break-after:avoid}h3.r{color:#B42318}p{margin-top:4px}'
+    + '.m{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-size:9pt;letter-spacing:.04em;color:#5F6F6A;font-weight:400}.k{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-size:9pt;letter-spacing:.06em;text-transform:uppercase}'
+    + '.k.g{color:#0A6B43}.s{font-size:10pt;line-height:1.5;color:#44544F}ol,ul{padding-left:20px;margin-top:6px}li{margin:6px 0;break-inside:avoid}.lead{margin-top:10px}.todo{margin-top:10px}a{color:#10201C}'
+    + '@media screen{body{background:#EDF1EF}main{background:#fff;padding:0.75in;margin:24px auto;box-shadow:0 1px 4px rgba(0,0,0,.1)}}';
+
+  const API = { render, renderPdf, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

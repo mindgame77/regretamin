@@ -73,7 +73,7 @@ def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     """Founder, 26 Nov: "those links should open in new pages", "save reports in your account", then "separate page ... my score ... or you can download the PDF"."""
     js = open(os.path.join(ROOT, "launch", "js", "ready.js")).read()
     rep = read('launch', 'js', 'ready-report.js')
-    assert rep.count('target="_blank" rel="noopener" href="/vc/') == 2 and 'href="/vc/${' not in rep.replace('rel="noopener" href="/vc/${', '')   # firmLink and the skip list
+    assert rep.count('target="_blank" rel="noopener" href="/vc/') == 3 and 'href="/vc/${' not in rep.replace('rel="noopener" href="/vc/${', '')   # firmLink, the skip list, the outstanding list
     app = open(os.path.join(ROOT, "launch", "js", "app.js")).read()
     assert "paintMyScore" in app and "from('ready_reports')" in app and "ready/?report=" in app and "&pdf=1" in app
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()

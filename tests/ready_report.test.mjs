@@ -61,13 +61,13 @@ test('firm groups in order; a group shows only when it has firms', () => {
 });
 
 test('Pitch: none below a deck score of 8, never on the last three groups', () => {
-  assert.ok(!draw('finished-below-8').includes('>Pitch<'));
-  assert.ok(!draw('before-research').includes('>Pitch<'));
+  assert.ok(!draw('finished-below-8').includes('rr-pitch'));
+  assert.ok(!draw('before-research').includes('rr-pitch'));
   const html = draw('finished-8');
   const cards = html.split('<article class="rr-card rr-firm">').slice(1);
   const names = DEMOS['finished-8'].report.firms;
   cards.forEach((c, i) => {
-    const pitch = c.includes('>Pitch<');
+    const pitch = c.includes('rr-pitch');
     if (['feedback', 'long', 'held'].includes(names[i].tier)) assert.ok(!pitch, names[i].name + ' should have no Pitch');
     else if (names[i].apply) assert.ok(pitch, names[i].name + ' should have Pitch');
   });
@@ -170,16 +170,16 @@ test('links built from report data: only http and https become a link, the rest 
     const html = R.render(rep, { copy });
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
     for (const h of hrefs) assert.doesNotMatch(h, /^(javascript|data|vbscript|mailto|file|ftp):/i, JSON.stringify(u) + ' became ' + h);
-    assert.ok(!html.includes('>Pitch<'), 'no Pitch button on an unsafe address: ' + JSON.stringify(u));
+    assert.ok(!html.includes('rr-pitch'), 'no Pitch button on an unsafe address: ' + JSON.stringify(u));
     assert.ok(html.includes('>Source<') || html.includes('Source'), 'the label stays as text');
     const out = structuredClone(DEMOS['outstanding'].report); out.outstanding.link = u;
     const oh = R.render(out, { copy });
     assert.ok(![...oh.matchAll(/href="([^"]*)"/g)].some((m) => /^(javascript|data|vbscript|mailto|file|ftp):/i.test(m[1])), 'outstanding link ' + JSON.stringify(u));
-    assert.ok(oh.includes('See every firm at your stage in your sectors'), 'its words stay as text');
+    assert.ok(oh.includes('Investors in your field, active now'), 'its words stay as text');
   }
   const good = structuredClone(DEMOS['finished-8'].report); good.firms.forEach((f) => { f.apply = 'https://vc.example/apply?x=1&y=2'; });
   const gh = R.render(good, { copy });
-  assert.ok(gh.includes('href="https://vc.example/apply?x=1&amp;y=2"') && gh.includes('>Pitch<'), 'https stays a link, escaped');
+  assert.ok(gh.includes('href="https://vc.example/apply?x=1&amp;y=2"') && gh.includes('rr-pitch'), 'https stays a link, escaped');
   const out = R.render(DEMOS['outstanding'].report, { copy });
   assert.ok(/href="https?:\/\/[^"]+\/investors\/\?sectors=/.test(out), 'our own /investors/ path still links');
   const http = structuredClone(DEMOS['finished-8'].report); http.research.competitors[0].src = 'http://old.example/page';
@@ -272,4 +272,80 @@ test('step 2: pop-ups and motion rules', () => {
   assert.ok(js.includes('role="dialog" aria-modal="true"') && js.includes("e.key === 'Escape'") && js.includes('back.focus('), 'focus moves into the pop-up and back');
   assert.ok(css.includes('@media (prefers-reduced-motion:reduce){.rr-pulse'), 'no pulsing with reduced motion');
   assert.ok(css.includes('animation:rr-pulse 1.6s ease-in-out infinite'));
+});
+
+test('step 3: firm groups as drawn, Pitch inside "what to say", the outstanding block', () => {
+  const html = draw('finished-8');
+  const card = (name) => { const i = html.indexOf(name); return html.slice(html.lastIndexOf('<article', i), html.indexOf('</article>', i)); };
+  const nf = card('Northfield Capital');
+  assert.ok(nf.includes('<span class="rr-tag rr-tgrn">Best match</span>'), 'tag next to the best match');
+  const say = nf.slice(nf.indexOf('rr-say'));
+  assert.ok(say.includes('What to say') && say.includes('class="rr-btn rr-pitch"') && say.includes('Pitch Northfield Capital'), 'Pitch sits with what to say');
+  assert.ok(!card('Harrow Fund').includes('>Best match<'));
+  const ridge = html.slice(html.lastIndexOf('<li', html.indexOf('Ridgeline Seed')), html.indexOf('</li>', html.indexOf('Ridgeline Seed')));
+  assert.ok(ridge.includes('rr-lrow') && !ridge.includes('rr-pitch'), 'Also a fit is a light row');
+  assert.ok(!html.includes('rr-lockp') && !/Opens at a deck score/.test(html), 'no locked Pitch button (founder, B3 edits)');
+  const out = draw('outstanding');
+  const o = out.slice(out.indexOf('<div class="rr-outst">'));
+  assert.ok(o.includes('You can approach any active firm.') && o.includes('Investors in your field, active now') && o.includes('Latest to invest') && o.includes('View firm'));
+});
+
+test('step 3: problem states as notice bars, empty sections', () => {
+  const cr = draw('before-research', { notice: { kind: 'credits', left: 6, need: 15 } });
+  assert.ok(cr.includes('You have 6 credits. The full research needs 15.') && cr.includes('id="rd-topup"') && cr.includes('id="rd-buy"'), 'credits: notice above the offer, which stays');
+  const paid = draw('paid-unfinished');
+  assert.ok(paid.includes('rr-notice rr-nb') && paid.includes('Paid · the research stopped before the end.') && paid.includes('>Finish the research<') && !paid.includes('class="rr-offer"'));
+  const fail = draw('before-research', { notice: { kind: 'failed' } });
+  assert.ok(fail.includes('rr-notice rr-nr') && fail.includes('The research failed. Nothing was charged.') && fail.includes('Your 15 credits are still yours.') && fail.includes('>Try again<'));
+  const none = draw('no-competitors');
+  assert.ok(none.includes('No competitors found in the sources we searched.') && none.includes('Add a competition slide with two or three named alternatives.'));
+  assert.ok(none.includes('No earlier attempts found in the sources we searched.'));
+  const few = draw('few-firms');
+  assert.ok(few.includes('Only 2 firms fit right now.') && few.includes('href="/investors/"'));
+  assert.ok(!draw('finished-8').includes('fit right now'));
+});
+
+test('step 4: on a phone the menu is a "Sections" button and a bottom sheet with the same entries', () => {
+  const html = draw('before-research');
+  assert.ok(html.includes('id="rd-sections" aria-haspopup="dialog" aria-controls="rd-bsheet" aria-expanded="false"'));
+  const sheet = html.slice(html.indexOf('id="rd-bsheet"'), html.indexOf('<div class="rr-main">'));
+  assert.ok(sheet.includes('role="dialog" aria-modal="true"') && sheet.includes('aria-label="Close"'), 'a dialog with a labelled close button');
+  const ids = (h, cls) => [...h.matchAll(new RegExp('<a href="#([a-z]+)" class="' + cls, 'g'))].map((m) => m[1]);
+  const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+  assert.deepEqual(ids(sheet, 'rr-bmi'), ids(aside, 'rr-mi'), 'the same entries in the same order');
+  assert.ok(sheet.includes('Unlock · 15 credits'), 'the Unlock button too');
+  const css = read('launch/style.css');
+  assert.ok(css.includes('@media (max-width:1000px){.rr-main{grid-template-columns:minmax(0,1fr);gap:24px}.rr-aside{display:none}}'));
+  assert.ok(css.includes('.rr-mbar{display:none}') && css.includes('.rr-mbar{display:flex;'));
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes('function bindSheet()') && js.includes("e.key === 'Escape'") && js.includes("btn.focus({ preventScroll: true })"), 'Escape closes, focus returns to the button');
+});
+
+test('step 5: the PDF is its own text-only document, Letter, one column, by priority', () => {
+  const pdf = (name) => R.renderPdf(DEMOS[name].report, { copy, date: '2026-11-29' });
+  for (const name of Object.keys(DEMOS)) {
+    const h = pdf(name);
+    assert.match(h, /^<!DOCTYPE html>/, name);
+    assert.ok(h.includes('@page{size:letter;'), name + ': Letter');
+    assert.doesNotMatch(h, /<img|<svg|<canvas|<table|<button|<textarea/, name + ': text only, no boxes or controls');
+    assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
+  }
+  const f = pdf('finished-8');
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Firms that fit<', 'Skip these firms', '>Your ask<', '>Who tried this before<', 'A note from Olexi'].map((s) => f.indexOf(s));
+  assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
+  assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
+  const b = pdf('before-research');
+  assert.ok(b.includes('1. Fix first') && b.indexOf('1. Fix first') < b.indexOf('2. Then polish'));
+  assert.ok(b.includes('>Full research<') && b.includes('Unlock it on your report page at regretamin.com.'), 'report only: one closing line');
+  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask<'));
+  const locked = DEMOS['finished-below-8'].report, shown = new Set(DEMOS['before-research'].report.firms.map((x) => x.name));
+  for (const x of locked.firms) if (!shown.has(x.name)) assert.ok(!b.includes(x.name), 'locked firm in the PDF: ' + x.name);
+  for (const c of locked.research.competitors) assert.ok(!b.includes(c.name), 'competitor in the PDF: ' + c.name);
+  assert.ok(!pdf('finished-below-8').includes('Pitch:') && !pdf('finished-below-8').includes('What to say:'), 'under 8: no Pitch, no what to say');
+  const old = pdf('old-format');
+  assert.ok(old.includes('Hayloft') && (old.match(/<h3>\d\. /g) || []).length === 2, 'an old report: two firms, as on the page');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("$('rd-pdf').addEventListener('click', () => makePdf(r));") && js.includes('f.contentWindow.print()'), 'Download PDF prints the PDF document');
+  assert.ok(js.includes("setTimeout(() => makePdf(got.data.result), 600)"), 'My score\'s Download PDF too');
 });
