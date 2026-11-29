@@ -368,7 +368,8 @@
     return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}${mbar}${bsheet}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 
-  // ---- The PDF: "PDF 2 · By priority". Text only, one column, US Letter, full content. A document of its own, not the page
+  // ---- The PDF: "PDF 2 · By priority". Round 4: the sections in the page's order (deck; competitors, who tried this before;
+  // firms, the skip list, your ask), no bands or colours. Text only, one column, US Letter, full content. A document of its own, not the page
   // printed: the deck feedback as a to-do (1 Fix first, 2 Then polish, 3 Keep), each item with its slide; then the research
   // parts if bought, or one closing line about them if not (Round 3, 7). Nothing locked is in it: the research parts come only
   // from r.research, which the report holds only once it is bought.
@@ -436,6 +437,19 @@
       else p('p', t('comp.none') + ' ' + t('comp.none_line'));
       todo((x.todo && x.todo.competitors) || (comp.length ? '' : T.comp && T.comp.none_todo));
     }
+    // Who tried this before (round 4: right after competitors, as on the page)
+    if (x) {
+      const tried = x.tried || [];
+      p('h2', t('tried.h'));
+      if (tried.length) {
+        tried.forEach((tt) => B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [tt.name, ' ', meta([tt.outcome, tt.years])] }, tt.happened ? { k: 'p', runs: [tt.happened] } : null,
+          { k: 's', runs: [tt.src ? link(tt.src, (T.tried && T.tried.read) || '') : '', ...(tt.founders || []).map((f) => link('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill((T.tried && T.tried.linkedin) || '{name}', { name: f })))]
+            .filter(Boolean).reduce((acc, run, i) => (i ? acc.concat([' · ', run]) : [run]), []) }].filter(Boolean) }));
+        p('h3', t('tried.ask_h'));
+        list(true, ((T.tried && T.tried.q) || []).map((q) => [{ k: 'p', runs: [q] }]));
+      } else p('p', t('tried.none') + ' ' + t('tried.none_line'));
+      todo(x.todo && x.todo.tried);
+    }
     // Firms that fit: every firm the page shows, with the reasoning, then the skip list
     const firms = (x || r.v === 3 ? r.firms || [] : (r.firms || []).slice(0, 2)).filter((f) => f.tier !== 'held');
     const tipOf = new Map(((x && x.investors) || []).map((f) => [f.slug, f]));
@@ -461,13 +475,12 @@
       ((x && x.skip) || []).forEach((f) => skip.set(f.slug || f.name, { name: f.name, backed: [...(f.backed || [])] }));
       (r.firms || []).filter((f) => f.tier === 'held').forEach((f) => { const e = skip.get(f.slug) || { name: f.name, backed: [] }; (f.holds || []).forEach((c) => { if (!e.backed.includes(c)) e.backed.push(c); }); skip.set(f.slug, e); });
       if (skip.size) B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [t('firms.skip_h')], tone: 'r' }, { k: 's', runs: [Array.from(skip.values()).map((f) => f.name + (f.backed.length ? ' (' + f.backed.join(', ') + ')' : '')).join('; ') + '.'] }] });
-      if (x) todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms);
     }
     // Your ask
     const rr = x && x.rounds;
     if (rr) {
       const what = [rr.sector || '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
-      p('h2', t('ask.h'));
+      p('h2', t('ask.title'));
       if (rr.ask) { if (rr.line) p('p', { text: rr.line, b: 1 }); } else p('p', { text: t('ask.none'), b: 1 });
       p('p', (rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what }) + ' ' : '') + t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) }));
       if (rr.peers && rr.ask) {
@@ -475,19 +488,10 @@
         if (rr.peers.line) p('p', [{ text: t('ask.todo'), k: 1 }, ' ' + rr.peers.line]);
       }
     }
-    // Who tried this before, or (report only) one closing line about the full research. No blurred blocks.
-    if (x) {
-      const tried = x.tried || [];
-      p('h2', t('tried.h'));
-      if (tried.length) {
-        tried.forEach((tt) => B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [tt.name, ' ', meta([tt.outcome, tt.years])] }, tt.happened ? { k: 'p', runs: [tt.happened] } : null,
-          { k: 's', runs: [tt.src ? link(tt.src, (T.tried && T.tried.read) || '') : '', ...(tt.founders || []).map((f) => link('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill((T.tried && T.tried.linkedin) || '{name}', { name: f })))]
-            .filter(Boolean).reduce((acc, run, i) => (i ? acc.concat([' · ', run]) : [run]), []) }].filter(Boolean) }));
-        p('h3', t('tried.ask_h'));
-        list(true, ((T.tried && T.tried.q) || []).map((q) => [{ k: 'p', runs: [q] }]));
-      } else p('p', t('tried.none') + ' ' + t('tried.none_line'));
-      todo(x.todo && x.todo.tried);
-    } else {
+    // The firms' Do this next ends Part 3, after the ask (round 4)
+    if (x && firms.length) todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms);
+    // Report only: one closing line about the full research. No blurred blocks.
+    if (!x) {
       p('h2', t(P + 'research_h'));
       p('p', t(P + 'research_line'));
     }

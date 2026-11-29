@@ -333,14 +333,17 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
     assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
   }
   const f = pdf('finished-8');
-  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Firms that fit<', 'Skip these firms', '>Your ask<', '>Who tried this before<', 'A note from Olexi'].map((s) => f.indexOf(s));
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Skip these firms', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
   const b = pdf('before-research');
   assert.ok(b.includes('1. Fix first') && b.indexOf('1. Fix first') < b.indexOf('2. Then polish'));
   assert.ok(b.includes('>Full research<') && b.includes('Unlock it on your report page at regretamin.com.'), 'report only: one closing line');
-  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask<'));
+  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask'));
+  // round 4, step 5: the report-only version ends after the deck part and the two free firms
+  assert.ok(b.indexOf('3. Keep') < b.indexOf('>Firms that fit<') && b.indexOf('>Firms that fit<') < b.indexOf('>Full research<'), 'deck, then the two free firms, then the closing line');
+  assert.equal((b.match(/<h3>\d\. /g) || []).length, 2, 'the two free firms');
   const locked = DEMOS['finished-below-8'].report, shown = new Set(DEMOS['before-research'].report.firms.map((x) => x.name));
   for (const x of locked.firms) if (!shown.has(x.name)) assert.ok(!b.includes(x.name), 'locked firm in the PDF: ' + x.name);
   for (const c of locked.research.competitors) assert.ok(!b.includes(c.name), 'competitor in the PDF: ' + c.name);
