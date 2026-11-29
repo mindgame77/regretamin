@@ -320,3 +320,32 @@ test('step 4: on a phone the menu is a "Sections" button and a bottom sheet with
   const js = read('launch/js/ready.js');
   assert.ok(js.includes('function bindSheet()') && js.includes("e.key === 'Escape'") && js.includes("btn.focus({ preventScroll: true })"), 'Escape closes, focus returns to the button');
 });
+
+test('step 5: the PDF is its own text-only document, Letter, one column, by priority', () => {
+  const pdf = (name) => R.renderPdf(DEMOS[name].report, { copy, date: '2026-11-29' });
+  for (const name of Object.keys(DEMOS)) {
+    const h = pdf(name);
+    assert.match(h, /^<!DOCTYPE html>/, name);
+    assert.ok(h.includes('@page{size:letter;'), name + ': Letter');
+    assert.doesNotMatch(h, /<img|<svg|<canvas|<table|<button|<textarea/, name + ': text only, no boxes or controls');
+    assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
+  }
+  const f = pdf('finished-8');
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Firms that fit<', 'Skip these firms', '>Your ask<', '>Who tried this before<', 'A note from Olexi'].map((s) => f.indexOf(s));
+  assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
+  assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
+  const b = pdf('before-research');
+  assert.ok(b.includes('1. Fix first') && b.indexOf('1. Fix first') < b.indexOf('2. Then polish'));
+  assert.ok(b.includes('>Full research<') && b.includes('Unlock it on your report page at regretamin.com.'), 'report only: one closing line');
+  assert.ok(!b.includes('>Competitors<') && !b.includes('>Who tried this before<') && !b.includes('>Your ask<'));
+  const locked = DEMOS['finished-below-8'].report, shown = new Set(DEMOS['before-research'].report.firms.map((x) => x.name));
+  for (const x of locked.firms) if (!shown.has(x.name)) assert.ok(!b.includes(x.name), 'locked firm in the PDF: ' + x.name);
+  for (const c of locked.research.competitors) assert.ok(!b.includes(c.name), 'competitor in the PDF: ' + c.name);
+  assert.ok(!pdf('finished-below-8').includes('Pitch:') && !pdf('finished-below-8').includes('What to say:'), 'under 8: no Pitch, no what to say');
+  const old = pdf('old-format');
+  assert.ok(old.includes('Hayloft') && (old.match(/<h3>\d\. /g) || []).length === 2, 'an old report: two firms, as on the page');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("$('rd-pdf').addEventListener('click', () => makePdf(r));") && js.includes('f.contentWindow.print()'), 'Download PDF prints the PDF document');
+  assert.ok(js.includes("setTimeout(() => makePdf(got.data.result), 600)"), 'My score\'s Download PDF too');
+});
