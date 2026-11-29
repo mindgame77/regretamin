@@ -264,7 +264,7 @@
       + outst + firmsLocked + thenCard + skipCard + (x ? doThis(firmTodo) : '') + '</section>';
     const nFirms = shown.filter((f) => f.tier !== 'held').length;
     sections.push(['firms', t('menu.firms'), x ? String(nFirms) : t('menu.free', { n: nFirms }), !x]);
-    const askSec = x ? (rr ? `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'))}${askBody}${doThis(x.todo && x.todo.ask)}</section>` : '')
+    const askSec = x ? (rr ? `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'))}${askBody}</section>` : '')
       : `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'), { locked: true })}${lockCard(t('locked.ask'))}</section>`;
     if (askSec) sections.push(['ask', t('menu.ask'), '', !x]);
 

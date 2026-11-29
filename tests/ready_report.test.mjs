@@ -239,8 +239,11 @@ test('"Your ask" is its own section after the firms, locked before the research'
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(!/Most often|such rounds where we know/.test(ask), 'no grey sub-lines under the peers');
   assert.equal((ask.match(/<li class="rr-quiet">/g) || []).length, 3, 'three peer tiles');
+  assert.ok(!ask.includes('rr-do') && !ask.includes('Be ready to defend'), 'no "Do this next" bar in this section');
+  assert.ok(html.slice(html.indexOf('id="comp"'), html.indexOf('id="firms"')).includes('rr-do'), 'the other sections keep theirs');
   const none = draw('no-ask'), a2 = none.slice(none.indexOf('id="ask"'));
   assert.ok(a2.includes('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-peers'), 'no ask: the warning, no takeaway');
+  assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('rr-do'), 'and no action bar either');
   const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('id="tried"'));
   assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
   assert.ok(before.includes('href="#ask" class="rr-mi rr-ml"'), 'locked in the menu');
