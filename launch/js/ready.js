@@ -113,8 +113,9 @@
     if (!buf) { go.disabled = false; return say('We could not read that file. Save it to your device, then add it again.'); }
     const mark = await fingerprint(buf);
     if (mark) {   // the same deck again: no second reading, the saved report is shown
-      const old = await sb.from('ready_reports').select('id,result').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
-      const hit = old.data && old.data[0];
+      const old = await sb.from('ready_reports').select('id').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
+      const hit0 = old.data && old.data[0], seen = hit0 ? await viewReport(hit0.id, session.access_token) : null;
+      const hit = seen ? { id: hit0.id, result: seen } : null;
       if (hit && hit.result) {
         go.disabled = false; say('');
         try { history.replaceState(null, '', '?report=' + encodeURIComponent(hit.id)); } catch (e) {}
@@ -175,13 +176,14 @@
     NOTICE = j && j.error === 'out_of_credits' ? { kind: 'credits', left: typeof j.left === 'number' ? j.left : null, need: j.need || COST.research }
       : paid ? { kind: 'paid' } : { kind: 'failed', text: WHYR[j && j.error] || '' };
     if (paid) r.research_paid = r.research_paid || true;
-    redraw(r, '#offer');
+    redraw(r, '#part2');   // the notice sits at the top of Part 2 (round 4)
     if (NOTICE.kind === 'credits' && !DEMO) plans();
   }
-  // While the research runs, its seven steps take the offer block's place and the locked menu entries pulse (Round 3, 1a-1d).
+  // While the research runs, its seven steps take the offer block's place at the top of Part 2 and the menu entries being
+  // worked on pulse (Round 3, 1a-1d; round 4 step 3). Each redraw brings Part 2's band into view.
   let RUNSTOP = null;
   function researching(r) {
-    redraw(r, '#offer', { running: true });
+    redraw(r, '#part2', { running: true });
     RUNSTOP = runSteps(res.querySelector('#offer .rr-steps'), DEMO ? 1200 : STEP_MS.running);
   }
   function stopRunning() { if (RUNSTOP) RUNSTOP(); RUNSTOP = null; }
@@ -198,18 +200,18 @@
     } catch (e) { j = null; }
     if (!res2 || !res2.ok || !j || !j.research) return researchFailed(r, j);
     stopRunning();
-    if (j.report && j.report.v === 3) { redraw(j.report, '#comp'); return celebrate('research'); }   // the firms opened with the research
-    r.research = j.research; redraw(r, '#comp'); celebrate('research');
+    if (j.report && j.report.v === 3) { redraw(j.report, '#part2'); return celebrate('research'); }   // the firms opened with the research
+    r.research = j.research; redraw(r, '#part2'); celebrate('research');
   }
 
   // The report as plain text with an instruction on top, for the founder to hand to an AI together with the deck
   // (founder, 26 Nov: "everyone should give it to AI. They will not change their pitch deck").
   const AI_ASK = 'Here is my pitch deck and its review from Regretamin. Rewrite my slides to fix every point marked REWRITE, slide by slide. Do not invent numbers, customers or facts. For the points marked EARN IT, do not rewrite anything: list them as things I still have to do, each with a first step.';
   function forAI(r) {
-    const co = r.company || {}, L = [AI_ASK, '', `REVIEW OF: ${[co.name, co.stage, co.sector].filter(Boolean).join(', ')}`, `VERDICT: ${r.verdict || ''}${r.scores && r.scores.deck != null ? ' Deck score: ' + r.scores.deck + '/10.' : ''}`];
+    const co = r.company || {}, L = [AI_ASK, '', `REVIEW OF: ${[co.name, co.stage, co.sector].filter(Boolean).join(', ')}`, `VERDICT: ${window.RegretReport.verdictOf(r, T)}${r.scores && r.scores.deck != null ? ' Deck score: ' + window.RegretReport.scoreText(r) + '/10.' : ''}`];
     const tag = (f) => (f.by === 'proof' ? 'EARN IT' : 'REWRITE');
     const flags = (title, list) => { if (!list.length) return; L.push('', title); list.forEach((f, i) => L.push(`${i + 1}. [${tag(f)}] ${f.what}${f.where ? ' (' + f.where + ')' : ''}. Why it matters: ${f.why} Fix: ${f.fix}`)); };
-    if (r.v === 3 && r.next) L.push(r.next.text);
+    if (r.v === 3 && r.next) L.push(window.RegretReport.nextTextOf(r, T));
     if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${r.read.story || ''} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
     if (r.v === 3 && r.checks && r.checks.ask && r.checks.ask.text) L.push(`MY ASK: ${r.checks.ask.text}`);
     if (r.v === 3 && r.checks && r.checks.stage) L.push(`MY STAGE: investors will read it as ${r.checks.stage.reads}. ${r.checks.stage.why || ''}`);
@@ -219,7 +221,7 @@
     flags('RED FLAGS (fix first):', r.reds || []); flags('IMPROVE:', r.yellows || []);
     const x = r.research;
     if (x && (x.competitors || []).length) { L.push('', 'COMPETITORS AND WHAT TO SAY ABOUT EACH:'); x.competitors.forEach((c) => L.push(`- ${c.name}: ${c.what}${c.move ? ' My answer: ' + c.move : ''}`)); }
-    if (x && x.rounds && x.rounds.line) L.push('', `MY ASK: ${x.rounds.line}`);
+    if (x && x.rounds && (x.rounds.line || x.rounds.n)) L.push('', `MY ASK: ${[window.RegretReport.askCountText(r, T), x.rounds.line || ''].filter(Boolean).join(' ')}`);
     return L.join('\n');
   }
 
@@ -239,22 +241,37 @@
     });
   }
 
-  // The deck strip: tiles pick the slide shown below; the arrows scroll the strip; the panel's own buttons step through.
+  // The deck strip: a tile picks the slide shown in the card below; the side arrows pick the previous / next slide (round 4,
+  // 29 Nov), disabled at the ends. The strip scrolls only as far as needed to keep the chosen tile in view; the page does not move.
+  function keepInView(strip, li, smooth) {
+    const l = li.offsetLeft - strip.offsetLeft, r = l + li.offsetWidth, pad = 8;
+    let to = null;
+    if (l - pad < strip.scrollLeft) to = l - pad; else if (r + pad > strip.scrollLeft + strip.clientWidth) to = r + pad - strip.clientWidth;
+    if (to == null) return;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollTo({ left: Math.max(0, to), behavior: smooth && !still ? 'smooth' : 'auto' });
+  }
   function pickTile(key, focus) {
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.findIndex((b) => b.dataset.tile === key); if (i < 0) return;
     for (const p of res.querySelectorAll('[data-panel]')) p.hidden = p.dataset.panel !== key;
-    for (const b of res.querySelectorAll('.rr-tile')) { const on = b.dataset.tile === key; b.setAttribute('aria-pressed', String(on)); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
-    if (focus) { const tl = res.querySelector(`.rr-tile[data-tile="${CSS.escape(key)}"]`); if (tl) tl.focus({ preventScroll: true }); }
+    tiles.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    res.querySelectorAll('[data-step]').forEach((b) => { b.disabled = Number(b.dataset.step) < 0 ? i === 0 : i === tiles.length - 1; });
+    keepInView(strip, tiles[i].parentNode, true);
+    if (focus) tiles[i].focus({ preventScroll: true });
   }
   function bindDeck() {
-    res.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile, !b.classList.contains('rr-tile'))));
-    const strip = res.querySelector('.rr-strip');
-    const sel = strip && strip.querySelector('[aria-pressed="true"]');   // the open slide is in view in the strip (the page itself does not move)
-    if (sel) strip.scrollLeft = Math.max(0, sel.parentNode.offsetLeft - strip.offsetLeft - 8);
-    res.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => strip && strip.scrollBy({ left: Number(b.dataset.scroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
-    if (strip) strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = () => Array.from(strip.querySelectorAll('.rr-tile'));
+    const at = () => tiles().findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    tiles().forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile)));
+    res.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { const ts = tiles(), n = ts[at() + Number(b.dataset.step)]; if (n) pickTile(n.dataset.tile); }));
+    const sel = strip.querySelector('[aria-pressed="true"]');
+    if (sel) keepInView(strip, sel.parentNode, false);
+    strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.indexOf(document.activeElement); if (i < 0) return;
-      const n = tiles[Math.max(0, Math.min(tiles.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); n.focus(); pickTile(n.dataset.tile);
+      const ts = tiles(), i = ts.indexOf(document.activeElement); if (i < 0) return;
+      const n = ts[Math.max(0, Math.min(ts.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); pickTile(n.dataset.tile, true);
     });
   }
   // The left menu marks the section on screen.
@@ -426,7 +443,7 @@
     const a = DEMO && DEMO.after;
     if (a && a.error === 'running') return;   // this example keeps running: the last step pulses
     await new Promise((ok) => setTimeout(ok, a && a.report ? 9000 : 2500));
-    if (a && a.report) { stopRunning(); redraw(a.report, '#comp'); return celebrate('research'); }
+    if (a && a.report) { stopRunning(); redraw(a.report, '#part2'); return celebrate('research'); }
     researchFailed(r, a ? { error: a.error, paid: r.research_paid, need: COST.research, left: 4 } : null);
   }
   async function openDemo(name) {
@@ -441,6 +458,10 @@
     draw(j.report);
   }
 
+  // A saved report is read through /api/ready-view, which leaves out the firm groups the page does not show (29 Nov 15:04).
+  async function viewReport(id, token) {
+    try { const q = await fetch('/api/ready-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) }); const j = q.ok ? await q.json() : null; return j && j.report ? j.report : null; } catch (e) { return null; }
+  }
   // A saved report opens by its address: /ready/?report=<id>
   (async function open() {
     const q = new URLSearchParams(location.search), demo = q.get('demo');
@@ -449,7 +470,7 @@
     if (!sb || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
-    const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
+    const result = await viewReport(id, data.session.access_token);
+    if (result) { REPORT = id; draw(result); if (q.get('pdf')) setTimeout(() => savePdf(result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
   })();
 })();

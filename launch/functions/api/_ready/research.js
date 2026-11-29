@@ -182,8 +182,52 @@ export function investorTips(firms, tips, sector, signals) {
     if (ledLine && !sig.includes('lead')) badges.push({ k: 'lead', v: share >= 0.4 ? 'Often leads' : 'Sometimes leads', n: ledLine + (share >= 0.4 ? '. Ask it to lead.' : '') });
     if (t.cheque) badges.push({ k: 'chq', v: clip(t.cheque, 40), n: 'Cheque size' });
     const apply = /^https?:\/\//i.test(t.apply || '') ? t.apply : '';
-    return apply || badges.length ? { slug: f.slug, name: f.name, apply, badges: badges.slice(0, 5) } : null;
+    const wants = wantsOf(t.wants);
+    return apply || badges.length || wants.length ? { slug: f.slug, name: f.name, apply, badges: badges.slice(0, 5), ...(wants.length ? { wants } : {}) } : null;
   }).filter(Boolean).slice(0, 6);
+}
+
+// What a firm looks for (round 4, claude/plans/firm-card-what-they-look-for.md): up to 4 statements we hold about it
+// (v2_ready_firm_tips.wants), strongest first, each with who said it, the year and a source address (http(s) only).
+export const WANTS_MAX = 4;
+export function wantsOf(list) {
+  return (Array.isArray(list) ? list : []).filter((w) => w && String(w.text || '').trim()).slice(0, WANTS_MAX).map((w) => ({
+    id: w.id != null ? String(w.id) : null, text: clip(w.text, 200), who: clip(w.who || '', 60), title: clip(w.title || '', 60),
+    year: Number(w.year) || null, src: /^https?:\/\//i.test(String(w.src || '')) ? String(w.src) : null }));
+}
+
+// "You have": one short line saying what in this founder's deck answers a firm's statement, or nothing (round 4). Written by
+// the model from the deck's record. Never invented: the model must quote the words of the record it relies on, and a line
+// whose quote is not in the record is dropped. No flattery, no "could be".
+export function matchPrompt() {
+  return [
+    'You compare what venture firms say they look for with what one startup\'s pitch deck actually shows.',
+    'You get the deck\'s record (what the deck says) and a list of statements, each with an id.',
+    'For each statement, decide if the deck shows something that answers it. Only facts the deck states count: no guesses,',
+    'no "could", no praise, nothing the deck does not say.',
+    'If it does, write "have": one plain sentence of at most 14 words, addressed to the founder ("You ran ...", "Your product ..."),',
+    'and "quote": the exact words from the record that show it (at most 25 words, copied character for character).',
+    'If it does not, leave the statement out. Most statements will have no match; that is fine.',
+    'Answer with JSON only: {"matches":[{"id":"...","have":"...","quote":"..."}]}',
+  ].join('\n');
+}
+export function matchAsk(record, investors) {
+  const items = [];
+  for (const f of investors || []) for (const w of f.wants || []) if (w.id) items.push({ id: `${f.slug}:${w.id}`, firm: f.name, statement: w.text });
+  return items.length ? `DECK RECORD:\n${String(record || '').slice(0, 60000)}\n\nSTATEMENTS:\n${JSON.stringify(items)}` : '';
+}
+const squash = (x) => String(x || '').toLowerCase().replace(/[\u2018\u2019\u201c\u201d"'`]/g, '').replace(/[^a-z0-9$%.]+/g, ' ').trim();
+// Puts the model's lines on the statements; a line counts only when its quote is really in the record.
+export function applyMatches(investors, answer, record) {
+  const rec = squash(record), got = new Map();
+  for (const m of (answer && Array.isArray(answer.matches) ? answer.matches : [])) {
+    const have = clip(m && m.have, 120), q = squash(m && m.quote);
+    if (!have || q.length < 8 || !rec.includes(q)) continue;
+    got.set(String(m.id), have);
+  }
+  let n = 0;
+  const out = (investors || []).map((f) => (f.wants ? { ...f, wants: f.wants.map((w) => { const h = got.get(`${f.slug}:${w.id}`); if (h) n++; return h ? { ...w, have: h } : w; }) } : f));
+  return { investors: out, matched: n };
 }
 
 // What the founders who raised at least this much had (founder, 26 Nov: "someone raised the same, but they studied at Stanford,
@@ -247,6 +291,11 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   const skip = (Array.isArray(o.skip) ? o.skip : []).map((s) => ({ slug: s.slug, name: s.name, backed: (Array.isArray(s.backed) ? s.backed : []).slice(0, 3) })).slice(0, 8);
   const stage = o.stage || co.stage || 'Seed';
   const r = o.rounds && Number(o.rounds.n) >= 5 ? { n: Number(o.rounds.n), p25: Number(o.rounds.p25), p50: Number(o.rounds.p50), p75: Number(o.rounds.p75), p90: Number(o.rounds.p90) } : null;
+  // round 4: each round's amount, for the dot chart on "Your ask" (kept on the report; a report without them shows the scale)
+  const amts = r && o.rounds && Array.isArray(o.rounds.amounts) ? o.rounds.amounts.map(Number).filter((v) => v > 0).sort((a, b) => a - b).slice(0, 400) : [];
+  if (r && amts.length >= 5) r.amounts = amts;
+  // the window the rounds come from (29 Nov 15:43): 24 months, or 60 when the last 24 hold fewer than 10; none said: 24
+  if (r && Number(o.rounds.months) === 60) r.months = 60;
   const ask = Number(co.ask_usd) > 0 ? Number(co.ask_usd) : null;
   const investors = investorTips(report && report.firms, tips, co.sector, signals);
   const nf = Array.isArray(report && report.firms) ? report.firms.length : 0;
@@ -255,7 +304,7 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   // One thing to do per part (founder, 26 Nov: "make it useful for someone who's reading and actionable"). Fixed wording, by rule.
   const todo = {
     competitors: competitors.length ? 'Put these on your competition slide. Have your answer ready for each one.' : '',
-    firms: !ready && nf ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
+    firms: !ready && nf ? ((report.reds || []).length ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : 'Polish the yellow items to reach 8. Then pitch.') : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
     tried: rows.tried.length ? 'Message one of these founders this week. Ask the three questions.' : '',
     ask: r ? (ask ? 'Be ready to defend your number against these rounds.' : 'Add your ask to the deck: the amount and what it pays for.') : '',
   };

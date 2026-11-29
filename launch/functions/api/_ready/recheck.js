@@ -4,7 +4,7 @@
 // research opens that list. The 2 firms the report already showed stay visible; one that turns out to hold a same-market
 // competitor is not removed silently: it is marked "Holds a competitor: <name>" and moved below the others.
 import { withPicks, READY_SCORE } from './rules.js';
-import { PICK } from './pick.js';
+import { PICK, GROUPS_AT } from './pick.js';
 
 // The competitors to check: the research's first (they come with a website and a source), then the deck's, without repeats.
 export function competitorsToCheck(researchRows, report, max = 20) {
@@ -20,7 +20,7 @@ export function competitorsToCheck(researchRows, report, max = 20) {
 // shown: the firms the report already showed (2); answer: the picker's new answer; report: the report; sc: its stage check.
 export function recheckFirms(shown, answer, report, sc) {
   const r = report || {};
-  const deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
+  const deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE, groups = deck == null || deck >= GROUPS_AT;
   const full = withPicks({ ...r, firms: [] }, answer, sc);
   const conflicts = (answer && answer.conflicts && typeof answer.conflicts === 'object') ? answer.conflicts : {};
   const shownSlugs = new Set((shown || []).map((f) => f.slug));
@@ -30,7 +30,7 @@ export function recheckFirms(shown, answer, report, sc) {
   const fresh = full.firms.filter((f) => !shownSlugs.has(f.slug));
   const want = ready ? PICK.MAX_SHOWN : PICK.AIM_SHOWN;
   const main = keep.concat(fresh.filter((f) => f.tier !== 'feedback' && f.tier !== 'long')).slice(0, want)
-    .map((f, i) => ({ ...f, tier: !ready ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
+    .map((f, i) => ({ ...f, tier: !groups ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
   const feedback = ready ? fresh.filter((f) => f.tier === 'feedback') : [];
   const long = fresh.filter((f) => f.tier === 'long');   // long shots stay last, in their own group
   const firms = main.concat(held, feedback, long).map((f, i) => ({ ...f, position: i + 1 }));

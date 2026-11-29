@@ -2,7 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding } from './pick.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -60,7 +60,16 @@ function overall(items, stage, teamOnly) {
     const w = (AREA_WEIGHT[x.area] || [5, 5])[stage === 'Pre-seed' ? 0 : 1];
     sum += x.score * w; wsum += w;
   }
-  return wsum ? Math.max(1, Math.min(10, Math.round(sum / wsum))) : null;
+  return wsum ? Math.max(1, Math.min(10, sum / wsum)) : null;   // not rounded: deckScore() and the founders score round to one decimal
+}
+// The deck score to one decimal, so a founder who fixes things sees it move (founder, 29 Nov 2026; claude/plans/score-one-decimal.md).
+// No red flags: the average. With red flags: inside a one-point band under the ceiling, (C - 1) + average / 10, so removing red
+// flags lifts it a band and improving anything else moves it inside the band. With any red flag it stays at 7.0 or less.
+const oneDecimal = (v) => Math.round(v * 10) / 10;
+export function deckScore(avg, nReds) {
+  if (avg == null) return null;
+  const a = Math.max(0, Math.min(10, Number(avg)));
+  return oneDecimal(nReds > 0 ? redCeiling(nReds) - 1 + a / 10 : a);
 }
 
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
@@ -109,7 +118,9 @@ export function assemble(model, firms) {
     ...special.map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // the two overall scores still stop at 10
   const f = firms && typeof firms === 'object' ? firms : {};
   const avg = overall(judged, stage, false);
-  const scores = { deck: avg == null ? null : Math.min(avg, redCeiling(reds.length)), founders: overall(judged, stage, true) };
+  const fAvg = overall(judged, stage, true);
+  // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
+  const scores = { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
   const ready = scores.deck == null || scores.deck >= READY_SCORE;
   return {
     v: 2,
@@ -117,7 +128,8 @@ export function assemble(model, firms) {
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
       story: clip(co.story, 260), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
-    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : 'Ready to send.',
+    // no red flags but under 8 (founder, 29 Nov 15:24): "Almost ready." The page sets it by the same rule for older reports.
+    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
@@ -246,8 +258,8 @@ export function withPicks(report, answer, sc) {
   const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
-  const { firms, wider } = arrange(answer, { ready, stage, ask: co.ask_usd });
-  const next = nextStep(deck, sc, ask);
+  const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
+  const next = nextStep(deck, sc, ask, (r.reds || []).length);
   const out = { ...r, v: 3,
     read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
       country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },

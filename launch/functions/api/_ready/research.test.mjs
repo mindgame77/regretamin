@@ -183,11 +183,14 @@ test('news older than ten years is dropped, and "press Pitch" waits for a ready 
   assert.equal(tooOld('Founded in 2012, acquired in 2021', now), false);   // the newest year counts
   assert.equal(tooOld('Bought a smaller rival', now), false);              // no year named: kept
   const firms = [{ slug: 'true-ventures', name: 'True Ventures' }], tips = [{ slug: 'true-ventures', apply: 'https://www.trueventures.com/pitch', deals: 24, led: 6 }];
-  const weak = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 5 }, firms }, {}, tips, {});
+  const weak = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 5 }, firms, reds: [{ what: 'r' }] }, {}, tips, {});
   assert.equal(weak.todo.firms, 'Fix the red flags in step 1 first. Then press Pitch.');
   // What's good is number 1 on the page, so the red flags are step 2 whenever the report has something good to show.
-  const weak2 = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 5 }, firms, good: [{ what: 'x' }] }, {}, tips, {});
+  const weak2 = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 5 }, firms, reds: [{ what: 'r' }], good: [{ what: 'x' }] }, {}, tips, {});
   assert.equal(weak2.todo.firms, 'Fix the red flags in step 2 first. Then press Pitch.');
+  // no red flags but under 8 (29 Nov 15:24): polish, not fix
+  const almost = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 7.4 }, firms }, {}, tips, {});
+  assert.equal(almost.todo.firms, 'Polish the yellow items to reach 8. Then pitch.');
   const good = buildResearch({ competitors: [], tried: [] }, {}, { company: {}, scores: { deck: 8 }, firms }, {}, tips, {});
   assert.equal(good.todo.firms, 'Press Pitch on the first one today.');
 });
