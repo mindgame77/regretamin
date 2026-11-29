@@ -32,4 +32,4 @@ def render(c):
 <section class="rd-wait" id="rd-wait" hidden><h1>We're reading your deck.</h1>
 <p>Your report will be ready in a few minutes.<br>Keep this page open.</p><ol class="rd-prog" id="rd-prog">{steps}</ol></section>
 <section class="rd-res" id="rd-res" hidden></section>
-</main><script defer src="/ready.js?v={_v('ready.js')}"></script>'''
+</main><script defer src="/ready-report.js?v={_v('ready-report.js')}"></script><script defer src="/ready.js?v={_v('ready.js')}"></script>'''
