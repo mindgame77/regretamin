@@ -2133,7 +2133,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:8px 0 24px}
 .rr-topl{display:flex;flex-direction:column;gap:2px;min-width:0}.rr-acts{display:flex;gap:8px;flex-wrap:wrap}
 .rr-same{margin:-12px 0 16px}
-.rr-main{display:grid;grid-template-columns:236px minmax(0,1fr);gap:40px;align-items:start}
+.rr-main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;align-items:start}
 .rr-aside{position:sticky;top:84px}
 .rr-menu{display:flex;flex-direction:column;gap:2px}
 .rr-mi{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:15px;font-weight:500}
@@ -2224,7 +2224,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-outst{gap:6px}
 .rr-where{flex-direction:row;flex-wrap:wrap;align-items:center}.rr-where select{min-height:44px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;font:inherit;background:#fff;max-width:100%}
 .rr-close{gap:24px}
-.rr-note{display:flex;gap:20px;align-items:flex-start}.rr-notet{display:flex;flex-direction:column;gap:8px;max-width:640px}
+.rr-note{display:flex;gap:20px;align-items:flex-start}.rr-notet{display:flex;flex-direction:column;gap:8px}
 .rr-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;flex:none}
 .rr-fb{display:flex;flex-direction:column;gap:10px;align-items:stretch;padding-top:20px;border-top:1px solid var(--line)}.rr-fb #rd-fbgo{align-self:flex-end}
 .rr-fb textarea{width:100%;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;background:#fff;color:var(--ink);resize:vertical}
@@ -2342,3 +2342,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-dyou{position:absolute;bottom:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFC72C;border:1.5px solid var(--ink);z-index:2}
 .rr-dticks{position:relative;height:20px;margin-top:10px}.rr-dticks span{position:absolute;white-space:nowrap}
 .rr-peh{padding-top:8px}
+/* Round 4, as drawn: the report's own type keeps its mono labels and numbers (the site-wide "one family" rule above would
+   turn them into Geist), and the page sits in the frame's 1240 px with 32 px sides. */
+.rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}
+@media (min-width:1001px){.rr-page{box-sizing:border-box;padding:0 32px}}

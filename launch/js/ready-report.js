@@ -317,7 +317,9 @@
     const nReal = shown.filter((f) => f.tier !== 'held').length;
     const few = x && nReal < 3 ? `<div class="rr-notice rr-nn">${ico('warn', 18)}<p class="rr-body rr-ntxt">${nReal ? t('firms.few', { n: nReal }) : t('firms.none')}</p><a class="rr-link" href="/investors/" target="_blank" rel="noopener">${t('firms.browse')}</a></div>` : '';
     const firmTodo = !ready && shown.length && x ? t('firms.fix_first') : nowLine('firms');
-    const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${head('target', t('firms.h'))}${o.where || ''}`
+    // No heading line here: the frame opens Part 3 straight with the firm groups (round 4, 29 Nov 14:30). The section keeps its
+    // name for the menu and for screen readers.
+    const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${o.where || ''}`
       + (shown.length ? groupHtml : x ? '' : `<p class="rr-small">${t('firms.none')}</p>`) + few
       + outst + firmsLocked + thenCard + skipCard + '</section>';
     sections.push(['firms', t('menu.firms'), '', !x]);

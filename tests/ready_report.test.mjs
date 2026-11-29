@@ -531,3 +531,14 @@ test('round 4: Your ask as drawn: one ring per round, For you over the middle ha
   const old = draw('old-format-research'), oa = old.slice(old.indexOf('id="ask"'));
   if (!(DEMOS['old-format-research'].report.research.rounds || {}).amounts) assert.ok(!oa.includes('rr-dots'), 'a report without the amounts keeps today\'s content');
 });
+
+test('round 4: nothing the frame does not have: Part 3 opens with the firm groups, labels keep their mono type', () => {
+  for (const name of ['finished-8', 'finished-below-8', 'before-research']) {
+    const html = draw(name), p3 = html.slice(html.indexOf('id="part3"'));
+    assert.ok(!p3.includes('<h2 class="rr-h2">Firms that fit</h2>'), name + ': no "Firms that fit" heading line');
+    assert.ok(html.includes('<section id="firms" aria-label="Firms that fit"'), name + ': the section keeps its name for the menu');
+  }
+  const css = read('launch/style.css');
+  assert.ok(css.includes(".rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}"));
+  assert.ok(/\.rr-notet\{display:flex;flex-direction:column;gap:8px\}/.test(css), 'the note runs the card\'s width');
+});
