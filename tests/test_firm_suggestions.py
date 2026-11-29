@@ -15,6 +15,7 @@ MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_pi
 FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm_picker_followup.sql')
 RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
 SPEED = os.path.join(ROOT, 'supabase', 'migrations', '20261129130000_ready_picker_speed.sql')
+RECOVER = os.path.join(ROOT, 'supabase', 'migrations', '20261129130100_ready_research_recover.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
@@ -93,6 +94,8 @@ def _fresh(speed):
     if speed:
         conn.execute(open(SPEED).read())
         conn.execute(open(SPEED).read())    # applying twice is harmless
+        conn.execute(open(RECOVER).read())
+        conn.execute(open(RECOVER).read())
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
 
@@ -353,3 +356,26 @@ def test_speed_migration_drops_nothing_and_grants_nothing():
     body = '\n'.join(l for l in open(SPEED).read().lower().splitlines() if not l.lstrip().startswith('--'))
     assert 'drop ' not in body and 'grant ' not in body and 'delete from public.v2' not in body and 'update public.v2' not in body
     assert 'ready_startup_keys k' in body and '_ready_norm_name(s.startup_name) as nm' not in body
+
+
+def test_a_charged_research_is_known_to_its_owner_only(db):
+    me, other = uuid.uuid4(), uuid.uuid4()
+    rep = uuid.uuid4()
+    db.execute('insert into ready_reports (id, user_id, status) values (%s, %s, %s)', (rep, me, 'done'))
+    q = 'select ready_research_charged(%s)'
+    assert call(db, me, q, (rep,)) is False
+    _charge(db, me, rep, 'report')
+    assert call(db, me, q, (rep,)) is False          # the 10-credit report is not the research
+    _charge(db, me, rep, 'research')
+    assert call(db, me, q, (rep,)) is True
+    assert call(db, other, q, (rep,)) is False       # someone else's report: nothing to finish
+    assert call(db, None, q, (rep,)) is False        # not signed in
+    db.execute('set role anon')
+    try:
+        with pytest.raises(Exception):
+            db.execute(q, (rep,))
+    finally:
+        db.execute('rollback') if db.info.transaction_status else None
+        db.execute('reset role')
+    body = '\n'.join(l for l in open(RECOVER).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'credit_log' not in body and 'check_balances' not in body and 'update ' not in body   # reads through _ready_charged only

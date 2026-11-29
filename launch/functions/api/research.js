@@ -1,6 +1,7 @@
 // POST /api/research  { id }  with the visitor's own sign-in token: the full research for their finished report.
 // Step 3 of "Am I ready to pitch?" (founder, 26 Nov 2026). One request while the page waits; the result is saved on the
-// report (result.research), so it is made once per report and reopens with it. Costs 15 credits, taken once the research is made (ready_credits_ok before, ready_charge after): a run that fails costs nothing.
+// report (result.research), so it is made once per report and reopens with it. Costs 15 credits (ready_credits_ok before, ready_charge after the slow steps). A run that stops before the charge costs
+// nothing; once charged, the work is saved at once and a second press finishes it without a second charge.
 //   1. who is asking, and their own finished report;
 //   2. the model searches the web (Claude's own web search tool) for competitors and for who tried the idea before;
 //   3. rows without a source the search really returned are dropped (./_ready/research.js);
@@ -40,67 +41,85 @@ export async function onRequestPost(ctx) {
   const rpcw = async (fn, args) => {
     try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   };
-  const gate = await rpcw('ready_credits_ok', { p_kind: 'research' });
-  if (!gate) return json({ error: 'credits_unavailable' }, 503);
-  if (gate.status === 'out') return json({ error: 'out_of_credits', need: gate.need, left: gate.left }, 402);
-  if (gate.status === 'limit') return json({ error: 'daily_limit' }, 429);
-  if (gate.status !== 'ok') return json({ error: 'sign_in' }, 401);
+  // A research that was already charged (it stopped before it was saved) is finished without the credit check and without
+  // a second charge (29 Nov, PR 574 follow-up). ready_charge itself never charges a report twice.
+  const charged = (await rpcw('ready_research_charged', { p_report: id })) === true;
+  if (!charged) {
+    const gate = await rpcw('ready_credits_ok', { p_kind: 'research' });
+    if (!gate) return json({ error: 'credits_unavailable' }, 503);
+    if (gate.status === 'out') return json({ error: 'out_of_credits', need: gate.need, left: gate.left }, 402);
+    if (gate.status === 'limit') return json({ error: 'daily_limit' }, 429);
+    if (gate.status !== 'ok') return json({ error: 'sign_in' }, 401);
+  }
 
   const save = (patch) => fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify(patch) }).catch(() => {});
   // A failed research leaves the report as it is; the reason is kept on the row so it can be read later.
   const fail = async (error, status = 502) => { await save({ error: `research: ${String(error).slice(0, 1100)}` }); return json({ error: String(error).split(':')[0] }, status); };
+  const rpc = rpcw;
+  const { research_draft: draft0, research_paid: _p, ...clean } = row.result;   // never carried into the finished report
 
-  // The research works from the deck's full record, written once by the main reading, plus the founder's note. It is not sent
-  // the deck (founder, 28 Nov 20:50: read the deck once).
-  const got = await search(env, researchAsk(row.result, row.note));
-  if (got.error) return fail(/credit balance|quota|billing/i.test(got.error) ? `model_no_credit: ${got.error}` : got.error);
-  const answer = parseModelJson(answerText(got.content));
-  if (!answer) return fail('model_answer_unreadable');
-  const rows = vetted(answer, pagesSeen(got.content));
-
-  const co = row.result.company || {};
-  const rpc = async (fn, args) => {
-    try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
-  };
-  // Reports from the new picker (v: 3) hold only the 2 firms the report showed. The rest open once the research is charged
-  // (founder, 28 Nov: the firm list comes with the paid research, 15 credits since 29 Nov), so for them the charge comes before the firm tips.
-  let base = row.result;
-  if (base.v === 3) {
-    // Check the firms again with the competitors the research found (names and websites) before the list opens.
-    // This is the slow step, so it runs BEFORE the charge (29 Nov: a run that stopped here had already taken the 15 credits
-    // and saved nothing). Nothing is opened or shown by it.
-    const shown = Array.isArray(base.firms) ? base.firms : [];
-    const { sc, args } = pickArgs(base, null, id);
-    const comp = competitorsToCheck(rows, base);
-    const re = await callPicker(SB, mine, { ...args, p_competitors: comp.names, p_competitor_sites: comp.sites });
-    const checked = re.answer ? recheckFirms(shown, re.answer, base, sc) : null;
-    const recheck = checked ? { ...checked.recheck, tries: re.tries, ...(re.misses.length ? { misses: re.misses } : {}) }
-      : { done: false, tries: re.tries, reason: re.reason };   // the report-time picks open instead, as before
-    // The charge comes only now, right before the firms open; only quick steps follow it.
-    const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
-    if (!paid3 || paid3.status !== 'ok') return fail(paid3 ? 'out_of_credits' : 'credits_unavailable', paid3 ? 402 : 503); // not delivered, not charged
-    // the founder's final list goes to the private store; opening it logs every firm not logged yet, once
-    if (checked) await rpc('ready_picks_save', { p_report: id, p_picks: splitPicks({ ...base, firms: checked.firms, outstanding: checked.outstanding, wider: checked.wider }).picks });
-    base = { ...openPicks(base, await rpc('ready_picks_open', { p_report: id })), recheck };
-    row.result = base;
+  // The slow part: the model's web search and, for reports from the new picker (v: 3), the firm re-check. A research that was
+  // charged and saved as a draft (below) skips it and goes straight to the quick steps.
+  let work = charged && draft0 && Array.isArray(draft0.rows && draft0.rows.competitors) ? draft0 : null;
+  if (!work) {
+    // The research works from the deck's full record, written once by the main reading, plus the founder's note. It is not sent
+    // the deck (founder, 28 Nov 20:50: read the deck once).
+    const got = await search(env, researchAsk(clean, row.note));
+    if (got.error) return fail(/credit balance|quota|billing/i.test(got.error) ? `model_no_credit: ${got.error}` : got.error);
+    const answer = parseModelJson(answerText(got.content));
+    if (!answer) return fail('model_answer_unreadable');
+    const rows = vetted(answer, pagesSeen(got.content));
+    const meta = { searches: got.searches, model: got.model, tokens_in: got.usage.in, tokens_out: got.usage.out,
+      tokens_cache_read: got.usage.cache_read, tokens_cache_write: got.usage.cache_write };
+    work = { rows, meta };
+    if (clean.v === 3) {
+      // Reports from the new picker hold only the 2 firms the report showed; the rest open once the research is charged
+      // (founder, 28 Nov). First check the firms again with the competitors the research found (names and websites). This is
+      // slow, so it runs BEFORE the charge (29 Nov: a run that stopped here had taken the 15 credits and saved nothing).
+      const shown = Array.isArray(clean.firms) ? clean.firms : [];
+      const { sc, args } = pickArgs(clean, null, id);
+      const comp = competitorsToCheck(rows, clean);
+      const re = await callPicker(SB, mine, { ...args, p_competitors: comp.names, p_competitor_sites: comp.sites });
+      const checked = re.answer ? recheckFirms(shown, re.answer, clean, sc) : null;
+      work.recheck = checked ? { ...checked.recheck, tries: re.tries, ...(re.misses.length ? { misses: re.misses } : {}) }
+        : { done: false, tries: re.tries, reason: re.reason };   // the report-time picks open instead, as before
+      if (checked) work.picks = splitPicks({ ...clean, firms: checked.firms, outstanding: checked.outstanding, wider: checked.wider }).picks;
+    }
+    // The charge comes only now; only quick steps follow it. A report charged before is not charged again (cost 0).
+    const paid = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
+    if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
+    // Saved as soon as it is charged: if anything after this stops, pressing again finishes from here, with no new charge and
+    // no new search.
+    await save({ result: { ...clean, research_paid: new Date().toISOString(), research_draft: work } });
   }
-  const [ours, tips, peers] = await Promise.all([
-    rpc('v2_ready_research', { p_names: rows.competitors.map((c) => c.name), p_domains: rows.competitors.map((c) => c.site || null), p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other') }),
-    rpc('v2_ready_firm_tips', { p_slugs: (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean) }),   // every firm shown
-    Number(co.ask_usd) > 0 ? rpc('v2_ready_ask_peers', { p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other'), p_ask: Number(co.ask_usd) }) : null,
-  ]);
 
-  // The badges the site already awards each of those firms (the same read the firm pages use).
-  const slugs = (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean);
-  const signals = {};
-  await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
+  try {
+    let base = clean;
+    if (clean.v === 3) {
+      // the founder's final list goes to the private store; opening it logs every firm not logged yet, once
+      if (work.picks) await rpc('ready_picks_save', { p_report: id, p_picks: work.picks });
+      base = { ...openPicks(clean, await rpc('ready_picks_open', { p_report: id })), recheck: work.recheck };
+    }
+    const rows = work.rows, co = base.company || {};
+    const slugs = (Array.isArray(base.firms) ? base.firms : []).map((f) => f && f.slug).filter(Boolean);   // every firm shown
+    const [ours, tips, peers] = await Promise.all([
+      rpc('v2_ready_research', { p_names: rows.competitors.map((c) => c.name), p_domains: rows.competitors.map((c) => c.site || null), p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other') }),
+      rpc('v2_ready_firm_tips', { p_slugs: slugs }),
+      Number(co.ask_usd) > 0 ? rpc('v2_ready_ask_peers', { p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other'), p_ask: Number(co.ask_usd) }) : null,
+    ]);
+    // The badges the site already awards each of those firms (the same read the firm pages use).
+    const signals = {};
+    await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
 
-  const research = buildResearch(rows, ours, row.result, { at: new Date().toISOString(), searches: got.searches, model: got.model, tokens_in: got.usage.in, tokens_out: got.usage.out,
-    tokens_cache_read: got.usage.cache_read, tokens_cache_write: got.usage.cache_write }, tips, signals, peers);
-  const paid = base.v === 3 ? { status: 'ok' } : await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
-  if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
-  await save({ result: { ...row.result, research }, error: null });
-  return json(base.v === 3 ? { research, id, report: { ...row.result, research } } : { research, id });   // v: 3: the page redraws with all the firms
+    const research = buildResearch(rows, ours, base, { at: new Date().toISOString(), ...work.meta }, tips, signals, peers);
+    if (work === draft0) research.finished_later = true;   // recorded: this one was finished by a second press
+    const done = { ...base, research };
+    await save({ result: done, error: null });
+    return json(base.v === 3 ? { research, id, report: done } : { research, id });   // v: 3: the page redraws with all the firms
+  } catch (e) {
+    await save({ error: `research: after the charge: ${String(e && e.message || e).slice(0, 600)}` });
+    return json({ error: 'unfinished', paid: true }, 502);   // charged and saved as a draft: pressing again finishes it
+  }
 }
 
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.
