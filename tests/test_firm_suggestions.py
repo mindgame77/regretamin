@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
 FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm_picker_followup.sql')
 RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
+SPEED = os.path.join(ROOT, 'supabase', 'migrations', '20261129130000_ready_picker_speed.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
@@ -66,6 +67,12 @@ insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amoun
 
 @pytest.fixture(scope='module')
 def db():
+    conn, drop = _fresh(speed=True)
+    yield conn
+    drop()
+
+
+def _fresh(speed):
     if not DSN:
         pytest.skip('PICKER_PG_DSN is not set (a throwaway local Postgres)')
     psycopg = pytest.importorskip('psycopg')
@@ -83,12 +90,17 @@ def db():
     conn.execute(open(RECHECK).read())
     conn.execute(open(RECHECK).read())
     conn.execute(FIXTURE)
+    if speed:
+        conn.execute(open(SPEED).read())
+        conn.execute(open(SPEED).read())    # applying twice is harmless
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
-    yield conn
-    conn.close()
-    with psycopg.connect(DSN, autocommit=True) as c:
-        c.execute(f'drop database {name} with (force)')
+
+    def drop():
+        conn.close()
+        with psycopg.connect(DSN, autocommit=True) as c:
+            c.execute(f'drop database {name} with (force)')
+    return conn, drop
 
 
 def pick(db, **kw):
@@ -271,3 +283,73 @@ def test_conflicts_name_the_competitor_and_twenty_are_checked(db):
     assert 'alpha' in out['conflicts'] and 'alpha' not in [f['slug'] for f in out['firms']]
     body = '\n'.join(l for l in open(RECHECK).read().lower().splitlines() if not l.lstrip().startswith('--'))
     assert 'drop function' not in body and 'grant ' not in body and 'revoke ' not in body   # replaced in place, grants kept
+
+
+# --- speed (PM, 28 Nov 21:34): the same answers, looked up instead of cleaned on every call ---------------------------
+SPEED_INPUTS = [
+    dict(),
+    dict(p_country=None),
+    dict(p_stage='Pre-seed'),
+    dict(p_competitors=['Stripe, Inc.']),
+    dict(p_competitors=['Totally Different Name'], p_competitor_sites=['https://www.rivalbr.com/about']),
+    dict(p_competitors=['Ada']),
+    dict(p_competitors=['Ada'], p_competitor_sites=['ada-de.example']),
+    dict(p_competitors=['Filler %d' % i for i in range(12)] + ['RivalUS']),
+    dict(p_competitors=['RIVALUS LLC', 'rival-br', 'Ada GmbH', 'x', ''], p_competitor_sites=[None, 'http://rivalbr.com', None, 'ada-de.example?q=1', None]),
+    dict(p_competitors=None, p_sectors=['Payments'], p_ask=2000000),
+]
+
+
+def test_speed_gives_the_same_answer_for_every_input():
+    before, drop_b = _fresh(speed=False)
+    after, drop_a = _fresh(speed=True)
+    try:
+        for kw in SPEED_INPUTS:
+            assert pick(before, **kw) == pick(after, **kw), kw
+    finally:
+        drop_b(); drop_a()
+
+
+def _keys_are_current(db):
+    return db.execute("""select count(*) from (
+        (select startup_id, _ready_norm_name(startup_name), _ready_norm_domain(domain) from v2_startups
+         except select startup_id, nm, dom from ready_startup_keys)
+        union all
+        (select startup_id, nm, dom from ready_startup_keys
+         except select startup_id, _ready_norm_name(startup_name), _ready_norm_domain(domain) from v2_startups)) d""").fetchone()[0] == 0
+
+
+def test_startup_keys_follow_inserts_updates_and_deletes(db):
+    assert _keys_are_current(db)
+    db.execute("insert into v2_startups (startup_id, startup_name, domain, st_country) values (900, 'Newco Ltd', 'www.newco.example', 'US'), (901, 'Gone', null, 'US')")
+    assert _keys_are_current(db)
+    db.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) values (2, 900, 'Seed', current_date - 20)")
+    assert 'beta' in pick(db, p_competitors=['newco'])['conflicts']                # found by its new cleaned name
+    db.execute("update v2_startups set startup_name = 'Renamed Co' where startup_id = 900")
+    assert _keys_are_current(db)
+    assert 'beta' not in pick(db, p_competitors=['newco'])['conflicts']
+    assert 'beta' in pick(db, p_competitors=['x'], p_competitor_sites=['newco.example'])['conflicts']   # the website still matches
+    db.execute("update v2_startups set domain = 'other.example' where startup_id = 900")
+    assert _keys_are_current(db)
+    assert 'beta' not in pick(db, p_competitors=['x'], p_competitor_sites=['newco.example'])['conflicts']
+    db.execute("delete from v2_deals where startup_id = 900")
+    db.execute("delete from v2_startups where startup_id in (900, 901)")
+    assert _keys_are_current(db)
+    assert db.execute('select count(*) from ready_startup_keys where startup_id in (900, 901)').fetchone()[0] == 0
+
+
+def test_startup_keys_are_not_readable_by_visitors(db):
+    for role in ('authenticated', 'anon'):
+        db.execute(f'set role {role}')
+        try:
+            with pytest.raises(Exception):
+                db.execute('select * from ready_startup_keys')
+        finally:
+            db.execute('rollback') if db.info.transaction_status else None
+            db.execute('reset role')
+
+
+def test_speed_migration_drops_nothing_and_grants_nothing():
+    body = '\n'.join(l for l in open(SPEED).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'drop ' not in body and 'grant ' not in body and 'delete from public.v2' not in body and 'update public.v2' not in body
+    assert 'ready_startup_keys k' in body and '_ready_norm_name(s.startup_name) as nm' not in body
