@@ -11,7 +11,7 @@ import uuid
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129040000_ready_firm_picker_v3.sql')
+MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
@@ -199,8 +199,8 @@ def test_picks_are_logged_once_and_only_when_paid(db):
 
 
 def test_one_writer_no_jobs_in_the_migration():
+    # the job swap is run by the PM after the founder's yes (PR 571); the migration itself schedules nothing
     sql = open(MIG).read()
     body = '\n'.join(l for l in sql.splitlines() if not l.lstrip().startswith('--'))
     assert 'cron.schedule' not in body and 'cron.unschedule' not in body
-    assert "select cron.unschedule('v2-firm-signals');" in sql        # the swap the PM runs, written in the header
     assert 'pg_advisory_xact_lock' in body

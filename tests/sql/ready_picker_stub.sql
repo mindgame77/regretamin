@@ -1,4 +1,4 @@
--- A local stand-in for the parts of the live database that 20261129040000_ready_firm_picker_v3.sql reads (column names and types as
+-- A local stand-in for the parts of the live database that 20261129030512_ready_firm_picker_v3.sql reads (column names and types as
 -- on live, 28 Nov 2026), plus a small made-up fixture. Used by tests/test_firm_suggestions.py on a throwaway local Postgres only.
 create schema if not exists auth;
 do $$ begin

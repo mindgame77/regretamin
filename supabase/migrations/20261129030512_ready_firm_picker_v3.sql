@@ -1,28 +1,5 @@
 -- "Am I ready to pitch?": firm suggestions and next-step advice, step 1 (claude/plans/firm-suggestions.md, founder 28 Nov 2026).
--- NOT YET APPLIED TO LIVE. The PM applies it after review; the file is then renamed to its recorded version.
--- Everything here is new; nothing existing is changed or removed:
---   * v2_firm_signal_journal   one row per firm and signal (optional sector and stage, '' when not set), with since and evidence.
---   * v2_signal_queue          firms whose deals or firm data changed; drained every 5 minutes (no AI).
---   * v2_signals_compute()     the six existing signals (+ 'down'), the very same rule as v2_refresh_firm_signals(), for some firms or all.
---   * v2_signals_recalc()      writes those firms' rows in v2_firm_signals and their journal rows, incl. the two new sector signals.
---   * v2_signals_drain()       takes queued firms and recalculates them; triggers on v2_deals, v2_startup_sectors, v2_funds and
---                              v2_top_firms queue the affected firms (statement-level, never break the writer).
---   * ready_suggestions        the suggestion log: one row per firm shown in a report. Nobody reads it directly.
---   * v2_ready_firms_v3()      the new picker: hard filters, points, the numbers for the ask check, rotation counts. Read-only.
---   * ready_report_picks       a report's firms, out of the founder's reach until the research is paid; ready_picks_save() stores
---                              them and logs the 2 the report shows (once), ready_picks_open() opens and logs the rest (once).
---   * admin_suggestions()      the admin table; null for anyone who is not an admin.
--- v2_ready_firms_geo and v2_ready_firms stay as they are: the site falls back to them when v2_ready_firms_v3 fails.
---
--- ONE WRITER for v2_firm_signals. Today the only writer is cron job 'v2-firm-signals' (41 9 * * *, select v2_refresh_firm_signals()).
--- This file schedules no job. Right after applying, the PM runs this swap, so v2_signals_recalc() becomes the only writer:
---   select cron.unschedule('v2-firm-signals');
---   select cron.schedule('v2-signals-daily', '41 9 * * *', 'select public.v2_signals_recalc(null)');   -- same time as the old job
---   select cron.schedule('v2-signals-queue', '*/5 * * * *', 'select public.v2_signals_drain(300)');
---   select public.v2_signals_recalc(null);   -- fills the journal; v2_firm_signals gets the same values (checked: 0 of 5,796 firms differ)
--- Keeping the old job next to these is not safe: v2_firm_signals has a primary key on firm_id, so its delete-all-and-insert and a
--- drain running at the same moment make one of them fail on a duplicate key. v2_signals_recalc() takes a lock, so its own two runs
--- never overlap. Until the swap is done, the triggers only fill v2_signal_queue (nothing drains it).
+-- Everything here is new; nothing existing is changed or removed. No cron job is scheduled here (the PM runs the job swap separately).
 do $wrapci$
 begin
   if to_regclass('public.v2_deals') is null or to_regclass('public.firm_summary') is null or to_regclass('public.v2_startups') is null
@@ -34,14 +11,13 @@ begin
     return;
   end if;
 
-  -- ---------------------------------------------------------------- signals journal
   execute $t$
 create table if not exists public.v2_firm_signal_journal (
   firm_id    bigint not null,
-  signal     text   not null,             -- top, lead, up, down, chain, spec, fund, sector_slowed, sector_stopped (new ones need no schema change)
-  sector     text   not null default '',  -- a narrow sector (v2_startup_sectors.industry_name), '' when the signal is about the whole firm
-  stage      text   not null default '',  -- a round name, '' when not about one stage
-  since      date   not null default current_date,  -- the first day the signal was seen; kept while it holds
+  signal     text   not null,
+  sector     text   not null default '',
+  stage      text   not null default '',
+  since      date   not null default current_date,
   evidence   jsonb,
   updated_at timestamptz not null default now(),
   primary key (firm_id, signal, sector, stage))$t$;
@@ -54,7 +30,6 @@ create table if not exists public.v2_firm_signal_journal (
   execute 'revoke all on table public.v2_signal_queue from public, anon, authenticated';
   execute 'comment on table public.v2_signal_queue is ''Firms whose signals must be recalculated (firm_id 0 = all firms). Filled by triggers, drained by v2_signals_drain().''';
 
-  -- The six signals, exactly as v2_refresh_firm_signals() computes them, for the given firms (null = all) and day.
   execute $fn$
 create or replace function public.v2_signals_compute(p_firms bigint[] default null, p_today date default current_date)
 returns table (firm_id bigint, deals_now integer, deals_prev integer, led_now integer, signals text[])
@@ -119,10 +94,6 @@ as $body$
    where s.listed and (p_firms is null or s.firm_id = any(p_firms))
 $body$$fn$;
 
-  -- The two new sector signals, per firm and narrow sector. Rules (also in the pull request):
-  --   sector_slowed : 2+ deals in that sector in the 24 months before the last 12, at least one in the last 12, and the yearly pace
-  --                   at most half of before (last 12 <= before / 4).
-  --   sector_stopped: 2+ deals in that sector before the last 12 months, none in the last 12, and 3+ deals elsewhere in the last 12.
   execute $fn$
 create or replace function public.v2_signals_sector(p_firms bigint[] default null, p_today date default current_date)
 returns table (firm_id bigint, signal text, sector text, evidence jsonb)
@@ -152,7 +123,6 @@ as $body$
    where sx.n_before >= 2 and sx.n12 = 0 and a.n12 >= 3
 $body$$fn$;
 
-  -- Recalculate some firms (null = all): their v2_firm_signals rows (same values as the daily job) and their journal rows.
   execute $fn$
 create or replace function public.v2_signals_recalc(p_firms bigint[] default null)
 returns integer
@@ -162,7 +132,7 @@ set statement_timeout to '170s'
 as $body$
 declare n int;
 begin
-  perform pg_advisory_xact_lock(hashtext('v2_signals_recalc'));   -- the queue drain and the daily run never overlap
+  perform pg_advisory_xact_lock(hashtext('v2_signals_recalc'));
   create temp table if not exists _sig (firm_id bigint, deals_now int, deals_prev int, led_now int, signals text[]) on commit drop;
   truncate _sig;
   insert into _sig select * from v2_signals_compute(p_firms, current_date);
@@ -184,7 +154,6 @@ begin
   insert into v2_firm_signal_journal as j (firm_id, signal, sector, stage, evidence)
   select firm_id, signal, sector, stage, evidence from _want
   on conflict (firm_id, signal, sector, stage) do update set evidence = excluded.evidence, updated_at = now();
-  -- a signal that no longer holds leaves the journal (only for the firms recalculated)
   delete from v2_firm_signal_journal j
    where (p_firms is null or j.firm_id = any(p_firms))
      and not exists (select 1 from _want w where w.firm_id = j.firm_id and w.signal = j.signal and w.sector = j.sector and w.stage = j.stage);
@@ -213,7 +182,6 @@ begin
 end
 $body$$fn$;
 
-  -- Triggers: queue the firms a change touches. A failure here never stops the write (same pattern as firm_summary_by_firm_trg).
   execute $fn$
 create or replace function public.v2_signals_queue_trg()
 returns trigger
@@ -231,7 +199,6 @@ begin
       if tg_op = 'INSERT' then select array_agg(distinct startup_id) into sids from new_rows;
       elsif tg_op = 'DELETE' then select array_agg(distinct startup_id) into sids from old_rows;
       else select array_agg(distinct startup_id) into sids from (select startup_id from new_rows union select startup_id from old_rows) x; end if;
-      -- every firm in those startups: the order of first cheques ('chain') and sector shares can change for all of them
       select array_agg(distinct d.firm_id) into fids from v2_deals d where d.startup_id = any(sids);
     end if;
     if tg_table_name in ('v2_deals', 'v2_funds') then
@@ -274,9 +241,6 @@ $body$$fn$;
   execute 'revoke all on function public.v2_signals_recalc(bigint[]) from public, anon, authenticated';
   execute 'revoke all on function public.v2_signals_drain(integer) from public, anon, authenticated';
 
-  -- No cron job is scheduled here: see the swap at the top of this file (the PM runs it).
-
-  -- ---------------------------------------------------------------- suggestion log
   execute $t$
 create table if not exists public.ready_suggestions (
   id         bigserial primary key,
@@ -284,9 +248,9 @@ create table if not exists public.ready_suggestions (
   user_id    uuid   not null,
   firm_id    bigint not null,
   slug       text   not null,
-  position   smallint not null,           -- 1 = first on the page
-  tier       text   not null,             -- best, strong, rest (deck 8+); aim (deck under 8); feedback (knows the field, stopped)
-  match      text   not null default 'narrow',  -- narrow, or wider (filled from the broad sector)
+  position   smallint not null,
+  tier       text   not null,
+  match      text   not null default 'narrow',
   score      numeric,
   created_at timestamptz not null default now())$t$;
   execute 'create index if not exists ready_suggestions_at on public.ready_suggestions (created_at)';
@@ -295,25 +259,20 @@ create table if not exists public.ready_suggestions (
   execute 'alter table public.ready_suggestions enable row level security';
   execute 'revoke all on table public.ready_suggestions from public, anon, authenticated';
   execute 'revoke all on sequence public.ready_suggestions_id_seq from public, anon, authenticated';
-
-  -- A firm is logged at most once per report.
   execute 'create unique index if not exists ready_suggestions_once on public.ready_suggestions (report_id, firm_id)';
 
-  -- The firms a report picked, kept out of the founder's reach until the full research is paid for (founder, 28 Nov: "the
-  -- 10-credit report ... must not give away the firm list"). The report row itself holds only the first 2.
   execute $t$
 create table if not exists public.ready_report_picks (
   report_id  uuid primary key references public.ready_reports(id) on delete cascade,
   user_id    uuid not null,
-  picks      jsonb not null,                -- {firms: [...in order, max 12], outstanding, wider}
+  picks      jsonb not null,
   logged_free boolean not null default false,
-  opened_at  timestamptz,                   -- when the full research opened them
+  opened_at  timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now())$t$;
   execute 'alter table public.ready_report_picks enable row level security';
   execute 'revoke all on table public.ready_report_picks from public, anon, authenticated';
 
-  -- Was this report (kind 'report' or 'research') charged to the caller? Writes nothing.
   execute $fn$
 create or replace function public._ready_charged(p_report uuid, p_kind text)
 returns boolean
@@ -326,7 +285,6 @@ as $body$
 $body$$fn$;
   execute 'revoke all on function public._ready_charged(uuid, text) from public, anon, authenticated';
 
-  -- Log firms of a report's stored picks: positions up to p_upto (null = all). Firms already logged are skipped.
   execute $fn$
 create or replace function public._ready_log(p_report uuid, p_upto integer)
 returns integer
@@ -351,8 +309,6 @@ end
 $body$$fn$;
   execute 'revoke all on function public._ready_log(uuid, integer) from public, anon, authenticated';
 
-  -- The report's owner stores the picks once the report is charged. The first 2 (the ones the report shows) are logged once,
-  -- on the first save. A later save (the founder told us their country) replaces the picks until the research opens them.
   execute $fn$
 create or replace function public.ready_picks_save(p_report uuid, p_picks jsonb)
 returns jsonb
@@ -382,7 +338,6 @@ $body$$fn$;
   execute 'revoke all on function public.ready_picks_save(uuid, jsonb) from public, anon';
   execute 'grant execute on function public.ready_picks_save(uuid, jsonb) to authenticated, service_role';
 
-  -- Once the full research is charged, its owner gets all the picks; every firm not logged yet is logged, once.
   execute $fn$
 create or replace function public.ready_picks_open(p_report uuid)
 returns jsonb
@@ -404,7 +359,6 @@ $body$$fn$;
   execute 'revoke all on function public.ready_picks_open(uuid) from public, anon';
   execute 'grant execute on function public.ready_picks_open(uuid) to authenticated, service_role';
 
-  -- ---------------------------------------------------------------- the picker
   execute $fn$
 create or replace function public.v2_ready_firms_v3(p_stage text, p_sectors text[], p_country text default null,
   p_competitors text[] default null, p_ask numeric default null, p_report uuid default null)
@@ -414,12 +368,9 @@ set search_path to 'public', 'pg_temp'
 set statement_timeout to '8s'
 as $body$
 with
--- Points, in one place (also listed in the pull request). Highest total first.
 wt as (select 40.0 as w_sector, 5.0 as w_extra_sector, 10.0 as max_extra, 20.0 as w_stage, 15.0 as w_country, 7.0 as w_region,
               8.0 as w_model, 8.0 as w_round_in, 4.0 as w_round_near,
               3.0 as w_up, 3.0 as w_lead, 3.0 as w_fund, 3.0 as w_spec, 2.0 as w_chain, -6.0 as w_slowed,
-              -- shares count fully only after a few deals: as if every firm also had 3 more deals at the usual rate
-              -- (10% in the sectors, 30% at the stage), so 1 deal out of 1 is not "100%" and 2 of 3 is still a real fit
               3.0 as k_prior, 0.10 as pr_sector, 0.30 as pr_stage),
 prm as (select case when lower(coalesce(p_stage, '')) like 'pre%' then 'Pre-seed' else 'Seed' end as stage,
                nullif(upper(btrim(coalesce(p_country, ''))), '') as c,
@@ -434,13 +385,11 @@ sn as (
     from v2_startup_sectors ss
    where ss.is_current and ss.sector_id in (select sector_id from brd)
    group by 1),
--- startups from the founder's country (same meaning as v2_ready_firms_geo)
 cs as (
   select s.startup_id from v2_startups s, prm where prm.c is not null and s.is_current and upper(s.st_country) = prm.c
   union
   select r.startup_id from v2_founder_facts r join v2_founder_facts c on c.founder_id = r.founder_id and c.fact = 'current_country', prm
    where prm.c is not null and r.fact = 'role' and r.startup_id is not null and upper(btrim(c.value)) = prm.c),
--- the deck's competitors we hold (a name that only one startup carries)
 inp as (select distinct lower(btrim(x)) as nm from unnest((coalesce(p_competitors, '{}'::text[]))[1:10]) x where btrim(coalesce(x, '')) <> ''),
 cst as (
   select min(s.startup_id) as startup_id, min(s.startup_name) as name, min(upper(s.st_country)) as country
@@ -505,7 +454,6 @@ cand as (
      and not coalesce(h.conflict, false)),
 pts as (
   select c.*,
-         -- stopped in every narrow sector it knows: shown for feedback only, never in the best or strong slots
          (c.match = 'narrow' and coalesce(cardinality(c.sectors), 0) > 0 and c.sectors <@ c.stopped) as feedback_only,
          round((
            case when c.match = 'narrow' then wt.w_sector * (c.n24_nar + wt.k_prior * wt.pr_sector) / (c.n24 + wt.k_prior)
@@ -529,7 +477,6 @@ pool as (
   (select * from pts where match = 'narrow' order by score desc, n12 desc, firm_id limit 30)
   union all
   (select * from pts where match = 'wider' order by score desc, n12 desc, firm_id limit 15)),
--- rotation counts from the suggestion log (last 30 days)
 lg as (select * from ready_suggestions where created_at >= now() - interval '30 days' and report_id is distinct from p_report),
 last_rep as (select report_id from lg order by created_at desc, id desc limit 1),
 shown as (
@@ -538,7 +485,6 @@ shown as (
          bool_or(l.report_id = (select report_id from last_rep) and l.tier in ('best', 'strong')) as last_top
     from lg l group by 1),
 ever as (select distinct firm_id from ready_suggestions where firm_id in (select firm_id from pool)),
--- the ask check: rounds at this stage of the firms that fit (narrow candidates), last 3 years, one amount per round
 fitrounds as (
   select v.startup_id, v.deal_date, max(v.round_amount) as amt
     from v2_deals v cross join prm
@@ -583,7 +529,6 @@ select jsonb_build_object(
          order by (i.investor_title = 'Firm') desc, i.display_order nulls last limit 1)
     ) order by (p.match = 'narrow') desc, p.score desc, p.n12 desc, p.firm_id)
     from pool p left join shown s on s.firm_id = p.firm_id), '[]'::jsonb),
-  -- shown only from 8 rounds of 3 or more firms (fewer: the check stays silent)
   'ask_rounds', (select case when count(*) >= 8 and (select count(distinct v.firm_id) from v2_deals v cross join prm
                      where v.shown and v.round = prm.stage and v.amount_currency = 'USD' and v.round_amount > 0 and v.deal_date >= current_date - 1095
                        and v.firm_id in (select firm_id from pts where match = 'narrow')) >= 3 then jsonb_build_object(
@@ -597,7 +542,6 @@ $body$$fn$;
   execute 'grant execute on function public.v2_ready_firms_v3(text, text[], text, text[], numeric, uuid) to authenticated, service_role';
   execute 'comment on function public.v2_ready_firms_v3(text, text[], text, text[], numeric, uuid) is ''Am I ready to pitch, firm suggestions step 1: candidates that pass the hard filters (stage, narrow sector or wider, a deal in 12 months, no same-market competitor) with points, rotation counts and the numbers for the ask check. Read-only.''';
 
-  -- ---------------------------------------------------------------- admin table
   if to_regprocedure('public.analytics_is_admin()') is not null then
     execute $fn$
 create or replace function public.admin_suggestions(p_days integer default 30)
