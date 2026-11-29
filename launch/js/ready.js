@@ -257,7 +257,7 @@
     const R = window.RegretReport;
     if (!R) { res.innerHTML = '<p>The report could not be drawn. Refresh the page.</p>'; return show(res); }
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
-      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG });
+      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
     bindDeck(); bindMenu();
     $('rd-pdf').addEventListener('click', () => window.print());

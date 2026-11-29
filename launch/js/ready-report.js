@@ -293,7 +293,7 @@
     // The closing note and the feedback box (ready_feedback, as before).
     const cl = T.closing || {};
     const closing = `<section id="feedback" aria-label="${t('menu.feedback')}" class="rr-card rr-quietc rr-close"><div class="rr-note">`
-      + (cl.photo ? `<img src="${esc(cl.photo)}" alt="" class="rr-photo">` : `<span class="rr-photo rr-photo0" aria-hidden="true">${esc(cl.initials || '')}</span>`)
+      + (cl.photo ? `<img src="${esc(cl.photo)}" width="72" height="72" alt="${esc(o.photoAlt || '')}" class="rr-photo">` : '')   // the founder's photo, the same file as on the pricing block
       + `<div class="rr-notet"><p class="rr-body">${t('closing.note')}</p><p class="rr-small">${t('closing.sign')}</p></div></div>`
       + `<div class="rr-fb" id="rd-fb"><label for="rd-fbt" class="rr-h3">${t('closing.label')}</label><textarea id="rd-fbt" rows="4" maxlength="4000"></textarea><button type="button" class="rr-btn" id="rd-fbgo">${t('closing.send')}</button><p class="rr-small" id="rd-fbmsg" aria-live="polite"></p></div></section>`;
     sections.push(['feedback', t('menu.feedback'), '']);

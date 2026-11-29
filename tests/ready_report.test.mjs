@@ -184,3 +184,15 @@ test('links built from report data: only http and https become a link, the rest 
   const http = structuredClone(DEMOS['finished-8'].report); http.research.competitors[0].src = 'http://old.example/page';
   assert.ok(R.render(http, { copy }).includes('href="http://old.example/page"'), 'http is allowed');
 });
+
+test("the closing note carries the founder's photo, the same file as the pricing block, with its alt text", () => {
+  const all = JSON.parse(read('launch/copy.json'));
+  assert.equal(copy.closing.photo, '/assets/team/olexi.jpg');
+  assert.ok(fs.existsSync(new URL('launch' + copy.closing.photo, root)), 'the photo file is in the repo');
+  const html = draw('finished-8', { photoAlt: all.site.pricing.photo_alt });
+  assert.ok(html.includes('<img src="/assets/team/olexi.jpg" width="72" height="72" alt="Olexi Masky" class="rr-photo">'));
+  assert.ok(!('initials' in copy.closing));
+  assert.ok(read('launch/js/ready.js').includes('photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt'));
+  assert.match(all.site.pricing.explain, /\b15 to find out who to pitch\b/);   // the full research costs 15 credits
+  assert.doesNotMatch(all.site.pricing.explain, /\b25\b/);
+});

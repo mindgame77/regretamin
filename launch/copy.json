@@ -221,7 +221,7 @@
    "note": "We built this because we want your raise to go well. The investor you pick will be part of your life for years, so make it a good match and make it last. Go build a great company, with or without us.",
    "name": "Olexi Masky",
    "photo_alt": "Olexi Masky",
-   "explain": "10 credits to find out what's wrong with your pitch. 25 to find out who to pitch and who to skip.",
+   "explain": "10 credits to find out what's wrong with your pitch. 15 to find out who to pitch and who to skip.",
    "title_pick": "Choose your plan",
    "first": {
     "percent": 50,
@@ -1745,11 +1745,9 @@
   },
   "dothis": "Do this next",
   "closing": {
-   "_note": "Placeholder until the founder sends his photo and his note (open point in the pull request).",
    "note": "There is no perfect pitch deck. A deck is a story, and there are many ways to tell yours. But it has to be interesting, and it has to touch hearts. Numbers get you checked. A story gets you remembered.",
    "sign": "Olexi Masky · founder of Regretamin",
-   "photo": "",
-   "initials": "OM",
+   "photo": "/assets/team/olexi.jpg",
    "label": "Tell me what would make this report better. I read every note.",
    "send": "Send feedback",
    "thanks": "Thank you. I read every one.",
