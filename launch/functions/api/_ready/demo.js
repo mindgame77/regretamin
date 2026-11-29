@@ -117,6 +117,8 @@ export const DEMOS = {
   'paid-unfinished': { title: 'Research paid but not finished: Finish the research', report: { ...BASE, research_paid: '2026-11-20T10:00:00Z' }, research: 'finished-below-8' },
   'research-failed': { title: 'Before the research, press Unlock: the research fails, nothing charged', report: BASE, research: 'failed' },
   'no-competitors': { title: 'Research done, no competitors and no earlier attempts found', report: done(BASE, FIRMS_LOW.slice(0, 3)), patch: { competitors: [], skip: [], tried: [], todo: { ...RESEARCH.todo, competitors: '', tried: '' } } },
+  'with-slides': { title: 'Research done, with pictures of the slides (invented pictures drawn in the page, not a real deck)', report: null, pics: true },
+  'with-slides-before': { title: 'Before the research, with pictures of the slides (invented)', report: BASE, research: 'finished-below-8', pics: true },
   'no-ask': { title: 'Research done, the deck names no ask', report: { ...done(BASE, FIRMS_LOW.slice(0, 3)), company: { ...BASE.company, ask_usd: null }, read: { ...BASE.read, ask_usd: null } },
     patch: { rounds: { ...RESEARCH.rounds, ask: null, line: '', peers: null }, todo: { ...RESEARCH.todo, ask: 'Add your ask to the deck: the amount and what it pays for.' } } },
   'few-firms': { title: 'Research done, fewer firms than expected (wider match)', report: { ...done(BASE, FIRMS_LOW.slice(0, 2).map((f) => ({ ...f, match: 'wider' }))), wider: true } },
@@ -130,6 +132,7 @@ export const DEMOS = {
   'old-format-research': { title: 'An old report with its full research', report: null },
 };
 DEMOS['old-format-research'].report = { ...DEMOS['old-format'].report, research: RESEARCH };
+DEMOS['with-slides'].report = DEMOS['finished-8'].report;
 // the patch for a state: applied to the research of that report
 for (const d of Object.values(DEMOS)) if (d.patch && d.report.research) d.report = { ...d.report, research: { ...d.report.research, ...d.patch } };
 

@@ -168,12 +168,15 @@
       + (placeOf(it.where).key === 'whole' && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
+    // Pictures of the slides, when the report has them (o.pics: slide number -> a short-lived signed https address, or an invented
+    // picture drawn in code for the demo pages). Small in the strip, large in the open slide. Otherwise the grey tiles, as before.
+    const pic = (n) => { const u = n && o.pics ? String(o.pics[n] || '') : ''; return /^https:\/\//.test(u) || /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ''; };
     const panel = (tl, i) => {
-      const prev = tiles[i - 1], nxt = tiles[i + 1];
+      const prev = tiles[i - 1], nxt = tiles[i + 1], big = pic(tl.n);
       const nav = (tt, dir) => (tt ? `<button type="button" class="rr-btn rr-btn2" data-tile="${esc(tt.key)}">${dir < 0 ? '← ' + esc(tileName(tt)) : esc(tileName(tt)) + ' →'}</button>` : '<span></span>');
       const empty = !tl.red.length && !tl.amber.length && !tl.good.length;
-      return `<div class="rr-card rr-panel${empty && !tl.exc ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
-        + `<div class="rr-pleft"><div class="rr-shot rr-shot-${worst(tl)}" aria-hidden="true"><span class="rr-h2">${esc(tileName(tl))}</span></div><div class="rr-row1">${nav(prev, -1)}${nav(nxt, 1)}</div></div>`
+      return `<div class="rr-card rr-panel${big ? ' rr-panelp' : ''}${empty && !tl.exc ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
+        + `<div class="rr-pleft">${big ? `<img class="rr-big" src="${esc(big)}" alt="${t('deck.slide', { n: tl.n })}" loading="lazy" decoding="async">` : `<div class="rr-shot rr-shot-${worst(tl)}" aria-hidden="true"><span class="rr-h2">${esc(tileName(tl))}</span></div>`}<div class="rr-row1">${nav(prev, -1)}${nav(nxt, 1)}</div></div>`
         + `<div class="rr-pright">${tl.exc ? `<a class="rr-link" href="#exceptional">${t('deck.exc_on', { n: tl.exc })}</a>` : ''}`
         + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red')).join('')}${tl.amber.map((it) => card(it, 'amber')).join('')}</ul>` : '')
         + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div></div>';
@@ -181,7 +184,7 @@
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
       + `<div class="rr-stripw"><button type="button" class="rr-btn rr-btn2 rr-btni" data-scroll="-1" aria-label="${t('deck.left')}">${ico('back', 16)}</button>`
       + `<ul class="rr-strip" aria-label="${t('deck.strip')}">${tiles.map((tl) => `<li><button type="button" class="rr-tile" data-tile="${esc(tl.key)}" aria-pressed="${tl === firstOpen}" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}">`
-        + `<span class="rr-shot rr-shot-${worst(tl)}${tl.key === 'missing' ? ' rr-miss' : ''}"><span class="rr-num rr-tn">${esc(tileName(tl))}</span>${tl.key === 'missing' ? '' : '<span class="rr-ph" aria-hidden="true"><i></i><i></i></span>'}</span>`
+        + `<span class="rr-shot rr-shot-${worst(tl)}${tl.key === 'missing' ? ' rr-miss' : ''}"><span class="rr-num rr-tn">${esc(tileName(tl))}</span>${tl.key === 'missing' ? '' : pic(tl.n) ? `<img class="rr-thumb" src="${esc(pic(tl.n))}" alt="" loading="lazy" decoding="async">` : '<span class="rr-ph" aria-hidden="true"><i></i><i></i></span>'}</span>`
         + `<span class="rr-tc">${counts(tl)}</span></button></li>`).join('')}</ul>`
       + `<button type="button" class="rr-btn rr-btn2 rr-btni" data-scroll="1" aria-label="${t('deck.right')}">${ico('arrow', 16)}</button></div>`
       + tiles.map(panel).join('') + '</section>' : '';

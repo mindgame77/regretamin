@@ -30,6 +30,52 @@
     if (/\.(docx?|pages|odp|odt)$/.test(n)) return 'We read decks as PDF only. Export yours as a PDF and add that.';
     return 'We read PDF files only. Export your deck as a PDF (in Google Slides: File, Download, PDF) and add that.';
   }
+  // ---- Pictures of the slides (claude/plans/slide-pictures.md, founder 29 Nov) ---------------------------------------------
+  // Made here, in the founder's own browser, after the upload: each page of the PDF drawn to a JPEG 1200 px wide (about 100 KB),
+  // stored privately in deck-slides/<user id>/<report id>/<n>.jpg (only the owner can read them), and their count and sizes
+  // saved on the report. pdf.js 6.5.438 (Apache-2.0, the published legacy build, our own copy) is loaded only when a file is
+  // chosen. If anything fails (old browser, protected PDF, more than 40 pages) there are no pictures and nothing else changes:
+  // the report never waits for them for more than 20 seconds after it is ready.
+  const PDFJS = '/assets/vendor/pdfjs-6.5.438/', SLIDES = { max: 40, width: 1200, quality: 0.72, again: 0.55, cap: 150 * 1024, wait: 20000 };
+  let pdfjs = null, PICS = {};
+  const loadPdfjs = () => { if (!pdfjs) pdfjs = import(PDFJS + 'pdf.min.mjs').then((lib) => { lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return lib; }).catch(() => { pdfjs = null; return null; }); return pdfjs; };
+  const jpeg = (c, q) => new Promise((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
+  async function makeSlides(buf, reportId, uid, store) {
+    let pdf = null; store = store || sb;
+    try {
+      const lib = await loadPdfjs(); if (!lib || !store) return null;
+      pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+      if (!pdf.numPages || pdf.numPages > SLIDES.max) return null;
+      const bytes = []; let w = 0, h = 0;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), one = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: SLIDES.width / one.width });
+        const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+        await page.render({ canvas: c, viewport: v, background: 'rgb(255,255,255)' }).promise;
+        let blob = await jpeg(c, SLIDES.quality); if (blob && blob.size > SLIDES.cap) blob = await jpeg(c, SLIDES.again);
+        if (!blob) return null;
+        if (i === 1) { w = c.width; h = c.height; }
+        const up = await store.storage.from('deck-slides').upload(`${uid}/${reportId}/${i}.jpg`, blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error && !/exists|duplicate/i.test(up.error.message || '')) return null;
+        bytes.push(blob.size); page.cleanup(); c.width = c.height = 0;
+      }
+      const meta = { n: bytes.length, w, h, bytes, at: new Date().toISOString() };
+      const saved = await store.from('ready_reports').update({ slides: meta }).eq('id', reportId);
+      return saved.error ? null : meta;
+    } catch (e) { return null; } finally { try { if (pdf) pdf.destroy(); } catch (e) {} }
+  }
+  // Short-lived signed addresses for one report's pictures (one hour), made when the report is drawn. None for older reports.
+  async function slidePics(id, meta) {
+    if (!sb || !id || !meta || !Number(meta.n)) return {};
+    const own = (await sb.auth.getSession()).data; const uid = own && own.session && own.session.user.id;
+    if (!uid) return {};
+    const paths = Array.from({ length: Math.min(SLIDES.max, Number(meta.n)) }, (_, k) => `${uid}/${id}/${k + 1}.jpg`);
+    try {
+      const got = await sb.storage.from('deck-slides').createSignedUrls(paths, 3600);
+      const out = {}; (got.data || []).forEach((x, k) => { if (x && x.signedUrl) out[k + 1] = x.signedUrl; });
+      return out;
+    } catch (e) { return {}; }
+  }
+
   function pick(f) {
     if (!f) return;
     if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { file = null; return say(notPdf(f)); }
@@ -38,6 +84,7 @@
     $('rd-dropb').textContent = f.name;
     $('rd-drops').textContent = (f.size / 1048576).toFixed(1) + ' MB · press to change';
     $('rd-drop').classList.add('rd-has');
+    loadPdfjs();   // ready by the time the deck is sent
   }
   $('rd-file').addEventListener('change', (e) => pick(e.target.files && e.target.files[0]));
   const drop = $('rd-drop');
@@ -70,9 +117,9 @@
     timer = { stop };
   }
 
-  const WHY = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Nothing is wrong with your deck.', sign_in: 'Please sign in again.', not_configured: 'This address is not set up yet.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.' };
+  const WHY = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Nothing is wrong with your deck.', sign_in: 'Please sign in again.', not_configured: 'This address is not set up yet.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.', deck_missing: 'We no longer have this deck: we keep the file for 30 days. Upload it again.' };
   const needMsg = (j, kind) => `You need ${(j && j.need) || COST[kind]} credits for this${j && typeof j.left === 'number' ? ' and have ' + j.left : ''}. Nothing was charged.`;
-  async function run(id, token) {
+  async function run(id, token, slides) {
     show(wait); tick();
     let r = null, j = null;
     try {
@@ -82,6 +129,8 @@
     if (timer && timer.stop) timer.stop();
     if (!r || !r.ok || !j || !j.report) { show(up); return j && j.error === 'out_of_credits' ? say(needMsg(j, 'report'), true) : say(WHY[j && j.error] || 'Something went wrong reading the deck. Nothing was charged. Try again.'); }
     try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {}
+    const meta = slides ? await Promise.race([slides, new Promise((ok) => setTimeout(() => ok(null), SLIDES.wait))]) : null;
+    PICS = await slidePics(id, meta);
     REPORT = id; draw(j.report); celebrate('report');
   }
 
@@ -113,11 +162,12 @@
     if (!buf) { go.disabled = false; return say('We could not read that file. Save it to your device, then add it again.'); }
     const mark = await fingerprint(buf);
     if (mark) {   // the same deck again: no second reading, the saved report is shown
-      const old = await sb.from('ready_reports').select('id,result').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
+      const old = await sb.from('ready_reports').select('id,result,slides').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
       const hit = old.data && old.data[0];
       if (hit && hit.result) {
         go.disabled = false; say('');
         try { history.replaceState(null, '', '?report=' + encodeURIComponent(hit.id)); } catch (e) {}
+        PICS = await slidePics(hit.id, hit.slides);
         REPORT = hit.id; return draw(hit.result, true);
       }
     }
@@ -134,7 +184,7 @@
     go.disabled = false;
     if (ins.error || !ins.data) return say('Could not start the report. Try again.');
     say('');
-    run(ins.data.id, session.access_token);
+    run(ins.data.id, session.access_token, makeSlides(buf, ins.data.id, session.user.id));   // the pictures are made while the report is read
   });
 
   const money = (n) => (n >= 1e6 ? '$' + (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : '$' + Math.round(n / 1e3) + 'K');
@@ -352,7 +402,7 @@
     const R = window.RegretReport;
     if (!R) { res.innerHTML = '<p>The report could not be drawn. Refresh the page.</p>'; return show(res); }
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
-      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
+      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, pics: PICS, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
     bindDeck(); bindMenu(); bindSheet();
     $('rd-pdf').addEventListener('click', (e) => savePdf(r, e.currentTarget));
@@ -415,6 +465,7 @@
     return () => cancelAnimationFrame(raf);
   }
 
+  window.REGRET_READY_SLIDES = makeSlides;   // for tests (with a stand-in store)
   window.REGRET_READY_DRAW = draw; window.REGRET_READY_AI = forAI;  // for tests and design checks
 
   // Invented examples for checking the page: /ready/?demo=<name>, on preview addresses (*.pages.dev) only. Never on
@@ -429,11 +480,28 @@
     if (a && a.report) { stopRunning(); redraw(a.report, '#comp'); return celebrate('research'); }
     researchFailed(r, a ? { error: a.error, paid: r.research_paid, need: COST.research, left: 4 } : null);
   }
+  // Invented slide pictures for the demo pages, drawn here: no real deck is ever used for a demo (slide-pictures.md).
+  function demoPics(r) {
+    const out = {}, n = Math.min(SLIDES.max, Number((r.company || {}).slides) || 10), name = String((r.company || {}).name || 'Example');
+    const tones = ['#0A6B43', '#F0861E', '#1F4FBF', '#B42318', '#10201C'];
+    for (let i = 1; i <= n; i++) {
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 675; const g = c.getContext('2d');
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 1200, 675);
+      g.fillStyle = tones[i % tones.length]; g.fillRect(0, 0, 1200, 14);
+      g.fillStyle = '#5F6F6A'; g.font = '500 26px Geist, sans-serif'; g.fillText(name.toUpperCase() + '  \u00b7  ' + i + ' / ' + n, 72, 90);
+      g.fillStyle = '#10201C'; g.font = '600 64px Geist, sans-serif'; g.fillText('Example slide ' + i, 72, 190);
+      g.fillStyle = '#DDE6E2'; for (let k = 0; k < 4; k++) g.fillRect(72, 260 + k * 48, 520 - k * 70, 18);
+      g.fillStyle = tones[(i + 2) % tones.length]; for (let k = 0; k < 5; k++) { const h = 60 + ((i * 37 + k * 53) % 220); g.fillRect(720 + k * 84, 560 - h, 56, h); }
+      out[i] = c.toDataURL('image/jpeg', 0.7);
+    }
+    return out;
+  }
   async function openDemo(name) {
     let j = null;
     try { const q = await fetch('/api/ready-demo?name=' + encodeURIComponent(name)); j = q.ok ? await q.json() : null; } catch (e) { j = null; }
     if (!j || !j.report) return;
     DEMO = j; REPORT = null;
+    PICS = j.pics ? demoPics(j.report) : {};
     if (new URLSearchParams(location.search).get('pdf') === 'show' && window.RegretReport) {   // review the PDF document itself on a preview
       document.open(); document.write(window.RegretReport.renderPdf(j.report, { copy: T, date: new Date().toISOString() })); document.close(); return;
     }
@@ -449,7 +517,7 @@
     if (!sb || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
-    const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
+    const got = await sb.from('ready_reports').select('result,status,slides').eq('id', id).maybeSingle();
+    if (got.data && got.data.result) { PICS = await slidePics(id, got.data.slides); REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
   })();
 })();
