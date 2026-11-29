@@ -171,9 +171,9 @@
    "list_title": "Your invites",
    "none": "Nobody yet.",
    "steps": [
-    {"t": "Send your link", "p": "You have {n} invites."},
-    {"t": "You both get 50 credits", "p": "When your friend signs up, 50 credits land on both accounts."},
-    {"t": "A friend who pays unlocks 5 more", "p": "When one of your friends becomes a paying user, you get 5 more invites."}
+    "Every friend who signs up through your link gets 50 credits.",
+    "You get 50 credits for each of your first 5 friends.",
+    "When a friend pays, you get 50 credits each for the next 5."
    ]
   },
   "signup": {

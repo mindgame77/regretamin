@@ -182,10 +182,18 @@
   async function paintInvite() {
     const d = await myInvite(true); if (!d) return;
     $('#ivlink').value = inviteUrl(d.code); copyBtn($('#ivcopy'), $('#ivlink'));
-    $('#ivn').textContent = d.used + ' of ' + d.limit;
-    const left = Math.max(0, d.limit - d.used), p = document.querySelector('#myinvite [data-s="1"]');
-    if (p) p.textContent = 'You have ' + d.limit + ' invites' + (d.used ? ', ' + left + ' left.' : '.');
+    $('#ivn').textContent = d.used + (d.used === 1 ? ' friend joined' : ' friends joined');
     $('#ivlist').innerHTML = d.emails.length ? d.emails.map(e => '<div>' + esc(e) + '</div>').join('') : '<div class="none">' + esc(C.copy.site.invite.none) + '</div>';
+  }
+  // The browser id goes to the database only after the visitor pressed Accept on the cookie bar, once per browser session and account. It is only
+  // used for one invite rule: a friend who signs up from the link owner's own browser gets the ordinary 10 credits.
+  async function noteBrowser(session) {
+    const u = session && session.user; if (!u || !sb) return;
+    try {
+      if (localStorage.getItem('rg.consent') !== 'yes' || sessionStorage.getItem('rg.nb') === u.id) return;
+      const { error } = await sb.rpc('note_invite_browser', { p_anon: anonId() });
+      if (!error) sessionStorage.setItem('rg.nb', u.id);
+    } catch (_) { /* nothing to do */ }
   }
   // The code kept from a friend's link is handed to the database once, at the first sign-in of a new account.
   let REDEEMING = false;
@@ -629,7 +637,7 @@
   if (sb) sb.auth.onAuthStateChange((ev, session) => {
     if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) { try { const r = JSON.parse(sessionStorage.getItem('rg_ret') || 'null'); sessionStorage.removeItem('rg_ret'); if (r && Date.now() - r.t < 600000 && typeof r.p === 'string' && /^\/vc\/[^/]+\/((?:full|checks)\/)?$/.test(r.p) && r.p !== location.pathname) { location.replace(location.origin + r.p); return; } } catch (x) {} }
     if (ev === 'SIGNED_IN' && session) setTimeout(() => { const sr = srcNow(); sb.rpc('note_signup_source', { p_src: sr.src || null, p_code: sr.code || null }).then(() => {}, () => {}); }, 0); // first sign-in of a new account only; the database ignores older accounts
-    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) setTimeout(() => redeemInvite(session), 0);
+    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && session) setTimeout(async () => { await noteBrowser(session); redeemInvite(session); }, 0);   // the browser id first: the database's "same browser" rule needs it
     if (ev === 'SIGNED_IN') setTimeout(() => { PAINT_TRY = 0; paint(); }, 0); // nothing transfers at sign-in: the account has its own 4
     else if ((ev === 'INITIAL_SESSION' || ev === 'TOKEN_REFRESHED') && session && !ACCT && !PAINT_TRY) setTimeout(() => { paint(); }, 0); // session became usable after the first paint
     if (ev === 'SIGNED_OUT') setTimeout(() => { PAINT_TRY = 0; ACCT = null; BAL_OK = null; paint(); }, 0);
