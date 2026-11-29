@@ -66,20 +66,21 @@ export async function onRequestPost(ctx) {
   // (founder, 28 Nov: the firm list comes with the paid research, 15 credits since 29 Nov), so for them the charge comes before the firm tips.
   let base = row.result;
   if (base.v === 3) {
-    const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
-    if (!paid3 || paid3.status !== 'ok') return fail(paid3 ? 'out_of_credits' : 'credits_unavailable', paid3 ? 402 : 503); // not delivered, not charged
     // Check the firms again with the competitors the research found (names and websites) before the list opens.
+    // This is the slow step, so it runs BEFORE the charge (29 Nov: a run that stopped here had already taken the 15 credits
+    // and saved nothing). Nothing is opened or shown by it.
     const shown = Array.isArray(base.firms) ? base.firms : [];
     const { sc, args } = pickArgs(base, null, id);
     const comp = competitorsToCheck(rows, base);
     const re = await callPicker(SB, mine, { ...args, p_competitors: comp.names, p_competitor_sites: comp.sites });
-    let recheck;
-    if (re.answer) {
-      const checked = recheckFirms(shown, re.answer, base, sc);
-      // the founder's final list goes to the private store; opening it logs every firm not logged yet, once
-      await rpc('ready_picks_save', { p_report: id, p_picks: splitPicks({ ...base, firms: checked.firms, outstanding: checked.outstanding, wider: checked.wider }).picks });
-      recheck = { ...checked.recheck, tries: re.tries, ...(re.misses.length ? { misses: re.misses } : {}) };
-    } else recheck = { done: false, tries: re.tries, reason: re.reason };   // the report-time picks open instead, as before
+    const checked = re.answer ? recheckFirms(shown, re.answer, base, sc) : null;
+    const recheck = checked ? { ...checked.recheck, tries: re.tries, ...(re.misses.length ? { misses: re.misses } : {}) }
+      : { done: false, tries: re.tries, reason: re.reason };   // the report-time picks open instead, as before
+    // The charge comes only now, right before the firms open; only quick steps follow it.
+    const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
+    if (!paid3 || paid3.status !== 'ok') return fail(paid3 ? 'out_of_credits' : 'credits_unavailable', paid3 ? 402 : 503); // not delivered, not charged
+    // the founder's final list goes to the private store; opening it logs every firm not logged yet, once
+    if (checked) await rpc('ready_picks_save', { p_report: id, p_picks: splitPicks({ ...base, firms: checked.firms, outstanding: checked.outstanding, wider: checked.wider }).picks });
     base = { ...openPicks(base, await rpc('ready_picks_open', { p_report: id })), recheck };
     row.result = base;
   }
