@@ -18,6 +18,9 @@ export const PICK = {
   OUTSTANDING: 9,      // deck score for "Outstanding" (with real traction or a well-known employer or university)
 };
 export const READY_AT = 8;   // = READY_SCORE in rules.js; kept here so this file has no import cycle
+// From this deck score the firms come in their groups (best match, strong targets, also a fit) with "What to say"; under it, one
+// plain list "to aim at once this is fixed" (founder, 29 Nov 15:04: was 8). "Ready to pitch" and the Pitch button stay at READY_AT.
+export const GROUPS_AT = 7;
 
 // The stage check: what the deck claims against what it shows. Short on purpose; the founder can change it here.
 // "reads" is the stage investors will read the deck as; the firms are then picked for that stage.
@@ -147,8 +150,8 @@ export function reasonsOf(f, stage, ask, country) {
 }
 
 // From the database answer to the firms the report shows, in order, each with its slot and reasons.
-//   ready: deck 8 and above. Returns { firms, wider, decks30 }.
-export function arrange(answer, { ready, stage, ask } = {}) {
+//   ready: deck 8 and above; groups: deck 7 and above (the firm groups). Returns { firms, wider, decks30 }.
+export function arrange(answer, { ready, stage, ask, groups = ready } = {}) {
   const a = answer && typeof answer === 'object' ? answer : {};
   const all = (Array.isArray(a.firms) ? a.firms : []).filter((f) => f && f.slug).map((f) => ({ ...f, pts: Number(f.score) + (f.ever ? 0 : PICK.RARE_BOOST) }));
   // Long shots (under the stage minimum, marked by the picker) never take a best, strong or rest place, never count toward the
@@ -164,7 +167,7 @@ export function arrange(answer, { ready, stage, ask } = {}) {
     const w = rotate(usual.filter((f) => f.match === 'wider'), a.decks_30d).slice(0, PICK.MIN_SHOWN - pool.length);
     wider = w.length > 0; pool = pool.concat(w);
   }
-  const shown = pool.slice(0, want).map((f, i) => ({ ...f, tier: !ready ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
+  const shown = pool.slice(0, want).map((f, i) => ({ ...f, tier: !groups ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
   const firms = shown.concat(ready ? feedback.map((f) => ({ ...f, tier: 'feedback' })) : [], long.map((f) => ({ ...f, tier: 'long' })))
     .map((f, i) => ({ ...strip(f), position: i + 1, reasons: reasonsOf(f, stage || a.stage || 'Seed', ask, a.country) }));
   return { firms, wider, decks30: Number(a.decks_30d) || 0 };
@@ -201,4 +204,17 @@ export function openPicks(report, picks) {
   if (!picks || !Array.isArray(picks.firms)) return report;
   const { firms_more, ...r } = report || {};
   return { ...r, firms: picks.firms, wider: !!picks.wider, ...(picks.outstanding ? { outstanding: picks.outstanding } : {}) };
+}
+
+// What the report page is sent (founder, 29 Nov 15:04): the "knows your sector, not buying now" and "long shots" groups are not
+// shown and not sent to the page. Display only: the picking, the stored report and the logs keep them as they are.
+export const HIDDEN_TIERS = ['feedback', 'long'];
+export function forPage(report) {
+  if (!report || typeof report !== 'object' || !Array.isArray(report.firms)) return report;
+  const hide = (f) => f && HIDDEN_TIERS.includes(f.tier);
+  if (!report.firms.some(hide)) return report;
+  const gone = new Set(report.firms.filter(hide).map((f) => f.slug));
+  const out = { ...report, firms: report.firms.filter((f) => !hide(f)) };
+  if (out.research && Array.isArray(out.research.investors)) out.research = { ...out.research, investors: out.research.investors.filter((i) => !gone.has(i && i.slug)) };
+  return out;
 }

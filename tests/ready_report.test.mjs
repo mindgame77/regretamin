@@ -50,8 +50,9 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Knows your sector, not buying now', 'Long shots', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
-  assert.ok(order.every((i) => i > 0), 'five groups and the skip box: ' + order);
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
+  assert.ok(order.every((i) => i > 0), 'three groups and the skip box: ' + order);
+  assert.ok(!html.includes('Knows your sector, not buying now') && !html.includes('>Long shots<'), 'two groups no longer shown (29 Nov 15:04)');
   assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!html.includes('Who to aim at once this is fixed'));
@@ -217,15 +218,21 @@ test('firms that hold a competitor: only the red group (round 4), never a card, 
   assert.ok(!box.slice(0, box.indexOf('</ul>')).includes('rr-card'), 'a plain list, no box');
 });
 
-test('knows your sector and long shots: a light row with one plain fact, no number, no Pitch, no columns', () => {
-  const html = draw('finished-8');
-  for (const name of ['Copperline Ventures', 'Longacre Fund']) {
-    const i = html.indexOf(name), row = html.slice(html.lastIndexOf('<li', i), html.indexOf('</li>', i));
-    assert.ok(row.includes('rr-lrow'), name);
-    assert.ok(!/Pitch|rr-col|rr-grid4|rr-num rr-ink|rr-quiet/.test(row), name + ' looks like a light row');
-  }
-  assert.ok(html.includes('It backed AI agents before and has stopped. Ask for feedback, not money.'));
-  assert.ok(html.includes('2 of its 140 deals were pre-seed'));
+test('knows your sector and long shots: not shown, not sent to the page, kept in the stored report (29 Nov 15:04)', async () => {
+  const { forPage } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  const stored = DEMOS['finished-8'].report;
+  assert.ok(stored.firms.some((f) => f.tier === 'feedback') && stored.firms.some((f) => f.tier === 'long'), 'the stored report keeps them');
+  const sent = forPage(stored);
+  assert.ok(!sent.firms.some((f) => f.tier === 'feedback' || f.tier === 'long'), 'the page is not sent them');
+  assert.ok(!JSON.stringify(sent).includes('Copperline Ventures') && !JSON.stringify(sent).includes('Longacre Fund'));
+  assert.equal(forPage(DEMOS['before-research'].report), DEMOS['before-research'].report, 'nothing to take out: the same report');
+  const html = draw('finished-8'), pdf = R.renderPdf(stored, { copy });
+  for (const name of ['Copperline Ventures', 'Longacre Fund']) assert.ok(!html.includes(name) && !pdf.includes(name), name + ': not on the page, not in the PDF');
+  // every way the page gets a report goes through forPage
+  for (const f of ['ready.js', 'research.js', 'ready-demo.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('forPage('), f);
+  const page = read('launch/js/ready.js');
+  assert.ok(!/select\('[^']*result/.test(page), 'the page never reads the stored row itself');
+  assert.ok(page.includes("fetch('/api/ready-view'"));
 });
 
 test('"Your ask" is a card in Part 3 after the firms, with the drawn title and today\'s content; locked before the research', () => {
@@ -388,7 +395,7 @@ test('Download PDF saves a .pdf file: the same document as a pdfmake definition,
   assert.ok(js.includes("$('rd-pdf').addEventListener('click', (e) => savePdf(r, e.currentTarget));"), 'Download PDF saves the file');
   assert.ok(js.includes(".download(R.pdfName(r, now), ok)") && js.includes("const PDFLIB = '/assets/vendor/pdfmake-0.2.23.min.js'"), 'pdfmake, pinned, our own copy');
   assert.ok(!/<script[^>]+pdfmake/.test(read('launch/pages/ready.py')) && js.includes('function loadPdfLib()'), 'loaded only when the button is pressed');
-  assert.ok(js.includes('savePdf(got.data.result'), "My score's Download PDF too");
+  assert.ok(js.includes("savePdf(result, $('rd-pdf'))"), "My score's Download PDF too");
   assert.ok(!/fetch\([^)]*pdf/i.test(js), 'no upload of report content');
   assert.ok(fs.existsSync(new URL('launch/assets/vendor/pdfmake-0.2.23.min.js', root)) && fs.existsSync(new URL('launch/assets/fonts/Geist-Regular.ttf', root)) && fs.existsSync(new URL('launch/assets/fonts/OFL.txt', root)));
 });
@@ -541,4 +548,40 @@ test('round 4: nothing the frame does not have: Part 3 opens with the firm group
   const css = read('launch/style.css');
   assert.ok(css.includes(".rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}"));
   assert.ok(/\.rr-notet\{display:flex;flex-direction:column;gap:8px\}/.test(css), 'the note runs the card\'s width');
+});
+
+test('Pitch: the label is "Pitch"; only with an apply link we hold; from a score of 8 (29 Nov 15:04)', () => {
+  const html = draw('finished-8');
+  const btns = [...html.matchAll(/<a class="rr-btn rr-pitch"[^>]*href="([^"]+)" aria-label="Pitch ([^"]+)">Pitch<svg/g)];
+  assert.ok(btns.length >= 3, 'the label is Pitch; the firm name is for screen readers only');
+  const withLink = DEMOS['finished-8'].report.firms.filter((f) => f.apply && !['feedback', 'long', 'held'].includes(f.tier)).length;
+  assert.equal(btns.length, withLink, 'a button only where we hold an apply link');
+  assert.ok(!html.includes('>Pitch Northfield Capital<'));
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.firms[0].apply = null; r.research.investors[0].apply = '';
+  assert.ok(!R.render(r, { copy }).includes('aria-label="Pitch Northfield Capital"'), 'no apply link: no button');
+  assert.ok(!draw('finished-7').includes('rr-pitch'), 'under 8: no Pitch');
+});
+
+test('firm groups and "What to say" from a score of 7; under 7 one plain list (29 Nov 15:04)', async () => {
+  const seven = draw('finished-7');
+  assert.ok(seven.includes('>Best match<') && seven.includes('>Strong targets<') && seven.includes('>Also a fit<') && seven.includes('What to say'), '7.4: the groups and What to say');
+  const low = draw('finished-below-8');
+  assert.ok(!low.includes('>Best match<') && !low.includes('What to say'), '6: one plain list, as before');
+  // an older 7.x report holding one plain list gets the same groups, in the same order
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-below-8'].report)); old.scores = { deck: 7, founders: 7 };
+  const oh = R.render(old, { copy });
+  assert.ok(oh.indexOf('>Best match<') < oh.indexOf('Northfield Capital') && oh.indexOf('>Strong targets<') < oh.indexOf('Grainbelt Ventures') && oh.indexOf('>Also a fit<') < oh.indexOf('Ridgeline Seed'));
+  // the picker: groups from 7, everything else as it was
+  const { arrange, GROUPS_AT, READY_AT, PICK } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  assert.equal(GROUPS_AT, 7); assert.equal(READY_AT, 8);
+  const answer = { firms: Array.from({ length: 9 }, (_, i) => ({ slug: 'f' + i, score: 10 - i, match: 'narrow', ever: true })) };
+  const at7 = arrange(answer, { ready: false, groups: true, stage: 'Seed' }).firms, at6 = arrange(answer, { ready: false, groups: false, stage: 'Seed' }).firms, at8 = arrange(answer, { ready: true, stage: 'Seed' }).firms;
+  assert.deepEqual(at7.map((f) => f.tier), ['best', 'strong', 'strong', 'strong', 'rest'], '7: the groups, the same five firms as under 8 before');
+  assert.equal(at7.length, PICK.AIM_SHOWN, 'the number of firms is unchanged');
+  assert.ok(at6.every((f) => f.tier === 'aim'));
+  assert.deepEqual(at8.slice(0, 5).map((f) => f.tier), ['best', 'strong', 'strong', 'strong', 'rest']);
+  assert.ok(read('launch/functions/api/_ready/rules.js').includes('groups: deck == null || deck >= GROUPS_AT') && read('launch/functions/api/_ready/recheck.js').includes('groups = deck == null || deck >= GROUPS_AT'));
+  const pdf = R.renderPdf(DEMOS['finished-7'].report, { copy });
+  assert.ok(pdf.includes('What to say:') && !pdf.includes('Apply:'), 'the PDF: what to say from 7, the apply link from 8');
 });

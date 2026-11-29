@@ -1700,6 +1700,7 @@
    "light_feedback": "Knows your sector. Not buying now.",
    "light_long": "Not what they usually do.",
    "pitch_to": "Pitch {name}",
+   "pitch": "Pitch",
    "invested": "Invested {date}",
    "view": "View firm",
    "view_aria": "View {name}",

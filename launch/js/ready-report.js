@@ -15,6 +15,23 @@
   const usd = (n) => (n >= 1e9 ? '$' + (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : '$' + Math.round(n / 1e3) + 'K');
   const COST = { report: 10, research: 15 };   // labels only; the database decides what is charged
   const READY = 8;                             // no Pitch button under this deck score (founder, 26 Nov)
+  const GROUPS_AT = 7;                         // from this score: the firm groups and "What to say" (founder, 29 Nov 15:04; was 8)
+  // Not shown and not drawn: "knows your sector, not buying now" and "long shots" (founder, 29 Nov 15:04). The server already
+  // leaves them out of what it sends (forPage in _ready/pick.js); this keeps any older copy of a report from drawing them.
+  const HIDDEN = { feedback: 1, long: 1 };
+  function pageCopy(r) {
+    if (!r || !Array.isArray(r.firms) || !r.firms.some((f) => f && HIDDEN[f.tier])) return r;
+    const gone = new Set(r.firms.filter((f) => f && HIDDEN[f.tier]).map((f) => f.slug));
+    const out = { ...r, firms: r.firms.filter((f) => !(f && HIDDEN[f.tier])) };
+    if (out.research && Array.isArray(out.research.investors)) out.research = { ...out.research, investors: out.research.investors.filter((i) => !gone.has(i && i.slug)) };
+    return out;
+  }
+  // Reports made before 29 Nov 15:04 with a deck of 7 to 7.9 hold one plain list ("aim"). They get the groups the picker now
+  // gives such a deck, by the same rule and in the same order: the first is the best match, the next three strong targets.
+  function withGroups(firms) {
+    let k = 0;
+    return firms.map((f) => (f && f.tier === 'aim' ? { ...f, tier: k++ === 0 ? 'best' : k <= 4 ? 'strong' : 'rest' } : f));
+  }
 
   // Icons from the designs: 18 x 18, drawn with a 1.7 stroke.
   const P = {
@@ -93,10 +110,11 @@
 
   // ---- the page -------------------------------------------------------------------------------------------------------------
   function render(r, o) {
-    o = o || {};
+    o = o || {}; r = pageCopy(r);
     const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? path : x, v)); };
     const co = r.company || {}, v3 = r.v === 3, x = r.research || null;
     const deck = r.scores && r.scores.deck != null ? Number(r.scores.deck) : null, ready = deck == null || deck >= READY;
+    const groupsOn = deck == null || deck >= GROUPS_AT;
     const stageW = String((r.read && r.read.stage_read !== 'Idea' && r.read.stage_read) || co.stage || '').toLowerCase();
     const country = String((r.read && r.read.country) || co.country || '').toUpperCase();
     const nowLine = (key) => (x && x.todo && x.todo[key] ? x.todo[key] : '');
@@ -185,7 +203,7 @@
     if (deckSec) sections.push(['deck', t('menu.deck'), '']);
 
     // The firms: the first 2 come with the report; the others, why each fits and the ask come with the full research.
-    const firms = r.firms || [];
+    const firms = groupsOn ? withGroups(r.firms || []) : r.firms || [];
     const shown = x || v3 ? firms : firms.slice(0, 2);   // older reports held every firm; the page showed 2 before the research, as it did
     const more = x ? 0 : v3 ? Number(r.firms_more) || 0 : Math.max(0, firms.length - 2);
     const tipOf = new Map(((x && x.investors) || []).map((f) => [f.slug, f]));
@@ -214,7 +232,7 @@
       // Leads and cheque size sit under Activity, as drawn (round 4); "How to get in" is gone.
       const ways = badges.filter((b) => !AWARDED.includes(b.v)).map((b) => `<p class="rr-body rr-b5 rr-gap">${esc(b.v)}</p>${b.n ? `<p class="rr-num">${esc(b.n)}</p>` : ''}`).join('');
       const size = f.rounds && f.rounds.n >= 5 ? `<p class="rr-body rr-b5 rr-gap">${t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) })}</p><p class="rr-num">${t('firms.rounds_n', { n: f.rounds.n, stage: stageW })}</p>` : '';
-      const full = ready && !NOPITCH[f.tier];   // under 8: no "what to say", as before
+      const full = groupsOn && !NOPITCH[f.tier];   // under 7: no "what to say" (29 Nov 15:04; was 8)
       // What they look for (round 4): up to 4 statements, each "They want" and, with the research, "You have" when the deck
       // shows it. Before the research: the statement the report holds, "They want" only. Nothing known: no column.
       const wants = tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, title: f.summary.title, year: f.summary.year }] : [];
@@ -226,7 +244,7 @@
           + '</div>'; };
       const look = wants.length === 1 ? col(t('firms.look'), pair(wants[0])) : '';
       const lookWide = wants.length > 1 ? `<div class="rr-col"><span class="rr-label">${t('firms.look')}</span><div class="rr-wants">${wants.map((w) => `<div class="rr-wbox">${pair(w)}</div>`).join('')}</div></div>` : '';
-      const pitch = pitchOk ? `<a class="rr-btn rr-pitch" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch_to', { name: f.name })}${ico('arrow', 16)}</a>` : '';
+      const pitch = pitchOk ? `<a class="rr-btn rr-pitch" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}" aria-label="${t('firms.pitch_to', { name: f.name })}">${t('firms.pitch')}${ico('arrow', 16)}</a>` : '';
       const sayText = full && f.tier !== 'long' && f.say ? `<div class="rr-sayt"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
       const say = sayText || pitch ? `<div class="rr-quiet rr-say${sayText ? '' : ' rr-sayp'}">${sayText}${pitch}</div>` : '';   // Pitch sits with what to say (Round 3, 4.8)
       return `<article class="rr-card rr-firm"><div class="rr-row1 rr-wrap rr-top0"><div class="rr-fh"><span class="rr-num rr-ink">${i + 1}</span>`
@@ -418,7 +436,7 @@
   // or { text, b (bold), m (mono, grey), k (mono label), g (grey small), link, tone }. A list item is an array of blocks kept on
   // one page (an item never splits from its fix).
   function pdfBlocks(r, o) {
-    o = o || {};
+    o = o || {}; r = pageCopy(r);
     const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return fill(x == null ? '' : x, v); };
     const co = r.company || {}, rd = r.read || null, x = r.research || null, P = 'pdfdoc.';
     const deck = r.scores && r.scores.deck != null ? Number(r.scores.deck) : null, ready = deck == null || deck >= READY;
@@ -490,20 +508,22 @@
       todo(x.todo && x.todo.tried);
     }
     // Firms that fit: every firm the page shows, with the reasoning, then the skip list
-    const firms = (x || r.v === 3 ? r.firms || [] : (r.firms || []).slice(0, 2)).filter((f) => f.tier !== 'held');
+    const groupsOn = deck == null || deck >= GROUPS_AT;
+    const firms = (x || r.v === 3 ? r.firms || [] : (r.firms || []).slice(0, 2)).map((f) => f).filter((f) => f.tier !== 'held');
+    if (groupsOn) firms.splice(0, firms.length, ...withGroups(firms));
     const tipOf = new Map(((x && x.investors) || []).map((f) => [f.slug, f]));
     if (firms.length) {
       let n = 0;
       p('h2', t('firms.h'));
       firms.forEach((f) => {
-        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { feedback: 1, long: 1 }[f.tier], full = ready && !light && f.tier !== 'rest';
+        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { feedback: 1, long: 1 }[f.tier], full = groupsOn && !light;
         const label = f.tier && f.tier !== 'aim' && T.firms && T.firms.groups && T.firms.groups[f.tier] ? String(T.firms.groups[f.tier]).toLowerCase() : '';
         const facts = [Number(two ? f.n24_fit : f.fit) ? t('firms.fit_n', { n: two ? f.n24_fit : f.fit, stage: stageW }) + ' (' + (two ? t('firms.in2y') : t('firms.in12m')) + ')' : '',
           two ? t('firms.deals', { n: f.n24 }) + (f.last_deal ? ' (' + t('firms.last', { date: day(f.last_deal) }) + ')' : '') : f.n12 != null ? t('firms.deals12', { n: f.n12 }) : '',
           two && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : f.stage_pct != null ? t('firms.stage_pct', { n: f.stage_pct }) : '',
           ...(f.reasons || []).filter((q) => ['model', 'region', 'feedback'].includes(q.k)).map((q) => q.text)].filter(Boolean);
         const way = [...(tip.badges || []).map((b) => b.v + (b.n ? ` (${b.n})` : '')), f.rounds && f.rounds.n >= 5 ? t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) }) : ''].filter(Boolean);
-        const apply = full ? safeUrl(f.apply) || safeUrl(tip.apply) : '';
+        const apply = ready && !light ? safeUrl(f.apply) || safeUrl(tip.apply) : '';   // Pitch: from 8, as on the page
         B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
           (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null,
           ...(tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [

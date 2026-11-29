@@ -2,7 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding } from './pick.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -246,7 +246,7 @@ export function withPicks(report, answer, sc) {
   const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
-  const { firms, wider } = arrange(answer, { ready, stage, ask: co.ask_usd });
+  const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
   const next = nextStep(deck, sc, ask);
   const out = { ...r, v: 3,
     read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,

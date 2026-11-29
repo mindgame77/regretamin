@@ -10,7 +10,7 @@
 // Needs the Cloudflare secret ANTHROPIC_API_KEY (the search tool is Claude's). READY_MODEL may name another Claude model.
 import { parseModelJson } from './_ready/rules.js';
 import { researchPrompt, researchAsk, pagesSeen, answerText, vetted, buildResearch, SEARCHES, MAX_TOKENS, TURNS } from './_ready/research.js';
-import { openPicks, splitPicks } from './_ready/pick.js';
+import { openPicks, splitPicks, forPage } from './_ready/pick.js';
 import { pickArgs } from './_ready/rules.js';
 import { callPicker } from './_ready/picker_call.js';
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
@@ -36,7 +36,7 @@ export async function onRequestPost(ctx) {
   const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=id,status,result,note`, { headers: mine });
   const row = rr.ok ? (await rr.json())[0] : null;
   if (!row || row.status !== 'done' || !row.result) return json({ error: 'not_found' }, 404);
-  if (row.result.research) return json({ research: row.result.research, id });
+  if (row.result.research) return json({ research: forPage(row.result).research, id });
 
   const rpcw = async (fn, args) => {
     try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
@@ -124,7 +124,9 @@ export async function onRequestPost(ctx) {
     if (work === draft0) research.finished_later = true;   // recorded: this one was finished by a second press
     const done = { ...base, research };
     await save({ result: done, error: null });
-    return json(base.v === 3 ? { research, id, report: done } : { research, id });   // v: 3: the page redraws with all the firms
+    // The page is sent the report without the hidden groups (forPage); the stored report keeps them (founder, 29 Nov 15:04).
+    const shown = forPage(done);
+    return json(base.v === 3 ? { research: shown.research, id, report: shown } : { research: shown.research, id });   // v: 3: the page redraws with all the firms
   } catch (e) {
     await save({ error: `research: after the charge: ${String(e && e.message || e).slice(0, 600)}` });
     return json({ error: 'unfinished', paid: true }, 502);   // charged and saved as a draft: pressing again finishes it

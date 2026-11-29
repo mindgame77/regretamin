@@ -113,8 +113,9 @@
     if (!buf) { go.disabled = false; return say('We could not read that file. Save it to your device, then add it again.'); }
     const mark = await fingerprint(buf);
     if (mark) {   // the same deck again: no second reading, the saved report is shown
-      const old = await sb.from('ready_reports').select('id,result').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
-      const hit = old.data && old.data[0];
+      const old = await sb.from('ready_reports').select('id').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
+      const hit0 = old.data && old.data[0], seen = hit0 ? await viewReport(hit0.id, session.access_token) : null;
+      const hit = seen ? { id: hit0.id, result: seen } : null;
       if (hit && hit.result) {
         go.disabled = false; say('');
         try { history.replaceState(null, '', '?report=' + encodeURIComponent(hit.id)); } catch (e) {}
@@ -457,6 +458,10 @@
     draw(j.report);
   }
 
+  // A saved report is read through /api/ready-view, which leaves out the firm groups the page does not show (29 Nov 15:04).
+  async function viewReport(id, token) {
+    try { const q = await fetch('/api/ready-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) }); const j = q.ok ? await q.json() : null; return j && j.report ? j.report : null; } catch (e) { return null; }
+  }
   // A saved report opens by its address: /ready/?report=<id>
   (async function open() {
     const q = new URLSearchParams(location.search), demo = q.get('demo');
@@ -465,7 +470,7 @@
     if (!sb || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
-    const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
+    const result = await viewReport(id, data.session.access_token);
+    if (result) { REPORT = id; draw(result); if (q.get('pdf')) setTimeout(() => savePdf(result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
   })();
 })();
