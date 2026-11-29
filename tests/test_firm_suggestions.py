@@ -16,7 +16,7 @@ FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm
 RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
 SPEED = os.path.join(ROOT, 'supabase', 'migrations', '20261129125927_ready_picker_speed.sql')
 RECOVER = os.path.join(ROOT, 'supabase', 'migrations', '20261129125939_ready_research_recover.sql')
-WEIGHTS = os.path.join(ROOT, 'supabase', 'migrations', '20261129140000_ready_picker_weights.sql')
+WEIGHTS = os.path.join(ROOT, 'supabase', 'migrations', '20261129135211_ready_picker_weights.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
