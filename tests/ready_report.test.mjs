@@ -626,3 +626,22 @@ test('a deck with no red flags under 8 reads "Almost ready." and "Polish the yel
   const a = assemble({ company: { stage: 'Seed' }, flags: [{ n: 125, level: 'yellow' }], strengths: [{ n: 37, what: 'x', where: 'Slide 2' }] }, null);
   assert.ok(a.reds.length === 0 && a.scores.deck < 8 ? a.verdict === 'Almost ready.' : a.verdict === 'Ready to send.', 'the verdict set by rule: ' + a.verdict + ' ' + a.scores.deck);
 });
+
+test('Your ask: the last 5 years when the last 2 are thin; the sentence names the window (29 Nov 15:43)', async () => {
+  const five = draw('ask-5-years'), ask5 = five.slice(five.indexOf('id="ask"'));
+  assert.ok(ask5.includes('8 AI agents pre-seed rounds in the last 5 years with a known amount.'), 'the page');
+  const two = draw('finished-8');
+  assert.ok(two.includes('36 AI agents pre-seed rounds in the last 24 months with a known amount.'), 'a report without the field reads as 24 months');
+  assert.ok(R.renderPdf(DEMOS['ask-5-years'].report, { copy }).includes('rounds in the last 5 years with a known amount.'), 'the PDF');
+  assert.equal(R.askCountText(DEMOS['ask-5-years'].report, copy), '8 AI agents pre-seed rounds in the last 5 years with a known amount.');
+  assert.ok(read('launch/js/ready.js').includes('window.RegretReport.askCountText(r, T)'), 'Copy for AI');
+  // the research keeps the window, and only a real 60 counts
+  const { buildResearch } = await import(new URL('launch/functions/api/_ready/research.js', root).href);
+  const rounds = (months) => ({ n: 8, p25: 1, p50: 2, p75: 3, p90: 4, amounts: [1, 2, 3, 4, 5, 6, 7, 8], ...(months ? { months } : {}) });
+  const rb = (o) => buildResearch({ competitors: [], tried: [] }, { rounds: o }, { company: {}, scores: { deck: 8 }, firms: [] }, {}, [], {});
+  assert.equal(rb(rounds(60)).rounds.months, 60);
+  assert.equal(rb(rounds(24)).rounds.months, undefined);
+  assert.equal(rb({ ...rounds(60), n: 4 }).rounds, null, 'the floor of 5 rounds stays');
+  const sql = read('supabase/migrations/20261129223100_v2_ready_research_amounts.sql');
+  assert.ok(/count\(amt24\) >= 10 then 24 else 60/.test(sql) && sql.includes("interval '60 months'") && sql.includes("'months', (select months from win)"), 'the migration: 24 months, or 60 under 10 rounds');
+});

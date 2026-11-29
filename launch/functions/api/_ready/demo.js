@@ -132,6 +132,11 @@ export const DEMOS = {
   'no-competitors': { title: 'Research done, no competitors and no earlier attempts found', report: done(BASE, FIRMS_LOW.slice(0, 3)), patch: { competitors: [], skip: [], tried: [], todo: { ...RESEARCH.todo, competitors: '', tried: '' } } },
   'no-ask': { title: 'Research done, the deck names no ask', report: { ...done(BASE, FIRMS_LOW.slice(0, 3)), company: { ...BASE.company, ask_usd: null }, read: { ...BASE.read, ask_usd: null } },
     patch: { rounds: { ...RESEARCH.rounds, ask: null, line: '', peers: null }, todo: { ...RESEARCH.todo, ask: 'Add your ask to the deck: the amount and what it pays for.' } } },
+  // 29 Nov 15:43: fewer than 10 such rounds in the last 24 months: the last 5 years (rounds.months 60)
+  'ask-5-years': { title: 'Research done, few recent rounds: Your ask from the last 5 years', report: { ...done(ready(BASE), FIRMS_READY),
+    research: { ...RESEARCH, rounds: { ...RESEARCH.rounds, n: 8, months: 60, p25: 600000, p50: 1000000, p75: 1750000, p90: 3000000,
+      line: 'Your ask is at the high end of the usual range. Announced rounds lean large, so the true middle is lower than $1M.',
+      amounts: [400000, 600000, 750000, 1000000, 1000000, 1500000, 2000000, 3000000] } } } },
   'few-firms': { title: 'Research done, fewer firms than expected (wider match)', report: { ...done(BASE, FIRMS_LOW.slice(0, 2).map((f) => ({ ...f, match: 'wider' }))), wider: true } },
   'old-format': { title: 'An old report (before 28 Nov): no story line, no firm groups, no slide count', report: {
     v: 2, company: { name: 'Hayloft', one_line: 'AI agent that books farm machinery repairs.', stage: STAGE, sector: 'AI agents', ask_usd: null, based_in: 'Des Moines' },

@@ -114,6 +114,13 @@
   const almost = (r) => { const d = r && r.scores && r.scores.deck != null ? Number(r.scores.deck) : null; return d != null && d < READY && !((r.reds || []).length); };
   function verdictOf(r, T) { return almost(r) ? ((T && T.next && T.next.almost) || 'Almost ready.') : (r && r.verdict) || ''; }
   function nextTextOf(r, T) { return almost(r) ? ((T && T.firms && T.firms.polish_first) || 'Polish the yellow items to reach 8. Then pitch.') : (r && r.next && r.next.text) || ''; }
+  // "N … rounds in the last 24 months / 5 years with a known amount.": the window the research used (29 Nov 15:43); a report
+  // without it reads as 24 months. Copy for AI uses the same sentence.
+  function askCountText(r, T) {
+    const rr = r && r.research && r.research.rounds; if (!rr || !rr.n) return '';
+    const A = (T && T.ask) || {}, what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+    return fill(A.count || '', { n: Number(rr.n).toLocaleString('en-US'), what, when: Number(rr.months) === 60 ? A.when_60 : A.when_24 });
+  }
   function render(r, o) {
     o = o || {}; r = pageCopy(r);
     const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? path : x, v)); };
@@ -298,7 +305,7 @@
       const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
       const pe = rr.peers && rr.ask ? rr.peers : null;
       return `<div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('coin', 16)}</span><h3 class="rr-h3">${t('ask.title')}</h3></div>`
-        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what })}</p>` : '')
+        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what, when: t(Number(rr.months) === 60 ? 'ask.when_60' : 'ask.when_24') })}</p>` : '')
         + dotChart(rr)
         + (rr.ask ? '' : `<p class="rr-small rr-red rr-warn">${ico('warn', 16)}${t('ask.none')}</p>`)
         + (pe ? `<span class="rr-label rr-peh">${t('ask.peers_h', { ask: usd(rr.ask) })}</span><ul class="rr-peers">`
@@ -310,7 +317,7 @@
       const pe = rr.peers && rr.ask ? rr.peers : null;
       return `<div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('coin', 16)}</span><h3 class="rr-h3">${t('ask.title')}</h3></div>`
         + (rr.ask ? (rr.line ? `<p class="rr-h3">${esc(rr.line)}</p>` : '') : `<p class="rr-h3 rr-red rr-warn">${ico('warn', 16)}${t('ask.none')}</p>`)
-        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what })}</p>` : '')
+        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what, when: t(Number(rr.months) === 60 ? 'ask.when_60' : 'ask.when_24') })}</p>` : '')
         + `<div class="rr-scale" role="img" aria-label="${t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) })}"><div class="rr-strk"></div><div class="rr-band" style="left:${at(rr.p25).toFixed(1)}%;width:${(at(rr.p75) - at(rr.p25)).toFixed(1)}%"></div>`
         + (rr.ask ? `<div class="rr-you" style="left:${at(rr.ask).toFixed(1)}%"><span class="rr-num">${t('ask.you', { ask: usd(rr.ask) })}</span></div>` : '')
         + `${mark(rr.p25)}${mark(rr.p50, 1)}${mark(rr.p75)}${mark(rr.p90, 1)}</div>`
@@ -549,7 +556,7 @@
       const what = [rr.sector || '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
       p('h2', t('ask.title'));
       if (rr.ask) { if (rr.line) p('p', { text: rr.line, b: 1 }); } else p('p', { text: t('ask.none'), b: 1 });
-      p('p', (rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what }) + ' ' : '') + t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) }));
+      p('p', (rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what, when: t(Number(rr.months) === 60 ? 'ask.when_60' : 'ask.when_24') }) + ' ' : '') + t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) }));
       if (rr.peers && rr.ask) {
         p('s', t('ask.peers_h', { ask: usd(rr.ask) }) + ': ' + [t('ask.peers_uni', { n: rr.peers.uni }), t('ask.peers_co', { n: rr.peers.co }), t('ask.peers_built', { n: rr.peers.built })].join('; ') + '.');
         if (rr.peers.line) p('p', [{ text: t('ask.todo'), k: 1 }, ' ' + rr.peers.line]);
@@ -645,7 +652,7 @@
     };
   }
 
-  const API = { render, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, askCountText, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
