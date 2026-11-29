@@ -163,3 +163,23 @@ export function narrowOf(raw) {
   for (const x of Array.isArray(raw) ? raw : []) { const s = by.get(String(x || '').trim().toLowerCase()); if (s && !out.includes(s)) out.push(s); }
   return out.filter((s) => s !== 'Other' || out.length === 1).slice(0, 5);
 }
+
+// The paid split (founder, 28 Nov 18:42): the 10-credit report shows the first FREE_FIRMS firms; the rest, the "knows your
+// sector" firms and the open list for outstanding decks come with the 25-credit research. The report row (which the founder can
+// read) keeps only what it shows, plus how many more are waiting; the rest goes to ready_report_picks through ready_picks_save().
+export const FREE_FIRMS = 2;
+export function splitPicks(full) {
+  const r = full && typeof full === 'object' ? full : {};
+  const firms = Array.isArray(r.firms) ? r.firms : [];
+  const { outstanding, ...rest } = r;
+  return {
+    report: { ...rest, firms: firms.slice(0, FREE_FIRMS), firms_more: Math.max(0, firms.length - FREE_FIRMS), wider: !!r.wider && firms.slice(0, FREE_FIRMS).some((f) => f.match === 'wider') },
+    picks: { firms, outstanding: outstanding || null, wider: !!r.wider },
+  };
+}
+// The research opened the picks: the report gets them all.
+export function openPicks(report, picks) {
+  if (!picks || !Array.isArray(picks.firms)) return report;
+  const { firms_more, ...r } = report || {};
+  return { ...r, firms: picks.firms, wider: !!picks.wider, ...(picks.outstanding ? { outstanding: picks.outstanding } : {}) };
+}

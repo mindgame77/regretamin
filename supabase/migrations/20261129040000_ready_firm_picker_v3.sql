@@ -9,16 +9,27 @@
 --                              v2_top_firms queue the affected firms (statement-level, never break the writer).
 --   * ready_suggestions        the suggestion log: one row per firm shown in a report. Nobody reads it directly.
 --   * v2_ready_firms_v3()      the new picker: hard filters, points, the numbers for the ask check, rotation counts. Read-only.
---   * ready_suggestions_log()  the report's owner writes the firms their report showed.
+--   * ready_report_picks       a report's firms, out of the founder's reach until the research is paid; ready_picks_save() stores
+--                              them and logs the 2 the report shows (once), ready_picks_open() opens and logs the rest (once).
 --   * admin_suggestions()      the admin table; null for anyone who is not an admin.
 -- v2_ready_firms_geo and v2_ready_firms stay as they are: the site falls back to them when v2_ready_firms_v3 fails.
--- After applying: select public.v2_signals_recalc(null);  -- fills the journal once (also rewrites v2_firm_signals with the same values)
+--
+-- ONE WRITER for v2_firm_signals. Today the only writer is cron job 'v2-firm-signals' (41 9 * * *, select v2_refresh_firm_signals()).
+-- This file schedules no job. Right after applying, the PM runs this swap, so v2_signals_recalc() becomes the only writer:
+--   select cron.unschedule('v2-firm-signals');
+--   select cron.schedule('v2-signals-daily', '41 9 * * *', 'select public.v2_signals_recalc(null)');   -- same time as the old job
+--   select cron.schedule('v2-signals-queue', '*/5 * * * *', 'select public.v2_signals_drain(300)');
+--   select public.v2_signals_recalc(null);   -- fills the journal; v2_firm_signals gets the same values (checked: 0 of 5,796 firms differ)
+-- Keeping the old job next to these is not safe: v2_firm_signals has a primary key on firm_id, so its delete-all-and-insert and a
+-- drain running at the same moment make one of them fail on a duplicate key. v2_signals_recalc() takes a lock, so its own two runs
+-- never overlap. Until the swap is done, the triggers only fill v2_signal_queue (nothing drains it).
 do $wrapci$
 begin
   if to_regclass('public.v2_deals') is null or to_regclass('public.firm_summary') is null or to_regclass('public.v2_startups') is null
      or to_regclass('public.v2_startup_sectors') is null or to_regclass('public.v2_firm_signals') is null or to_regclass('public.v2_top_firms') is null
      or to_regclass('public.v2_funds') is null or to_regclass('public.ready_reports') is null or to_regclass('public.v2_founder_facts') is null
-     or to_regclass('public.v2_firm_contacts') is null or to_regclass('public.v2_investor_principles') is null then
+     or to_regclass('public.v2_firm_contacts') is null or to_regclass('public.v2_investor_principles') is null
+     or to_regclass('public.credit_log') is null or to_regclass('public.check_balances') is null then
     raise notice 'v2 tables not present, skipping';
     return;
   end if;
@@ -151,6 +162,7 @@ set statement_timeout to '170s'
 as $body$
 declare n int;
 begin
+  perform pg_advisory_xact_lock(hashtext('v2_signals_recalc'));   -- the queue drain and the daily run never overlap
   create temp table if not exists _sig (firm_id bigint, deals_now int, deals_prev int, led_now int, signals text[]) on commit drop;
   truncate _sig;
   insert into _sig select * from v2_signals_compute(p_firms, current_date);
@@ -262,13 +274,7 @@ $body$$fn$;
   execute 'revoke all on function public.v2_signals_recalc(bigint[]) from public, anon, authenticated';
   execute 'revoke all on function public.v2_signals_drain(integer) from public, anon, authenticated';
 
-  -- Every 5 minutes: queued firms. Every day: all firms, because the 12-month windows move with the calendar.
-  -- The old job v2-firm-signals stays as it is (it writes the same values to v2_firm_signals); it can be retired later.
-  if to_regclass('cron.job') is not null then
-    perform cron.unschedule(jobid) from cron.job where jobname in ('v2-signals-queue', 'v2-signals-daily');
-    perform cron.schedule('v2-signals-queue', '*/5 * * * *', 'select public.v2_signals_drain(300)');
-    perform cron.schedule('v2-signals-daily', '51 9 * * *', 'select public.v2_signals_recalc(null)');
-  end if;
+  -- No cron job is scheduled here: see the swap at the top of this file (the PM runs it).
 
   -- ---------------------------------------------------------------- suggestion log
   execute $t$
@@ -290,29 +296,113 @@ create table if not exists public.ready_suggestions (
   execute 'revoke all on table public.ready_suggestions from public, anon, authenticated';
   execute 'revoke all on sequence public.ready_suggestions_id_seq from public, anon, authenticated';
 
+  -- A firm is logged at most once per report.
+  execute 'create unique index if not exists ready_suggestions_once on public.ready_suggestions (report_id, firm_id)';
+
+  -- The firms a report picked, kept out of the founder's reach until the full research is paid for (founder, 28 Nov: "the
+  -- 10-credit report ... must not give away the firm list"). The report row itself holds only the first 2.
+  execute $t$
+create table if not exists public.ready_report_picks (
+  report_id  uuid primary key references public.ready_reports(id) on delete cascade,
+  user_id    uuid not null,
+  picks      jsonb not null,                -- {firms: [...in order, max 12], outstanding, wider}
+  logged_free boolean not null default false,
+  opened_at  timestamptz,                   -- when the full research opened them
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now())$t$;
+  execute 'alter table public.ready_report_picks enable row level security';
+  execute 'revoke all on table public.ready_report_picks from public, anon, authenticated';
+
+  -- Was this report (kind 'report' or 'research') charged to the caller? Writes nothing.
   execute $fn$
-create or replace function public.ready_suggestions_log(p_report uuid, p_rows jsonb)
+create or replace function public._ready_charged(p_report uuid, p_kind text)
+returns boolean
+language sql stable security definer
+set search_path to 'public', 'pg_temp'
+as $body$
+  select auth.uid() is not null and exists (
+    select 1 from credit_log l join check_balances b on b.id = l.balance_id
+     where l.report_id = p_report and l.kind = p_kind and b.user_id = auth.uid())
+$body$$fn$;
+  execute 'revoke all on function public._ready_charged(uuid, text) from public, anon, authenticated';
+
+  -- Log firms of a report's stored picks: positions up to p_upto (null = all). Firms already logged are skipped.
+  execute $fn$
+create or replace function public._ready_log(p_report uuid, p_upto integer)
 returns integer
 language plpgsql security definer
 set search_path to 'public', 'pg_temp'
 as $body$
 declare n int;
 begin
-  if auth.uid() is null or not exists (select 1 from ready_reports r where r.id = p_report and r.user_id = auth.uid()) then return 0; end if;
   insert into ready_suggestions (report_id, user_id, firm_id, slug, position, tier, match, score)
-  select p_report, auth.uid(), fs.firm_id, fs.slug, (x->>'position')::smallint,
+  select p.report_id, p.user_id, fs.firm_id, fs.slug, e.i::smallint,
          case when x->>'tier' in ('best', 'strong', 'rest', 'aim', 'feedback') then x->>'tier' else 'rest' end,
          case when x->>'match' = 'wider' then 'wider' else 'narrow' end,
-         nullif(x->>'score', '')::numeric
-    from jsonb_array_elements(case when jsonb_typeof(p_rows) = 'array' then p_rows else '[]'::jsonb end) with ordinality as e(x, i)
+         case when (x->>'score') ~ '^-?[0-9.]+$' then (x->>'score')::numeric end
+    from ready_report_picks p
+    cross join lateral jsonb_array_elements(p.picks->'firms') with ordinality as e(x, i)
     join firm_summary fs on fs.slug = x->>'slug' and fs.listed
-   where e.i <= 20 and (x->>'position') ~ '^[0-9]{1,2}$';
+   where p.report_id = p_report and e.i <= 12 and (p_upto is null or e.i <= p_upto)
+  on conflict (report_id, firm_id) do nothing;
   get diagnostics n = row_count;
   return n;
 end
 $body$$fn$;
-  execute 'revoke all on function public.ready_suggestions_log(uuid, jsonb) from public, anon';
-  execute 'grant execute on function public.ready_suggestions_log(uuid, jsonb) to authenticated, service_role';
+  execute 'revoke all on function public._ready_log(uuid, integer) from public, anon, authenticated';
+
+  -- The report's owner stores the picks once the report is charged. The first 2 (the ones the report shows) are logged once,
+  -- on the first save. A later save (the founder told us their country) replaces the picks until the research opens them.
+  execute $fn$
+create or replace function public.ready_picks_save(p_report uuid, p_picks jsonb)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'pg_temp'
+as $body$
+declare pk ready_report_picks; n int := 0;
+begin
+  if auth.uid() is null or not exists (select 1 from ready_reports r where r.id = p_report and r.user_id = auth.uid()) then
+    return jsonb_build_object('status', 'not_found'); end if;
+  if not _ready_charged(p_report, 'report') then return jsonb_build_object('status', 'not_charged'); end if;
+  if jsonb_typeof(p_picks) <> 'object' or jsonb_typeof(p_picks->'firms') <> 'array' then return jsonb_build_object('status', 'bad_request'); end if;
+  select * into pk from ready_report_picks where report_id = p_report;
+  if found and pk.opened_at is not null then return jsonb_build_object('status', 'opened'); end if;
+  insert into ready_report_picks (report_id, user_id, picks)
+  values (p_report, auth.uid(), jsonb_build_object(
+    'firms', coalesce((select jsonb_agg(x order by i) from jsonb_array_elements(p_picks->'firms') with ordinality as e(x, i) where i <= 12), '[]'::jsonb),
+    'outstanding', p_picks->'outstanding', 'wider', coalesce(p_picks->'wider', 'false'::jsonb)))
+  on conflict (report_id) do update set picks = excluded.picks, updated_at = now();
+  if not exists (select 1 from ready_report_picks where report_id = p_report and logged_free) then
+    n := _ready_log(p_report, 2);
+    update ready_report_picks set logged_free = true where report_id = p_report;
+  end if;
+  return jsonb_build_object('status', 'ok', 'logged', n);
+end
+$body$$fn$;
+  execute 'revoke all on function public.ready_picks_save(uuid, jsonb) from public, anon';
+  execute 'grant execute on function public.ready_picks_save(uuid, jsonb) to authenticated, service_role';
+
+  -- Once the full research is charged, its owner gets all the picks; every firm not logged yet is logged, once.
+  execute $fn$
+create or replace function public.ready_picks_open(p_report uuid)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'pg_temp'
+as $body$
+declare pk ready_report_picks;
+begin
+  if auth.uid() is null then return null; end if;
+  select * into pk from ready_report_picks where report_id = p_report and user_id = auth.uid();
+  if not found or not _ready_charged(p_report, 'research') then return null; end if;
+  if pk.opened_at is null then
+    perform _ready_log(p_report, null);
+    update ready_report_picks set opened_at = now() where report_id = p_report;
+  end if;
+  return pk.picks;
+end
+$body$$fn$;
+  execute 'revoke all on function public.ready_picks_open(uuid) from public, anon';
+  execute 'grant execute on function public.ready_picks_open(uuid) to authenticated, service_role';
 
   -- ---------------------------------------------------------------- the picker
   execute $fn$
@@ -381,6 +471,7 @@ x as (
          count(*) filter (where d.deal_date >= current_date - 90) as n90,
          max(d.deal_date) as last_deal,
          bool_or(d.is_early) as any_early,
+         bool_or(d.is_exact) as any_exact,
          bool_or(d.narrow is not null) as any_narrow,
          bool_or(d.is_broad) as any_broad,
          count(*) filter (where d.deal_date >= current_date - 730) as n24,
@@ -410,7 +501,7 @@ cand as (
               when x.n_cty = 1 and (select count(*) from cs) < 200 then 2
               when x.region = (select r from myreg) then 1 else 0 end as geo
     from x left join ms on ms.firm_id = x.firm_id left join held h on h.firm_id = x.firm_id left join sig sg on sg.firm_id = x.firm_id
-   where x.any_early and x.n12 >= 1 and (x.any_narrow or x.any_broad)
+   where x.any_exact and x.n12 >= 1 and (x.any_narrow or x.any_broad)
      and not coalesce(h.conflict, false)),
 pts as (
   select c.*,

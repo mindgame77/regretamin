@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PICK, rotate, arrange, askCheck, stageCheck, pickStage, nextStep, reasonsOf, narrowOf, isOutstanding, logRows } from './pick.js';
+import { PICK, rotate, arrange, askCheck, stageCheck, pickStage, nextStep, reasonsOf, narrowOf, isOutstanding, logRows, splitPicks, openPicks, FREE_FIRMS } from './pick.js';
 import { withPicks, pickArgs } from './rules.js';
 
 const F = (slug, score, extra = {}) => ({ slug, name: slug.toUpperCase(), match: 'narrow', score, sectors: ['Fintech'], n24: 10, n24_sector: 5, n12: 4, ever: true, ...extra });
@@ -115,4 +115,18 @@ test('withPicks: the report carries how we read it, the checks, the next step an
   assert.equal(top.next.kind, 'pitch'); assert.equal(top.firms[0].tier, 'best');
   assert.equal(top.outstanding.link, '/investors/?sectors=Payments&stages=Seed');
   assert.deepEqual(logRows(top.firms), [{ slug: 'a', position: 1, tier: 'best', match: 'narrow', score: 50 }]);
+});
+
+test('paid split: the report keeps 2 firms and a count; the outstanding list and the rest open with the research', () => {
+  const full = { v: 3, wider: true, outstanding: { link: '/investors/', latest: [{ slug: 'z', name: 'Z' }] },
+    firms: ['a', 'b', 'c', 'd', 'e', 'f'].map((s, i) => ({ slug: s, name: s.toUpperCase(), position: i + 1, match: i > 3 ? 'wider' : 'narrow' })) };
+  const { report, picks } = splitPicks(full);
+  assert.equal(FREE_FIRMS, 2);
+  assert.deepEqual(report.firms.map((f) => f.slug), ['a', 'b']); assert.equal(report.firms_more, 4);
+  assert.equal(report.outstanding, undefined); assert.equal(report.wider, false);
+  assert.ok(!JSON.stringify(report).includes('"c"') && !JSON.stringify(report).includes('"Z"'));
+  assert.equal(picks.firms.length, 6); assert.equal(picks.outstanding.latest[0].name, 'Z');
+  const opened = openPicks(report, picks);
+  assert.equal(opened.firms.length, 6); assert.equal(opened.firms_more, undefined); assert.equal(opened.outstanding.link, '/investors/'); assert.equal(opened.wider, true);
+  assert.equal(openPicks(report, null), report);   // nothing opened: the report stays as it was
 });

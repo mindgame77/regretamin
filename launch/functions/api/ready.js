@@ -10,7 +10,7 @@
 // Secrets live in Cloudflare (the founder puts them there): ANTHROPIC_API_KEY (used first) and GEMINI_API_KEY (the spare; founder, 26 Nov: "let's try Gemini ...
 // Neon"). READY_MODEL may name another model of the same maker.
 import { systemPrompt, parseModelJson, assemble, reFirm, pickArgs, withPicks } from './_ready/rules.js';
-import { logRows } from './_ready/pick.js';
+import { splitPicks } from './_ready/pick.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -49,16 +49,21 @@ export async function onRequestPost(ctx) {
     if (!answer || !Array.isArray(answer.firms)) return null;
     return withPicks(report, answer, sc);
   };
-  // The suggestion log: written once the report is delivered. Best effort: a failed log never stops the report.
-  const logPicks = (report) => (report && report.v === 3 ? callRpc('ready_suggestions_log', { p_report: id, p_rows: logRows(report.firms || []) }) : null);
+  // The paid split: the report row keeps the first 2 firms; all the picks go to ready_report_picks (the database also logs the
+  // 2 shown, once). Needs the report to be charged first. Returns the report as the founder may see it.
+  const keepPicks = async (full) => {
+    const { report, picks } = splitPicks(full);
+    await callRpc('ready_picks_save', { p_report: id, p_picks: picks });
+    return report;
+  };
 
   // The founder says where they are based (asked only when the deck did not say): pick the firms again. Not once the research is made.
   const country = body && typeof body.country === 'string' && /^[A-Za-z]{2}$/.test(body.country) ? body.country.toUpperCase() : null;
   if (country && row.status === 'done' && row.result && !row.result.research && row.result.v === 3) {
-    const report = await pickV3({ ...row.result, company: { ...(row.result.company || {}), country, country_from: 'founder' } }, country);
-    if (report) {
+    const full = await pickV3({ ...row.result, company: { ...(row.result.company || {}), country, country_from: 'founder' } }, country);
+    if (full) {
+      const report = await keepPicks(full);
       await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify({ result: report }) }).catch(() => {});
-      await logPicks(report);
       return json({ report, id });
     }
   }
@@ -116,8 +121,8 @@ export async function onRequestPost(ctx) {
   if (!report) report = assemble(answers, await pick(answers.company || {}, deckCountry));   // the older picks, as before
   const paid = await rpc('ready_charge', { p_report: id, p_kind: 'report' });
   if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
+  if (report.v === 3) report = await keepPicks(report);   // after the charge: ready_picks_save needs it
   await save({ status: 'done', result: report, model, tokens_in: usage.in || null, tokens_out: usage.out || null, finished_at: new Date().toISOString(), error: null });
-  await logPicks(report);
   return json({ report, id });
 }
 

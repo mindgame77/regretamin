@@ -9,6 +9,7 @@
 // Needs the Cloudflare secret ANTHROPIC_API_KEY (the search tool is Claude's). READY_MODEL may name another Claude model.
 import { parseModelJson } from './_ready/rules.js';
 import { researchPrompt, researchAsk, pagesSeen, answerText, vetted, buildResearch, SEARCHES } from './_ready/research.js';
+import { openPicks } from './_ready/pick.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -55,6 +56,15 @@ export async function onRequestPost(ctx) {
   const rpc = async (fn, args) => {
     try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   };
+  // Reports from the new picker (v: 3) hold only the 2 firms the report showed. The rest open once the research is charged
+  // (founder, 28 Nov: the firm list comes with the 25-credit research), so for them the charge comes before the firm tips.
+  let base = row.result;
+  if (base.v === 3) {
+    const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
+    if (!paid3 || paid3.status !== 'ok') return fail(paid3 ? 'out_of_credits' : 'credits_unavailable', paid3 ? 402 : 503); // not delivered, not charged
+    base = openPicks(base, await rpc('ready_picks_open', { p_report: id }));
+    row.result = base;
+  }
   const [ours, tips, peers] = await Promise.all([
     rpc('v2_ready_research', { p_names: rows.competitors.map((c) => c.name), p_domains: rows.competitors.map((c) => c.site || null), p_stage: String(co.stage || 'Seed'), p_sector: String(co.sector || 'Other') }),
     rpc('v2_ready_firm_tips', { p_slugs: (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean).slice(0, 12) }),
@@ -62,15 +72,15 @@ export async function onRequestPost(ctx) {
   ]);
 
   // The badges the site already awards each of those firms (the same read the firm pages use).
-  const slugs = (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean).slice(0, 6);
+  const slugs = (Array.isArray(row.result.firms) ? row.result.firms : []).map((f) => f && f.slug).filter(Boolean).slice(0, 12);
   const signals = {};
   await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
 
   const research = buildResearch(rows, ours, row.result, { at: new Date().toISOString(), searches: got.searches, model: got.model, tokens_in: got.usage.in, tokens_out: got.usage.out }, tips, signals, peers);
-  const paid = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
+  const paid = base.v === 3 ? { status: 'ok' } : await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
   if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
   await save({ result: { ...row.result, research }, error: null });
-  return json({ research, id });
+  return json(base.v === 3 ? { research, id, report: { ...row.result, research } } : { research, id });   // v: 3: the page redraws with all the firms
 }
 
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.

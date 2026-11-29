@@ -16,7 +16,7 @@ function world({ geo, credits = 'ok', charge = 'ok', v3 = null }) {
     if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/a.pdf?token=t' });
     if (u.includes('api.anthropic.com')) return ok({ content: [{ type: 'text', text: JSON.stringify({ company: { name: 'Obimy', stage: 'Seed', sector: 'Consumer', country: 'ua' }, flags: [{ n: 4, level: 'red', fix_by: 'words' }] }) }], usage: { input_tokens: 10, output_tokens: 5 } });
     if (u.includes('/rpc/v2_ready_firms_v3')) { state.v3Args = JSON.parse(opt.body); return v3 ? ok(v3) : new Response('{"message":"no such function"}', { status: 404 }); }
-    if (u.includes('/rpc/ready_suggestions_log')) { state.logged = JSON.parse(opt.body); return ok(state.logged.p_rows.length); }
+    if (u.includes('/rpc/ready_picks_save')) { state.picks = JSON.parse(opt.body); state.chargedBeforePicks = !!state.charged; return ok({ status: 'ok', logged: 2 }); }
     if (u.includes('/rpc/v2_ready_firms_geo')) { state.geoArgs = JSON.parse(opt.body); return geo ? ok({ firms: [{ slug: 'ta', name: 'TA Ventures', fit: 0, n90: 1, geo: 'country', n_country: 2 }], then: [], country: state.geoArgs.p_country }) : new Response('{"code":"PGRST202"}', { status: 404 }); }
     if (u.includes('/rpc/v2_ready_firms')) return ok({ firms: [{ slug: 'old', name: 'Old Fund', fit: 2, n90: 1 }], then: [] });
     throw new Error('unexpected ' + u);
@@ -110,17 +110,21 @@ const V3 = { v: 3, stage: 'Seed', decks_30d: 0, ask_rounds: null, latest: [], fi
   { slug: 'a', name: 'A Fund', match: 'narrow', score: 50, sectors: ['Consumer'], n24: 10, n24_sector: 6, n12: 5, stage_pct: 40, ever: true, apply: 'https://a.example/apply' },
   { slug: 'b', name: 'B Fund', match: 'narrow', score: 30, sectors: ['Consumer'], n24: 10, n24_sector: 3, n12: 4, ever: true },
   { slug: 'w', name: 'W Fund', match: 'wider', score: 20, sectors: [], n24: 10, n24_sector: 2, n12: 3, ever: true }] };
-test('the new picker: firms in slots, the next step, and the suggestion log; the old picks are not asked', async () => {
+test('the new picker: 2 firms in the report, the rest stored privately after the charge; the old picks are not asked', async () => {
   const real = globalThis.fetch;
   try {
     const w = world({ geo: true, v3: V3 }); globalThis.fetch = w.fetchStub;
     const r = await (await w.ask({})).json();
     assert.equal(r.report.v, 3);
     assert.equal(w.state.v3Args.p_country, 'UA'); assert.deepEqual(w.state.v3Args.p_competitors, []);
-    assert.deepEqual(r.report.firms.map((f) => [f.slug, f.tier, f.match]), [['a', 'aim', 'narrow'], ['b', 'aim', 'narrow'], ['w', 'aim', 'wider']]);
+    // the paid split: the report (and what is saved where the founder can read it) holds 2 firms and the count of the rest
+    assert.deepEqual(r.report.firms.map((f) => [f.slug, f.tier, f.match]), [['a', 'aim', 'narrow'], ['b', 'aim', 'narrow']]);
+    assert.equal(r.report.firms_more, 1);
+    assert.ok(!JSON.stringify(w.state.row.result).includes('W Fund'));             // the hidden firm is not in the saved report
+    assert.deepEqual(w.state.picks.p_picks.firms.map((f) => f.slug), ['a', 'b', 'w']);   // all of them go to the private store
+    assert.equal(w.state.chargedBeforePicks, true);                                // stored only once the report is charged
     assert.equal(r.report.next.kind, 'fix');                                         // a red flag on the ask: not ready
     assert.ok(r.report.read && r.report.read.story !== undefined);
-    assert.deepEqual(w.state.logged.p_rows.map((x) => x.slug), ['a', 'b', 'w']);
     assert.ok(!w.calls.some((c) => c.includes('v2_ready_firms_geo')));
   } finally { globalThis.fetch = real; }
 });
@@ -129,6 +133,6 @@ test('when the new picker fails, the older picks answer and nothing is logged', 
   try {
     const w = world({ geo: true }); globalThis.fetch = w.fetchStub;
     const r = await (await w.ask({})).json();
-    assert.deepEqual(r.report.firms.map((f) => f.slug), ['ta']); assert.notEqual(r.report.v, 3); assert.equal(w.state.logged, undefined);
+    assert.deepEqual(r.report.firms.map((f) => f.slug), ['ta']); assert.notEqual(r.report.v, 3); assert.equal(w.state.picks, undefined);
   } finally { globalThis.fetch = real; }
 });

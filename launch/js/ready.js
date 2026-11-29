@@ -294,6 +294,7 @@
       if (j && j.error === 'out_of_credits') { seePlans(msg); plans(); }
       return;
     }
+    if (j.report && j.report.v === 3) { const y = window.scrollY; draw(j.report); window.scrollTo(0, y); return; }   // the firms opened with the research
     r.research = j.research;
     $('rd-s3').innerHTML = researchHtml(j.research, r);
     const st3 = $('rd-st3'), st4 = $('rd-st4');
@@ -389,7 +390,12 @@
       if (f.tier !== last && f.tier !== 'aim') { out += `<p class="rd-cap rd-tier">${esc(TIER[f.tier] || '')}</p>`; last = f.tier; }
       out += pickRow(f, ready);
     }
-    if (r.wider) out += '<p class="rd-pl">Fewer than five firms match your exact sectors, so the list is filled from your broad field (marked "Wider match").</p>';
+    // Before the full research the report shows the first 2 (founder, 28 Nov: the 10-credit report must not give away the firm
+    // list). The rest are not in the page at all: only their number, over blurred stand-in rows with no names.
+    const more = r.research ? 0 : Number(r.firms_more) || 0;
+    if (more > 0) out += `<div class="rd-lock rd-l4"><div class="rd-blur">${'<div class="rd-frow rd-f2"><span class="rd-ord">0</span><span class="rd-lg">Fi</span><div><b class="rd-nm">Firm name</b><div class="rd-pl">City, country</div></div><div class="rd-why">Why it fits you</div></div>'.repeat(Math.min(more, 3))}</div>`
+      + `<p class="rd-more rd-over4">${more} more firm${more === 1 ? '' : 's'}, and why each one fits you, in the full research.</p></div>`;
+    if (r.wider && r.research) out += '<p class="rd-pl">Fewer than five firms match your exact sectors, so the list is filled from your broad field (marked "Wider match").</p>';
     const o = r.outstanding;
     if (o) out += `<div class="rd-outst"><b>Your deck is outstanding.</b> You can approach any active firm in your field. <a href="${esc(o.link)}" target="_blank" rel="noopener">See every firm at your stage in your sectors</a>`
       + ((o.latest || []).length ? `<p class="rd-pl">The latest to invest there: ${o.latest.map((x) => `<a target="_blank" rel="noopener" href="/vc/${encodeURIComponent(x.slug)}/">${esc(x.name)}</a>`).join(', ')}.</p>` : '') + '</div>';

@@ -184,3 +184,36 @@ test('what founders who raised as much had: shares of the rounds we know, and on
   const built = buildResearch({ competitors: [], tried: [] }, { rounds: r, sector_known: true }, { company: { ask_usd: 8e6, sector: 'Consumer' } }, {}, [], {}, { known: 40, uni: 22, co: 18, built: 10, unis: [], cos: [] });
   assert.equal(built.rounds.peers.uni, 55);
 });
+
+test('new-picker reports: the research is charged, then the stored firms open and all of them get their tips', async () => {
+  const order = [];
+  let saved = null;
+  const report = { v: 3, company: { name: 'HEFT', stage: 'Pre-seed', sector: 'Hardware' }, facts: [], reds: [], scores: { deck: 9 },
+    firms: [{ slug: 'true-ventures', name: 'True Ventures' }], firms_more: 1 };
+  const picks = { firms: [{ slug: 'true-ventures', name: 'True Ventures' }, { slug: 'hidden-fund', name: 'Hidden Fund' }], wider: false, outstanding: null };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opt = {}) => {
+    const u = String(url);
+    const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/auth/v1/user')) return ok({ id: 'u1' });
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
+    if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; return new Response(null, { status: 204 }); }
+    if (u.includes('api.anthropic.com')) return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } });
+    if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 25, left: 30 });
+    if (u.includes('/rpc/ready_charge')) { order.push('charge'); return ok({ status: 'ok' }); }
+    if (u.includes('/rpc/ready_picks_open')) { order.push('open'); return ok(picks); }
+    if (u.includes('/rpc/v2_ready_firm_tips')) { order.push('tips'); assert.deepEqual(JSON.parse(opt.body).p_slugs, ['true-ventures', 'hidden-fund']); return ok([]); }
+    if (u.includes('/rpc/v2_firm_signals_for')) return ok({ signals: [] });
+    if (u.includes('/rpc/v2_ready_research')) return ok({ competitors: [], skip: [], rounds: null, stage: 'Pre-seed', sector_known: true });
+    if (u.includes('/rpc/v2_ready_ask_peers')) return ok(null);
+    throw new Error('unexpected ' + u);
+  };
+  try {
+    const r = await (await onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' },
+      request: new Request('https://site.example/api/research', { method: 'POST', headers: { authorization: 'Bearer good', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) })).json();
+    assert.deepEqual(order, ['charge', 'open', 'tips']);                               // charged once, before the firms open
+    assert.deepEqual(r.report.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
+    assert.equal(r.report.firms_more, undefined);
+    assert.deepEqual(saved.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
+  } finally { globalThis.fetch = real; }
+});

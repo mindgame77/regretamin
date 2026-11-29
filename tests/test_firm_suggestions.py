@@ -40,7 +40,7 @@ insert into v2_startup_sectors (startup_id, sector_id, industry_name) values
 insert into firm_summary (firm_id, slug, display_name, hq_country, region) values
   (1,'alpha','Alpha','US','north_america'),(2,'beta','Beta','US','north_america'),(3,'gamma','Gamma','US','north_america'),
   (4,'delta','Delta','DE','europe'),(5,'eps','Eps','US','north_america'),(6,'zeta','Zeta','US','north_america'),(7,'eta','Eta','US','north_america'),
-  (8,'theta','Theta','US','north_america');
+  (8,'theta','Theta','US','north_america'),(9,'iota','Iota','US','north_america');
 insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency) values
   (1,10,'Seed',current_date-60,2000000,'USD'),(1,11,'Seed',current_date-90,2000000,'USD'),(1,100,'Seed',current_date-200,3000000,'USD'),
   (2,12,'Seed',current_date-30,1500000,'USD'),(2,13,'Seed',current_date-120,1000000,'USD'),(2,101,'Seed',current_date-300,null,null),
@@ -50,7 +50,8 @@ insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amoun
   (6,10,'Seed',current_date-50,null,null),(6,102,'Seed',current_date-80,null,null),
   (7,10,'Seed',current_date-500,null,null),(7,11,'Seed',current_date-600,null,null),
   (7,50,'Seed',current_date-40,null,null),(7,51,'Seed',current_date-50,null,null),(7,52,'Seed',current_date-60,null,null),
-  (8,50,'Series A',current_date-900,null,null);
+  (8,50,'Series A',current_date-900,null,null),
+  (9,12,'Pre-seed',current_date-30,null,null);
 """
 
 
@@ -90,6 +91,8 @@ def test_hard_filters(db):
     assert 'zeta' not in by           # holds a competitor in a country unknown to us
     assert 'gamma' not in by          # no deal in the last 12 months
     assert 'theta' not in by          # never at pre-seed or seed, never in the field
+    assert 'iota' not in by           # only pre-seed deals: not at the deck's stage (seed)
+    assert 'iota' in [f['slug'] for f in pick(db, p_stage='Pre-seed')['firms']]
     assert by['beta']['match'] == 'narrow' and by['beta']['elsewhere'] == [{'name': 'RivalBR', 'country': 'BR'}]   # same model elsewhere
     assert by['delta']['match'] == 'narrow' and by['delta']['sectors'] == ['Payments']
     assert by['eps']['match'] == 'wider'
@@ -123,31 +126,81 @@ def test_incremental_equals_full(db):
     assert some == [r for r in full if r[0] in (2, 4, 7)]
 
 
-def test_log_is_private_and_admin_only(db):
+def _as(db, uid):
+    db.execute("select set_config('test.uid', %s, false)", ('' if uid is None else str(uid),))
+
+
+def _charge(db, uid, rep, kind):
+    db.execute('insert into check_balances (user_id) values (%s) on conflict (user_id) do nothing', (uid,))
+    db.execute('insert into credit_log (balance_id, report_id, kind, amount) select id, %s, %s, -10 from check_balances where user_id = %s', (rep, kind, uid))
+
+
+PICKS = '{"firms":[{"slug":"beta","tier":"best","match":"narrow","score":40},{"slug":"delta","tier":"strong","match":"narrow","score":30},{"slug":"eps","tier":"strong","match":"wider","score":20},{"slug":"eta","tier":"feedback","match":"narrow","score":10}],"wider":true,"outstanding":null}'
+
+
+def call(db, uid, sql, args=()):
+    db.execute('set role authenticated')
+    try:
+        _as(db, uid)
+        return db.execute(sql, args).fetchone()[0]
+    finally:
+        db.execute('reset role')
+        _as(db, None)
+
+
+def test_picks_are_logged_once_and_only_when_paid(db):
     me, other, admin = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     rep = uuid.uuid4()
     db.execute('insert into ready_reports (id, user_id, status) values (%s, %s, %s)', (rep, me, 'done'))
     db.execute('insert into admins values (%s)', (admin,))
-    rows = '[{"slug":"beta","position":1,"tier":"best","match":"narrow","score":40},{"slug":"delta","position":2,"tier":"strong","match":"narrow","score":30}]'
-    db.execute('set role authenticated')
-    try:
-        db.execute("select set_config('test.uid', %s, false)", (str(other),))
-        assert db.execute('select ready_suggestions_log(%s, %s::jsonb)', (rep, rows)).fetchone()[0] == 0   # not their report
-        db.execute("select set_config('test.uid', %s, false)", (str(me),))
-        assert db.execute('select ready_suggestions_log(%s, %s::jsonb)', (rep, rows)).fetchone()[0] == 2
-        with pytest.raises(Exception):
-            db.execute('select * from ready_suggestions')
-    finally:
-        db.execute('reset role')
-    db.execute('set role authenticated')
-    try:
-        assert db.execute('select admin_suggestions(30)').fetchone()[0] is None
-        db.execute("select set_config('test.uid', %s, false)", (str(admin),))
-        a = db.execute('select admin_suggestions(30)').fetchone()[0]
-        assert a['decks'] == 1 and {f['slug']: f['top'] for f in a['firms']} == {'beta': 1, 'delta': 1}
-    finally:
-        db.execute('reset role')
-        db.execute("select set_config('test.uid', '', false)")
-    # rotation counts: shown once in the last deck's top slots
+    save = 'select ready_picks_save(%s, %s::jsonb)'
+    assert call(db, me, save, (rep, PICKS))['status'] == 'not_charged'           # no 10-credit charge yet
+    _charge(db, me, rep, 'report')
+    assert call(db, other, save, (rep, PICKS))['status'] == 'not_found'          # not their report
+    assert call(db, me, save, (rep, PICKS)) == {'status': 'ok', 'logged': 2}     # the 2 the report shows
+    assert call(db, me, save, (rep, PICKS)) == {'status': 'ok', 'logged': 0}     # logged once: a second save adds nothing
+    for _ in range(3):
+        call(db, me, save, (rep, PICKS))
+    assert db.execute('select count(*) from ready_suggestions where report_id = %s', (rep,)).fetchone()[0] == 2
+    # the rest stay closed until the research is charged
+    assert call(db, me, 'select ready_picks_open(%s)', (rep,)) is None
+    _charge(db, me, rep, 'research')
+    assert call(db, other, 'select ready_picks_open(%s)', (rep,)) is None
+    opened = call(db, me, 'select ready_picks_open(%s)', (rep,))
+    assert [f['slug'] for f in opened['firms']] == ['beta', 'delta', 'eps', 'eta']
+    call(db, me, 'select ready_picks_open(%s)', (rep,))
+    assert db.execute('select count(*) from ready_suggestions where report_id = %s', (rep,)).fetchone()[0] == 4
+    assert call(db, me, save, (rep, PICKS))['status'] == 'opened'               # no changes once opened
+    # nobody reads the log or the stored picks directly
+    for t in ('ready_suggestions', 'ready_report_picks'):
+        db.execute('set role authenticated')
+        try:
+            _as(db, me)
+            with pytest.raises(Exception):
+                db.execute(f'select * from {t}')
+        finally:
+            db.execute('rollback') if db.info.transaction_status else None
+            db.execute('reset role')
+            _as(db, None)
+    for fn in ('_ready_log(%s, null)', "_ready_charged(%s, 'report')"):
+        db.execute('set role authenticated')
+        try:
+            with pytest.raises(Exception):
+                db.execute('select ' + fn, (rep,))
+        finally:
+            db.execute('reset role')
+    # admin table
+    assert call(db, me, 'select admin_suggestions(30)') is None
+    a = call(db, admin, 'select admin_suggestions(30)')
+    assert a['decks'] == 1 and {f['slug']: f['top'] for f in a['firms']} == {'beta': 1, 'delta': 1, 'eps': 1, 'eta': 0}
+    # rotation counts read from the log
     beta = [f for f in pick(db)['firms'] if f['slug'] == 'beta'][0]
     assert beta['shown_30d'] == 1 and beta['last_top'] is True and beta['ever'] is True
+
+
+def test_one_writer_no_jobs_in_the_migration():
+    sql = open(MIG).read()
+    body = '\n'.join(l for l in sql.splitlines() if not l.lstrip().startswith('--'))
+    assert 'cron.schedule' not in body and 'cron.unschedule' not in body
+    assert "select cron.unschedule('v2-firm-signals');" in sql        # the swap the PM runs, written in the header
+    assert 'pg_advisory_xact_lock' in body
