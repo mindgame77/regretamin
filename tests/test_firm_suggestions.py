@@ -457,3 +457,50 @@ def test_the_stage_share_weighs_as_much_as_the_sector_share():
     assert '40.0 as w_sector' in sql and '40.0 as w_stage' in sql and '20.0 as w_country' in sql
     body = '\n'.join(l for l in sql.lower().splitlines() if not l.lstrip().startswith('--'))
     assert 'drop ' not in body and 'grant ' not in body and 'revoke ' not in body and 'ready_startup_keys k' in body
+
+
+# --- long shots, one set of numbers (PM, PR 576 review, 29 Nov) ----------------------------------------------------------
+def test_a_firm_that_rarely_invests_at_the_stage_is_a_long_shot_and_comes_last():
+    db, drop = _fresh(speed=True)
+    try:
+        # 'mu': 1 seed deal and 19 Series A deals in Fintech in 2 years: smoothed seed share (1 + 0.9) / (20 + 3) = 8%
+        # 'nu': 1 seed deal of 3: (1 + 0.9) / (3 + 3) = 32%, a small firm, not noise
+        db.execute("insert into firm_summary (firm_id, slug, display_name, hq_country, region) values (41,'mu','Mu','US','north_america'),(42,'nu','Nu','US','north_america')")
+        db.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) values (41, 12, 'Seed', current_date - 30), (42, 13, 'Seed', current_date - 30), "
+                   "(42, 11, 'Series A', current_date - 60), (42, 10, 'Series A', current_date - 90)")
+        db.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) select 41, 10 + (g % 4), 'Series A', current_date - 20 - g from generate_series(1, 19) g")
+        out = pick(db, p_competitors=None)
+        by = _pts(out)
+        assert by['mu']['long_shot'] is True and by['mu']['stage_share'] == round(1.9 / 23, 3)
+        assert by['mu']['n24'] == 20 and by['mu']['n24_stage'] == 1
+        assert by['nu']['long_shot'] is False and by['nu']['stage_share'] == round(1.9 / 6, 3)
+        slugs = [f['slug'] for f in out['firms']]
+        assert slugs[-1] == 'mu'                                     # long shots come last, after every usual firm
+        assert all(not f['long_shot'] for f in out['firms'][:-1])
+        assert '0.15 as min_stage_share' in open(WEIGHTS).read() and '3 as long_max' in open(WEIGHTS).read()   # one constant each
+    finally:
+        drop()
+
+
+def test_the_answer_carries_two_year_figures_and_a_sorted_competitor_list(db):
+    out = pick(db, p_competitors=['Stripe', 'Ada', 'RivalBR'])
+    names = [c['name'] for c in out['competitors_held']]
+    assert names == sorted(names)
+    beta = _pts(out)['beta']
+    assert beta['n24'] == 3 and beta['n24_stage'] == 3 and beta['n24_fit'] == 3 and beta['n24_country'] == 2   # all within 2 years
+
+
+def test_stored_picks_take_fifteen_firms_and_keep_the_long_and_held_tiers(db):
+    me, rep = uuid.uuid4(), uuid.uuid4()
+    db.execute('insert into ready_reports (id, user_id, status) values (%s, %s, %s)', (rep, me, 'done'))
+    _charge(db, me, rep, 'report')
+    slugs = ['alpha', 'beta', 'gamma', 'delta', 'eps', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda']
+    firms = [{'slug': s, 'tier': 'rest', 'match': 'narrow', 'score': 1} for s in slugs] + [{'slug': 'not-listed', 'tier': 'rest'}] * 4
+    firms[1]['tier'], firms[10]['tier'] = 'held', 'long'
+    import json
+    assert call(db, me, 'select ready_picks_save(%s, %s::jsonb)', (rep, json.dumps({'firms': firms})))['status'] == 'ok'
+    assert db.execute('select jsonb_array_length(picks->\'firms\') from ready_report_picks where report_id = %s', (rep,)).fetchone()[0] == 15
+    _charge(db, me, rep, 'research')
+    call(db, me, 'select ready_picks_open(%s)', (rep,))
+    tiers = dict(db.execute('select slug, tier from ready_suggestions where report_id = %s', (rep,)).fetchall())
+    assert tiers['beta'] == 'held' and tiers['lambda'] == 'long'

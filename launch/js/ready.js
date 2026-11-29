@@ -216,6 +216,12 @@
   // One lettered part: what is going on, the facts, and one thing to do next (founder, 26 Nov: "the actionable map").
   const part = (letter, title, tags, now, body, next) => `<div class="rd-ab"><div class="rd-abh"><span class="rd-let">${letter}</span><h3>${title}</h3>${tags}</div>${now ? `<p class="rd-rs">${esc(now)}</p>` : ''}${body}${next ? `<div class="rd-next"><span class="rd-tag">Do this next</span><span>${esc(next)}</span></div>` : ''}</div>`;
   const OUT = { 'Shut down': 'shut', Acquired: 'acq', 'Changed direction': 'turn' };
+  const TIER = { best: 'Your best match', strong: 'Strong targets', rest: 'Also a fit', aim: 'Who to aim at once this is fixed', feedback: 'Knows your field: ask for feedback, not money', held: 'Holds one of your competitors', long: 'Long shots: not what they usually do' };
+  // Tiers that get no Pitch button, no summary and no "what to say": they are not firms to pitch now.
+  const NOPITCH = { feedback: 1, held: 1, long: 1 };
+  // One firm, one set of numbers (PM, 29 Nov): the deal count in the same 2-year window as the reasons. Older reports: 12 months.
+  const dealsLine = (f) => (f.n24 != null && f.n24_stage != null ? `${f.n24} deal${Number(f.n24) === 1 ? '' : 's'} in the last 2 years`
+    : f.n12 != null ? `${f.n12} deal${Number(f.n12) === 1 ? '' : 's'} in the last 12 months` : '');
   function researchHtml(x, r) {
     const comp = x.competitors || [], skip = x.skip || [], tried = x.tried || [], rr = x.rounds, now = x.now || {}, todo = x.todo || {};
     const deck = r && r.scores ? r.scores.deck : null, ready = deck == null || deck >= 8;   // no "go now" while the deck is not ready
@@ -237,23 +243,30 @@
     const stageW = String(x.stage || (r && r.company && r.company.stage) || '').toLowerCase();
     const firmBlock = (f, i) => {
       const t = tipOf.get(f.slug) || {}, bs = t.badges || [], place = [f.city, f.country].filter(Boolean).join(', ');
+      const two = f.n24_stage != null;   // the 2-year figures (new answers); older reports keep their own lines
+      const country = r && r.read ? r.read.country : null;
+      const usHome = String(country || '').toUpperCase() === 'US' && String(f.country || '').toUpperCase() === 'US';
+      const nCty = two && f.n24_country != null ? Number(f.n24_country) : Number(f.n_country);
       const why = [
-        Number(f.fit) ? fact('spec', `${f.fit} ${stageW} deal${Number(f.fit) === 1 ? '' : 's'} in your field`, 'In the last 12 months', true) : '',
-        f.n12 != null ? fact('up', `${f.n12} deal${Number(f.n12) === 1 ? '' : 's'} in the last 12 months`, [Number(f.n90) ? f.n90 + ' in the last 90 days' : '', f.last_deal ? 'last deal ' + day(f.last_deal) : ''].filter(Boolean).join(' · '), true) : '',
-        f.stage_pct != null ? fact('built', `${f.stage_pct}% of its deals are at your stage`, Number(f.sector_pct) ? f.sector_pct + '% are in your field' : '', true) : '',
-        f.geo === 'country' ? fact('chain', Number(f.n_country) ? `Backed ${f.n_country} startup${Number(f.n_country) === 1 ? '' : 's'} from your country` : 'Based in your country', Number(f.n_country) && f.hq_same ? 'and it is based there' : 'It invests where you are', true)
+        two ? (Number(f.n24_fit) ? fact('spec', `${f.n24_fit} ${stageW} deal${Number(f.n24_fit) === 1 ? '' : 's'} in your field`, 'In the last 2 years', true) : '')
+          : Number(f.fit) ? fact('spec', `${f.fit} ${stageW} deal${Number(f.fit) === 1 ? '' : 's'} in your field`, 'In the last 12 months', true) : '',
+        two ? fact('up', `${f.n24} deal${Number(f.n24) === 1 ? '' : 's'} in the last 2 years`, f.last_deal ? 'Last deal ' + day(f.last_deal) : '', true)
+          : f.n12 != null ? fact('up', `${f.n12} deal${Number(f.n12) === 1 ? '' : 's'} in the last 12 months`, [Number(f.n90) ? f.n90 + ' in the last 90 days' : '', f.last_deal ? 'last deal ' + day(f.last_deal) : ''].filter(Boolean).join(' · '), true) : '',
+        two ? fact('built', `${f.n24_stage} of its ${f.n24} deals were ${stageW}`, Number(f.n24_sector) ? `${f.n24_sector} of them in your field` : 'In the last 2 years', true)
+          : f.stage_pct != null ? fact('built', `${f.stage_pct}% of its deals are at your stage`, Number(f.sector_pct) ? f.sector_pct + '% are in your field' : '', true) : '',
+        f.geo === 'country' && !usHome ? fact('chain', nCty ? `Backed ${nCty} startup${nCty === 1 ? '' : 's'} from your country` : 'Based in your country', nCty && f.hq_same ? 'and it is based there' : two && nCty ? 'In the last 2 years' : 'It invests where you are', true)
           : f.geo === 'region' ? fact('chain', 'Based in your region', 'No firm tie to your country on record', true) : '',
       ].join('');
       const size = f.rounds && f.rounds.n >= 5 ? fact('chq', `Usually joins rounds of ${usd(f.rounds.lo)} to ${usd(f.rounds.hi)}`, `The middle half of its ${f.rounds.n} ${stageW} rounds in the last 3 years`, true) : '';
       const sum = f.summary && f.summary.text ? `<div class="rd-sum"><span>Summary:</span> ${esc(f.summary.text)} <em>${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</em></div>` : '';
       const pill = bs.filter((b) => AWARDED.includes(b.v)).map((b) => bdg(b.k, b.v, b.n, true)).join('');
       const way = bs.filter((b) => !AWARDED.includes(b.v)).map((b) => fact(b.k, b.v, b.n, true)).join('');
-      return `<div class="rd-cc"><div class="rd-cch"><span class="rd-ord">${i + 1}</span>${logo(f)}<div>${firmA(f)}<p>${esc(place)}</p>${(f.marks || []).map((m) => `<span class="rd-mark">${CUP}${esc(m)}</span>`).join('')}</div>${pill}${t.apply && (ready || !(r && r.v === 3)) ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(t.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : ''}</div>`
+      return `<div class="rd-cc"><div class="rd-cch"><span class="rd-ord">${i + 1}</span>${logo(f)}<div>${firmA(f)}<p>${esc(place)}</p>${(f.marks || []).map((m) => `<span class="rd-mark">${CUP}${esc(m)}</span>`).join('')}</div>${pill}${t.apply && !NOPITCH[f.tier] && (ready || !(r && r.v === 3)) ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(t.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : ''}</div>`
         + `<div class="rd-ccb"><div><p class="rd-cap">Why we suggest it</p><div class="rd-fts">${why}</div>${sum}</div><div><p class="rd-cap">How to get in</p><div class="rd-fts rd-col">${way + size || '<span class="rd-pl">Nothing on record yet.</span>'}</div></div></div>`
-        + (f.say ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(ready ? f.say : String(f.say).replace(/\s*Go now\.$/, ' Fix your red flags first, then go.'))}</b></div>` : '') + '</div>';
+        + (f.say && f.tier !== 'long' ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(ready ? f.say : String(f.say).replace(/\s*Go now\.$/, ' Fix your red flags first, then go.'))}</b></div>` : '') + '</div>';
     };
     if (picks.length || skip.length) parts.push(['Your investors', OURS, now.firms,
-      picks.map(firmBlock).join('')
+      picks.map((f, i) => (f.tier === 'long' && (i === 0 || picks[i - 1].tier !== 'long') ? `<p class="rd-cap rd-skipc">${esc(TIER.long)}</p>` : '') + firmBlock(f, i)).join('')
       + (then.length ? `<p class="rd-cap rd-skipc">Then these: big firms that later invested where the firms above went first</p><div class="rd-cc rd-skips">${then.map((t) => `<div class="rd-fl">${firmA(t)}<span>after ${esc(t.after)}${t.n > 1 ? ', ' + t.n + ' startups' : ''}</span></div>`).join('')}</div>` : '')
       + (skip.length ? `<p class="rd-cap rd-skipc">Skip these firms: they hold one of your competitors</p><div class="rd-cc rd-skips">${skip.map((f) => `<div class="rd-fl">${firmA(f)}<span>backed ${esc((f.backed || []).join(', '))}</span></div>`).join('')}</div>` : ''), !ready && picks.length ? `Fix the red flags in step ${redStep(r)} first. Then press Pitch.` : String(todo.firms || '').replace(/in step \d first/, `in step ${redStep(r)} first`)]);
     const who = (t) => (t.founders || []).map((f) => ext('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + t.name), f + ' on LinkedIn', 'rd-lb')).join('');
@@ -375,16 +388,15 @@
       c.ask && c.ask.text ? `<p class="rd-chk"><b>Your ask.</b> ${esc(c.ask.text)}</p>` : ''].join('');
     return `<div class="rd-next1 rd-n-${esc(n.kind || 'fix')}"><b>${esc(n.text || '')}</b>${notes}</div>`;
   }
-  const TIER = { best: 'Your best match', strong: 'Strong targets', rest: 'Also a fit', aim: 'Who to aim at once this is fixed', feedback: 'Knows your field: ask for feedback, not money', held: 'Holds one of your competitors' };
   function pickRow(f, ready) {
     const place = [f.city, f.country].filter(Boolean).join(', ');
     const why = (f.reasons || []).map((x) => `<li class="rd-rk-${esc(x.k)}">${esc(x.text)}</li>`).join('');
-    const pitch = ready && f.tier !== 'feedback' && f.tier !== 'held' && f.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(f.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : '';
-    const full = ready && f.tier !== 'feedback' && f.tier !== 'held';
+    const pitch = ready && !NOPITCH[f.tier] && f.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(f.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : '';
+    const full = ready && !NOPITCH[f.tier];
     const sum = full && f.summary && f.summary.text ? `<div class="rd-sum"><span>Summary:</span> ${esc(f.summary.text)} <em>${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</em></div>` : '';
     const say = full && f.say ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(f.say)}</b></div>` : '';
     return `<div class="rd-cc rd-pk"><div class="rd-cch"><span class="rd-ord">${f.position}</span>${logo(f)}<div><a class="rd-nm" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>`
-      + `<p>${esc(place)}${f.n12 != null ? ' · ' + f.n12 + ' deal' + (Number(f.n12) === 1 ? '' : 's') + ' in the last 12 months' : ''}</p>${f.match === 'wider' ? '<span class="rd-wide">Wider match</span>' : ''}</div>${pitch}</div>`
+      + `<p>${esc(place)}${dealsLine(f) ? ' · ' + dealsLine(f) : ''}</p>${f.match === 'wider' ? '<span class="rd-wide">Wider match</span>' : ''}</div>${pitch}</div>`
       + `<p class="rd-cap">Why it fits</p><ul class="rd-whys">${why}</ul>${sum}${say}</div>`;
   }
   function picksHtml(r) {

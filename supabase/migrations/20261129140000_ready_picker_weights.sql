@@ -6,7 +6,12 @@
 --   * "Invested in your country" grows with how many startups: w_country * ln(1 + n) / ln(1 + 20), at most 20 (was a flat 15
 --     from 2 startups). A firm based in the country counts 2 more. Where we hold under 200 startups for the country, the cap
 --     is 5 startups (the old rule let 1 count there). Never below the region points (7) for a firm in the founder's region.
---   * Everything else is unchanged: filters, conflicts, the other points, the order of ties, the answer's shape (plus geo_pts).
+--   * Long shots (founder, 29 Nov: "1% is not enough"): a firm under 15% (smoothed) of its 2-year deals at the deck's exact
+--     stage is marked long_shot and kept out of the main pool; at most 3 come back, last, for a group of their own.
+--   * One set of numbers per firm: the answer adds n24_stage, n24_fit, n24_country (all 2 years, exact stage) and stage_share.
+--   * competitors_held is sorted by name (it had no order).
+--   * ready_picks_save and _ready_log take 15 firms (was 12) and keep the tiers 'held' and 'long'.
+--   * Everything else is unchanged: filters, conflicts, the other points, the order of ties, the answer's shape (plus fields).
 do $wrapci$
 begin
   if to_regprocedure('public.v2_ready_firms_v3(text, text[], text, text[], numeric, uuid, text[])') is null
@@ -27,6 +32,9 @@ with
 -- grows with the number of startups there, up to w_country at country_cap (5 in a country we hold under 200 startups for)
 wt as (select 40.0 as w_sector, 5.0 as w_extra_sector, 10.0 as max_extra, 40.0 as w_stage, 20.0 as w_country, 7.0 as w_region,
               20.0 as country_cap, 5.0 as country_cap_rare, 200 as rare_below, 2.0 as hq_counts_as,
+              -- founder (29 Nov, "1% is not enough"): under this smoothed share of its 2-year deals at the deck's exact stage, a
+              -- firm is a long shot: never best, strong or the rest; at most long_max of them, in a last group of their own
+              0.15 as min_stage_share, 3 as long_max,
               8.0 as w_model, 8.0 as w_round_in, 4.0 as w_round_near,
               3.0 as w_up, 3.0 as w_lead, 3.0 as w_fund, 3.0 as w_spec, 2.0 as w_chain, -6.0 as w_slowed,
               3.0 as k_prior, 0.10 as pr_sector, 0.30 as pr_stage),
@@ -99,6 +107,9 @@ x as (
          count(*) filter (where d.deal_date >= current_date - 730 and d.narrow is not null) as n24_nar,
          count(*) filter (where d.deal_date >= current_date - 730 and d.is_broad) as n24_brd,
          count(*) filter (where d.deal_date >= current_date - 730 and d.is_exact) as n24_exact,
+         -- the figures the report page shows, all from the same 2-year window and the deck's exact stage (PM, 29 Nov)
+         count(*) filter (where d.deal_date >= current_date - 730 and d.is_exact and d.narrow is not null) as n24_fit,
+         count(distinct d.startup_id) filter (where d.deal_date >= current_date - 730 and d.is_cty) as n24_cty,
          count(*) filter (where d.deal_date >= current_date - 365 and d.is_early and d.narrow is not null) as n_fit,
          count(distinct d.startup_id) filter (where d.is_cty) as n_cty,
          count(d.amt) as n_amt,
@@ -135,6 +146,9 @@ cand as (
 pts as (
   select c.*,
          (c.match = 'narrow' and coalesce(cardinality(c.sectors), 0) > 0 and c.sectors <@ c.stopped) as feedback_only,
+         -- the same smoothed share the stage points use: (deals at the stage + 0.9) / (deals + 3), so 1 of 3 is 32%, not noise
+         round((c.n24_exact + wt.k_prior * wt.pr_stage) / (c.n24 + wt.k_prior), 3) as stage_share,
+         ((c.n24_exact + wt.k_prior * wt.pr_stage) / (c.n24 + wt.k_prior) < wt.min_stage_share) as long_shot,
          round((
            case when c.match = 'narrow' then wt.w_sector * (c.n24_nar + wt.k_prior * wt.pr_sector) / (c.n24 + wt.k_prior)
                 else wt.w_sector * 0.5 * (c.n24_brd + wt.k_prior * wt.pr_sector) / (c.n24 + wt.k_prior) end
@@ -154,9 +168,11 @@ pts as (
          )::numeric, 2) as score
     from cand c cross join wt),
 pool as (
-  (select * from pts where match = 'narrow' order by score desc, n12 desc, firm_id limit 30)
+  (select * from pts where match = 'narrow' and not long_shot order by score desc, n12 desc, firm_id limit 30)
   union all
-  (select * from pts where match = 'wider' order by score desc, n12 desc, firm_id limit 15)),
+  (select * from pts where match = 'wider' and not long_shot order by score desc, n12 desc, firm_id limit 15)
+  union all
+  (select * from pts where long_shot order by score desc, n12 desc, firm_id limit (select long_max from wt))),
 lg as (select * from ready_suggestions where created_at >= now() - interval '30 days' and report_id is distinct from p_report),
 last_rep as (select report_id from lg order by created_at desc, id desc limit 1),
 shown as (
@@ -181,7 +197,7 @@ select jsonb_build_object(
   'v', 3,
   'stage', (select stage from prm), 'country', (select c from prm), 'region', (select r from myreg),
   'sectors', coalesce((select jsonb_agg(n order by n) from nar), '[]'::jsonb),
-  'competitors_held', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'country', country, 'ambiguous', ambiguous)) from cst), '[]'::jsonb),
+  'competitors_held', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'country', country, 'ambiguous', ambiguous) order by name, startup_id) from cst), '[]'::jsonb),
   -- firms left out for holding a same-market competitor, with the competitors' names (the research uses it to mark a firm
   -- the report already showed)
   'conflicts', coalesce((select jsonb_object_agg(fs.slug, to_jsonb(h.same_market)) from held h join firm_summary fs on fs.firm_id = h.firm_id and fs.listed
@@ -197,6 +213,7 @@ select jsonb_build_object(
       'stage_pct', case when p.n24 > 0 then round(100.0 * p.n24_exact / p.n24) end,
       'sector_pct', case when p.n24 > 0 then round(100.0 * (case when p.match = 'narrow' then p.n24_nar else p.n24_brd end) / p.n24) end,
       'geo', case p.geo when 2 then 'country' when 1 then 'region' end, 'n_country', p.n_cty, 'geo_pts', p.geo_pts,
+      'n24_stage', p.n24_exact, 'n24_fit', p.n24_fit, 'n24_country', p.n24_cty, 'stage_share', p.stage_share, 'long_shot', p.long_shot,
       'hq_same', (upper(p.hq_country) = (select c from prm)),
       'elsewhere', coalesce(p.elsewhere, '[]'::jsonb),
       'signals', to_jsonb(p.firm_signals), 'slowed', to_jsonb(p.slowed), 'stopped', to_jsonb(p.stopped),
@@ -211,7 +228,7 @@ select jsonb_build_object(
           from v2_investor_principles i
          where i.firm_id = p.firm_id and coalesce(i.is_current, true) and not coalesce(i.archived, false) and i.summary is not null
          order by (i.investor_title = 'Firm') desc, i.display_order nulls last limit 1)
-    ) order by (p.match = 'narrow') desc, p.score desc, p.n12 desc, p.firm_id)
+    ) order by p.long_shot, (p.match = 'narrow') desc, p.score desc, p.n12 desc, p.firm_id)
     from pool p left join shown s on s.firm_id = p.firm_id), '[]'::jsonb),
   'ask_rounds', (select case when count(*) >= 8 and (select count(distinct v.firm_id) from v2_deals v cross join prm
                      where v.shown and v.round = prm.stage and v.amount_currency = 'USD' and v.round_amount > 0 and v.deal_date >= current_date - 1095
@@ -222,5 +239,59 @@ select jsonb_build_object(
   'latest', coalesce((select jsonb_agg(jsonb_build_object('slug', slug, 'name', display_name, 'date', deal_date) order by deal_date desc)
                         from (select * from lat order by deal_date desc limit 5) l), '[]'::jsonb))
 $body$$fn$;
+  -- the stored list and the log take up to 15 firms (8 shown, 2 held, 2 "ask for feedback", 3 long shots) and keep the
+  -- tiers 'held' and 'long' as they are (before: 12 firms, any other tier logged as 'rest'). Otherwise unchanged.
+  if to_regprocedure('public._ready_log(uuid, integer)') is not null then
+    execute $fn$
+create or replace function public._ready_log(p_report uuid, p_upto integer)
+returns integer
+language plpgsql security definer
+set search_path to 'public', 'pg_temp'
+as $body$
+declare n int;
+begin
+  insert into ready_suggestions (report_id, user_id, firm_id, slug, position, tier, match, score)
+  select p.report_id, p.user_id, fs.firm_id, fs.slug, e.i::smallint,
+         case when x->>'tier' in ('best', 'strong', 'rest', 'aim', 'feedback', 'held', 'long') then x->>'tier' else 'rest' end,
+         case when x->>'match' = 'wider' then 'wider' else 'narrow' end,
+         case when (x->>'score') ~ '^-?[0-9.]+$' then (x->>'score')::numeric end
+    from ready_report_picks p
+    cross join lateral jsonb_array_elements(p.picks->'firms') with ordinality as e(x, i)
+    join firm_summary fs on fs.slug = x->>'slug' and fs.listed
+   where p.report_id = p_report and e.i <= 15 and (p_upto is null or e.i <= p_upto)
+  on conflict (report_id, firm_id) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end
+$body$$fn$;
+  end if;
+  if to_regprocedure('public.ready_picks_save(uuid, jsonb)') is not null then
+    execute $fn$
+create or replace function public.ready_picks_save(p_report uuid, p_picks jsonb)
+returns jsonb
+language plpgsql security definer
+set search_path to 'public', 'pg_temp'
+as $body$
+declare pk ready_report_picks; n int := 0;
+begin
+  if auth.uid() is null or not exists (select 1 from ready_reports r where r.id = p_report and r.user_id = auth.uid()) then
+    return jsonb_build_object('status', 'not_found'); end if;
+  if not _ready_charged(p_report, 'report') then return jsonb_build_object('status', 'not_charged'); end if;
+  if jsonb_typeof(p_picks) <> 'object' or jsonb_typeof(p_picks->'firms') <> 'array' then return jsonb_build_object('status', 'bad_request'); end if;
+  select * into pk from ready_report_picks where report_id = p_report;
+  if found and pk.opened_at is not null then return jsonb_build_object('status', 'opened'); end if;
+  insert into ready_report_picks (report_id, user_id, picks)
+  values (p_report, auth.uid(), jsonb_build_object(
+    'firms', coalesce((select jsonb_agg(x order by i) from jsonb_array_elements(p_picks->'firms') with ordinality as e(x, i) where i <= 15), '[]'::jsonb),
+    'outstanding', p_picks->'outstanding', 'wider', coalesce(p_picks->'wider', 'false'::jsonb)))
+  on conflict (report_id) do update set picks = excluded.picks, updated_at = now();
+  if not exists (select 1 from ready_report_picks where report_id = p_report and logged_free) then
+    n := _ready_log(p_report, 2);
+    update ready_report_picks set logged_free = true where report_id = p_report;
+  end if;
+  return jsonb_build_object('status', 'ok', 'logged', n);
+end
+$body$$fn$;
+  end if;
 end
 $wrapci$;

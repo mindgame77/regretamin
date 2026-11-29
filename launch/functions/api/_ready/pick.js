@@ -111,15 +111,32 @@ const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' 
 let NAMES = null;
 const countryName = (c) => { try { NAMES = NAMES || new Intl.DisplayNames(['en'], { type: 'region' }); return NAMES.of(c) || c; } catch (e) { return c; } };
 
+// "N of its M deals in the last 2 years were <stage>": the one stage figure the report gives for a firm (PM, 29 Nov: one firm,
+// one set of numbers; counts with their total, from the same 2-year window as the sector line). Older answers: the percentage.
+export function stageLine(f, stage) {
+  const st = String(stage || 'Seed').toLowerCase();
+  if (f.n24_stage != null && Number(f.n24)) return `${f.n24_stage} of its ${plural(f.n24, 'deal')} in the last 2 years ${Number(f.n24_stage) === 1 ? 'was' : 'were'} ${st}.`;
+  return f.stage_pct != null && Number(f.n24) ? `${f.stage_pct}% of its recent deals are at ${st}.` : '';
+}
+// "Invested in your country" says nothing to a US founder about a US firm: the US is the default market (PM, 29 Nov). The
+// points stay in the ranking; only the line is left out. Every other country, and a US founder with a firm based elsewhere,
+// keep it.
+export const sayCountry = (f, country) => !(String(country || '').toUpperCase() === 'US' && String(f.country || '').toUpperCase() === 'US');
+
 // Why a firm is on the list, in plain words, from its own numbers.
-export function reasonsOf(f, stage, ask) {
+export function reasonsOf(f, stage, ask, country) {
   const out = [];
   const secs = Array.isArray(f.sectors) ? f.sectors : [];
   if (f.match === 'wider') out.push({ k: 'wider', text: 'Wider match: it invests in your broad field, not in your exact sectors.' });
   else if (secs.length) out.push({ k: 'sector', text: `Invests in ${list(secs)}${Number(f.n24) ? `: ${f.n24_sector} of its ${plural(f.n24, 'deal')} in the last 2 years` : ''}.` });
-  if (f.stage_pct != null && Number(f.n24)) out.push({ k: 'stage', text: `${f.stage_pct}% of its recent deals are at ${String(stage).toLowerCase()}.` });
-  if (f.geo === 'country') out.push({ k: 'country', text: Number(f.n_country) ? `Invested in your country: ${plural(f.n_country, 'startup')}${f.hq_same ? ', and it is based there' : ''}.` : 'Based in your country.' });
-  else if (f.geo === 'region') out.push({ k: 'region', text: 'Based in your region.' });
+  const sl = stageLine(f, stage);
+  if (sl) out.push({ k: f.long_shot ? 'long' : 'stage', text: f.long_shot ? `Not what it usually does: ${sl.charAt(0).toLowerCase()}${sl.slice(1)}` : sl });
+  if (f.geo === 'country' && sayCountry(f, country)) {
+    const n = f.n24_country != null ? Number(f.n24_country) : Number(f.n_country);   // the 2-year count when the answer has it
+    const when = f.n24_country != null ? ' in the last 2 years' : '';
+    out.push({ k: 'country', text: n ? `Invested in your country: ${plural(n, 'startup')}${when}${f.hq_same ? ', and it is based there' : ''}.`
+      : f.hq_same ? 'Based in your country.' : 'Has backed startups in your country before.' });
+  } else if (f.geo === 'region') out.push({ k: 'region', text: 'Based in your region.' });
   for (const e of (Array.isArray(f.elsewhere) ? f.elsewhere : []).slice(0, 2)) out.push({ k: 'model', text: `Same model elsewhere: it backed ${e.name}${e.country ? ' in ' + countryName(e.country) : ''}.` });
   const r = f.rounds, a = Number(ask);
   if (a > 0 && r && r.n >= 5 && a >= r.lo && a <= r.hi) out.push({ k: 'round', text: `Your ask fits the rounds it usually joins (${money(r.lo)} to ${money(r.hi)}).` });
@@ -134,18 +151,22 @@ export function reasonsOf(f, stage, ask) {
 export function arrange(answer, { ready, stage, ask } = {}) {
   const a = answer && typeof answer === 'object' ? answer : {};
   const all = (Array.isArray(a.firms) ? a.firms : []).filter((f) => f && f.slug).map((f) => ({ ...f, pts: Number(f.score) + (f.ever ? 0 : PICK.RARE_BOOST) }));
-  const feedback = all.filter((f) => f.match === 'narrow' && f.feedback_only).sort((x, y) => y.pts - x.pts).slice(0, PICK.FEEDBACK_MAX);
-  const narrow = all.filter((f) => f.match === 'narrow' && !f.feedback_only);
+  // Long shots (under the stage minimum, marked by the picker) never take a best, strong or rest place, never count toward the
+  // five, and come last in a group of their own, without a Pitch button (founder, 29 Nov).
+  const long = all.filter((f) => f.long_shot).sort((x, y) => y.pts - x.pts);
+  const usual = all.filter((f) => !f.long_shot);
+  const feedback = usual.filter((f) => f.match === 'narrow' && f.feedback_only).sort((x, y) => y.pts - x.pts).slice(0, PICK.FEEDBACK_MAX);
+  const narrow = usual.filter((f) => f.match === 'narrow' && !f.feedback_only);
   const want = ready ? PICK.MAX_SHOWN : PICK.AIM_SHOWN;
   let pool = rotate(narrow, a.decks_30d);
   let wider = false;
   if (pool.length < PICK.MIN_SHOWN) {   // best match first, then expand: fill the missing places from the broad sector
-    const w = rotate(all.filter((f) => f.match === 'wider'), a.decks_30d).slice(0, PICK.MIN_SHOWN - pool.length);
+    const w = rotate(usual.filter((f) => f.match === 'wider'), a.decks_30d).slice(0, PICK.MIN_SHOWN - pool.length);
     wider = w.length > 0; pool = pool.concat(w);
   }
   const shown = pool.slice(0, want).map((f, i) => ({ ...f, tier: !ready ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
-  const firms = shown.concat(ready ? feedback.map((f) => ({ ...f, tier: 'feedback' })) : [])
-    .map((f, i) => ({ ...strip(f), position: i + 1, reasons: reasonsOf(f, stage || a.stage || 'Seed', ask) }));
+  const firms = shown.concat(ready ? feedback.map((f) => ({ ...f, tier: 'feedback' })) : [], long.map((f) => ({ ...f, tier: 'long' })))
+    .map((f, i) => ({ ...strip(f), position: i + 1, reasons: reasonsOf(f, stage || a.stage || 'Seed', ask, a.country) }));
   return { firms, wider, decks30: Number(a.decks_30d) || 0 };
 }
 const strip = ({ pts, ever, shown_30d, top_30d, last_top, firm_id, ...f }) => ({ ...f, pts: Math.round(pts * 100) / 100 });

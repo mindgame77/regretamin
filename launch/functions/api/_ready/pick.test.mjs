@@ -130,3 +130,40 @@ test('paid split: the report keeps 2 firms and a count; the outstanding list and
   assert.equal(opened.firms.length, 6); assert.equal(opened.firms_more, undefined); assert.equal(opened.outstanding.link, '/investors/'); assert.equal(opened.wider, true);
   assert.equal(openPicks(report, null), report);   // nothing opened: the report stays as it was
 });
+
+test('long shots (founder, 29 Nov): never best, strong or rest, never counted toward five, last, in their own group', async () => {
+  const { stageLine } = await import('./pick.js');
+  const { recheckFirms } = await import('./recheck.js');
+  // three usual narrow firms, two wider ones, and two long shots that score higher than all of them
+  const firms = [F('a', 50, { n24_stage: 6 }), F('b', 45, { n24_stage: 5 }), F('c', 40, { n24_stage: 4 }),
+    F('w1', 30, { match: 'wider', n24_stage: 3 }), F('w2', 29, { match: 'wider', n24_stage: 3 }), F('w3', 28, { match: 'wider', n24_stage: 3 }),
+    F('accel', 90, { long_shot: true, n24: 153, n24_stage: 2 }), F('greylock', 80, { long_shot: true, n24: 66, n24_stage: 0 })];
+  const out = arrange({ firms, decks_30d: 1 }, { ready: true, stage: 'Pre-seed' });
+  assert.deepEqual(out.firms.map((f) => [f.slug, f.tier]), [['a', 'best'], ['b', 'strong'], ['c', 'strong'], ['w1', 'strong'], ['w2', 'rest'],
+    ['accel', 'long'], ['greylock', 'long']]);                                     // the five are filled from the wider match first
+  assert.equal(out.wider, true);
+  assert.equal(out.firms[5].reasons[1].k, 'long');
+  assert.equal(out.firms[5].reasons[1].text, 'Not what it usually does: 2 of its 153 deals in the last 2 years were pre-seed.');
+  assert.equal(stageLine({ n24: 7, n24_stage: 1 }, 'Pre-seed'), '1 of its 7 deals in the last 2 years was pre-seed.');
+  assert.equal(stageLine({ n24: 7, stage_pct: 14 }, 'Pre-seed'), '14% of its recent deals are at pre-seed.');   // older answers
+  // the research re-check keeps them last, after the held and feedback firms
+  const re = recheckFirms([{ ...F('a', 50), tier: 'best' }], { firms, conflicts: {}, latest: [] }, { scores: { deck: 9 }, company: { stage: 'Pre-seed' } }, stageCheck('Pre-seed', {}));
+  assert.deepEqual(re.firms.slice(-2).map((f) => f.tier), ['long', 'long']);
+  assert.ok(re.firms.slice(0, -2).every((f) => f.tier !== 'long'));
+});
+
+test('"Invested in your country" is left out for a US founder and a US firm, kept everywhere else (PM, 29 Nov)', () => {
+  const us = F('krew', 70, { geo: 'country', n_country: 22, n24_country: 14, hq_same: true, country: 'US' });
+  const has = (f, c) => reasonsOf(f, 'Pre-seed', null, c).some((x) => x.k === 'country');
+  assert.equal(has(us, 'US'), false);                                              // US founder, US firm: no line
+  assert.equal(has({ ...us, country: 'GB', hq_same: false }, 'US'), true);          // US founder, firm based elsewhere: kept
+  assert.equal(has({ ...us, country: 'UA' }, 'UA'), true);                          // any other country: kept
+  assert.equal(reasonsOf({ ...us, country: 'UA' }, 'Pre-seed', null, 'UA').find((x) => x.k === 'country').text,
+    'Invested in your country: 14 startups in the last 2 years, and it is based there.');   // the 2-year count, like every figure
+});
+
+test('what to say uses the same 2-year, exact-stage count as the rest of the report', async () => {
+  const { sayTo } = await import('./rules.js');
+  assert.equal(sayTo({ n24_fit: 3, fit: 12 }, 'Pre-seed', 'AI agents'), 'It backed 3 pre-seed startups in your field in the last 2 years. Tell them why yours should be the next one.');
+  assert.match(sayTo({ fit: 12 }, 'Pre-seed', 'AI agents'), /12 pre-seed startups in your field in the last 12 months/);   // older answers
+});
