@@ -165,7 +165,7 @@ export function narrowOf(raw) {
 }
 
 // The paid split (founder, 28 Nov 18:42): the 10-credit report shows the first FREE_FIRMS firms; the rest, the "knows your
-// sector" firms and the open list for outstanding decks come with the 25-credit research. The report row (which the founder can
+// sector" firms and the open list for outstanding decks come with the paid full research (15 credits). The report row (which the founder can
 // read) keeps only what it shows, plus how many more are waiting; the rest goes to ready_report_picks through ready_picks_save().
 export const FREE_FIRMS = 2;
 export function splitPicks(full) {

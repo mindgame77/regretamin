@@ -199,7 +199,7 @@ test('new-picker reports: the research is charged, then the stored firms open an
     if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } });
-    if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 25, left: 30 });
+    if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 15, left: 30 });
     if (u.includes('/rpc/ready_charge')) { order.push('charge'); return ok({ status: 'ok' }); }
     if (u.includes('/rpc/ready_picks_open')) { order.push('open'); return ok(picks); }
     if (u.includes('/rpc/v2_ready_firm_tips')) { order.push('tips'); assert.deepEqual(JSON.parse(opt.body).p_slugs, ['true-ventures', 'hidden-fund']); return ok([]); }

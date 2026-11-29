@@ -57,7 +57,7 @@ export async function onRequestPost(ctx) {
     try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   };
   // Reports from the new picker (v: 3) hold only the 2 firms the report showed. The rest open once the research is charged
-  // (founder, 28 Nov: the firm list comes with the 25-credit research), so for them the charge comes before the firm tips.
+  // (founder, 28 Nov: the firm list comes with the paid research, 15 credits since 29 Nov), so for them the charge comes before the firm tips.
   let base = row.result;
   if (base.v === 3) {
     const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
