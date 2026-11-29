@@ -9,7 +9,11 @@
 // Needs the Cloudflare secret ANTHROPIC_API_KEY (the search tool is Claude's). READY_MODEL may name another Claude model.
 import { parseModelJson } from './_ready/rules.js';
 import { researchPrompt, researchAsk, pagesSeen, answerText, vetted, buildResearch, SEARCHES, MAX_TOKENS, TURNS } from './_ready/research.js';
-import { openPicks } from './_ready/pick.js';
+import { openPicks, splitPicks } from './_ready/pick.js';
+import { pickArgs } from './_ready/rules.js';
+import { callPicker } from './_ready/picker_call.js';
+import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
+import { markLastText } from './_ready/research.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -27,9 +31,8 @@ export async function onRequestPost(ctx) {
 
   const who = await fetch(`${SB}/auth/v1/user`, { headers: mine });
   if (!who.ok) return json({ error: 'sign_in' }, 401);
-  const user = await who.json();
 
-  const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=id,status,result,deck_path,note`, { headers: mine });
+  const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=id,status,result,note`, { headers: mine });
   const row = rr.ok ? (await rr.json())[0] : null;
   if (!row || row.status !== 'done' || !row.result) return json({ error: 'not_found' }, 404);
   if (row.result.research) return json({ research: row.result.research, id });
@@ -47,15 +50,9 @@ export async function onRequestPost(ctx) {
   // A failed research leaves the report as it is; the reason is kept on the row so it can be read later.
   const fail = async (error, status = 502) => { await save({ error: `research: ${String(error).slice(0, 1100)}` }); return json({ error: String(error).split(':')[0] }, status); };
 
-  // The research reads the deck itself (founder, 28 Nov 19:34), handed over the same way as the main reading: a link that works
-  // for 15 minutes, never stored or shown. Plus the report's summary and the founder's note.
-  if (!String(row.deck_path || '').startsWith(`${user.id}/`)) return json({ error: 'not_found' }, 404);
-  const path = String(row.deck_path).split('/').map(encodeURIComponent).join('/');
-  const sg = await fetch(`${SB}/storage/v1/object/sign/decks/${path}`, { method: 'POST', headers: mine, body: JSON.stringify({ expiresIn: 900 }) });
-  const signed = sg.ok ? await sg.json() : null;
-  const link = signed && (signed.signedURL || signed.signedUrl);
-  if (!link) return fail('deck_missing', 404);
-  const got = await search(env, [{ type: 'document', source: { type: 'url', url: `${SB}/storage/v1${link}` } }, { type: 'text', text: researchAsk(row.result, row.note) }]);
+  // The research works from the deck's full record, written once by the main reading, plus the founder's note. It is not sent
+  // the deck (founder, 28 Nov 20:50: read the deck once).
+  const got = await search(env, researchAsk(row.result, row.note));
   if (got.error) return fail(/credit balance|quota|billing/i.test(got.error) ? `model_no_credit: ${got.error}` : got.error);
   const answer = parseModelJson(answerText(got.content));
   if (!answer) return fail('model_answer_unreadable');
@@ -71,7 +68,19 @@ export async function onRequestPost(ctx) {
   if (base.v === 3) {
     const paid3 = await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
     if (!paid3 || paid3.status !== 'ok') return fail(paid3 ? 'out_of_credits' : 'credits_unavailable', paid3 ? 402 : 503); // not delivered, not charged
-    base = openPicks(base, await rpc('ready_picks_open', { p_report: id }));
+    // Check the firms again with the competitors the research found (names and websites) before the list opens.
+    const shown = Array.isArray(base.firms) ? base.firms : [];
+    const { sc, args } = pickArgs(base, null, id);
+    const comp = competitorsToCheck(rows, base);
+    const re = await callPicker(SB, mine, { ...args, p_competitors: comp.names, p_competitor_sites: comp.sites });
+    let recheck;
+    if (re.answer) {
+      const checked = recheckFirms(shown, re.answer, base, sc);
+      // the founder's final list goes to the private store; opening it logs every firm not logged yet, once
+      await rpc('ready_picks_save', { p_report: id, p_picks: splitPicks({ ...base, firms: checked.firms, outstanding: checked.outstanding, wider: checked.wider }).picks });
+      recheck = { ...checked.recheck, tries: re.tries, ...(re.misses.length ? { misses: re.misses } : {}) };
+    } else recheck = { done: false, tries: re.tries, reason: re.reason };   // the report-time picks open instead, as before
+    base = { ...openPicks(base, await rpc('ready_picks_open', { p_report: id })), recheck };
     row.result = base;
   }
   const [ours, tips, peers] = await Promise.all([
@@ -85,7 +94,8 @@ export async function onRequestPost(ctx) {
   const signals = {};
   await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
 
-  const research = buildResearch(rows, ours, row.result, { at: new Date().toISOString(), searches: got.searches, model: got.model, tokens_in: got.usage.in, tokens_out: got.usage.out }, tips, signals, peers);
+  const research = buildResearch(rows, ours, row.result, { at: new Date().toISOString(), searches: got.searches, model: got.model, tokens_in: got.usage.in, tokens_out: got.usage.out,
+    tokens_cache_read: got.usage.cache_read, tokens_cache_write: got.usage.cache_write }, tips, signals, peers);
   const paid = base.v === 3 ? { status: 'ok' } : await rpcw('ready_charge', { p_report: id, p_kind: 'research' });
   if (!paid || paid.status !== 'ok') return fail(paid ? 'out_of_credits' : 'credits_unavailable', paid ? 402 : 503); // not delivered, not charged
   await save({ result: { ...row.result, research }, error: null });
@@ -95,17 +105,22 @@ export async function onRequestPost(ctx) {
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.
 async function search(env, ask) {
   const model = /^claude/.test(env.READY_MODEL || '') ? env.READY_MODEL : 'claude-opus-5-5';
-  const content = [], usage = { in: 0, out: 0 };
+  const content = [], usage = { in: 0, out: 0, cache_read: 0, cache_write: 0 };
   let searches = 0;
+  // Prompt caching (28 Nov 20:50): the stable part of each request (the instructions, the question with the deck's record, and the
+  // turns so far) carries a cache mark, so a carried-on turn is billed at the cached rate. The marks change nothing the model sees.
+  const mark = { type: 'ephemeral' };
+  const system = [{ type: 'text', text: researchPrompt(), cache_control: mark }];
+  const question = [{ type: 'text', text: ask, cache_control: mark }];
   for (let turn = 0; turn < TURNS; turn++) {
-    const messages = [{ role: 'user', content: ask }];
-    if (content.length) messages.push({ role: 'assistant', content });
+    const messages = [{ role: 'user', content: question }];
+    if (content.length) messages.push({ role: 'assistant', content: markLastText(content, mark) });
     let r;
     try {
       r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: MAX_TOKENS, system: researchPrompt(), messages,   // no temperature: Opus 5.5 refuses the setting
+        body: JSON.stringify({ model, max_tokens: MAX_TOKENS, system, messages,   // no temperature: Opus 5.5 refuses the setting
           tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCHES }] }),
       });
     } catch (e) { return { error: 'model_unreachable' }; }
@@ -113,6 +128,7 @@ async function search(env, ask) {
     const out = await r.json(), u = out.usage || {};
     content.push(...(out.content || []));
     usage.in += u.input_tokens || 0; usage.out += u.output_tokens || 0;
+    usage.cache_read += u.cache_read_input_tokens || 0; usage.cache_write += u.cache_creation_input_tokens || 0;
     searches += (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
     if (out.stop_reason !== 'pause_turn') break;
   }

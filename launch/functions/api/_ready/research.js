@@ -23,7 +23,7 @@ export const TURNS = 10;           // how often a paused search is carried on (w
 export function researchPrompt() {
   return `You research the market for an early-stage startup founder, using web search. You are careful and literal: you report only what a page from your search results states.
 
-You get the startup's pitch deck (a PDF), a short summary of what the report found in it, and sometimes a note from the founder. Read the deck, search the web, then answer.
+You get a complete written record of the startup's pitch deck (every slide, claim and number as the deck states them), what the report found, and sometimes a note from the founder. Read the record, search the web, then answer.
 
 1. COMPETITORS: the top competitors, ${COMPETITORS} at most and only real ones (fewer is a correct answer; never pad): the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
    For each: "name"; "website" (its domain, for example acme.com); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "your_move" (what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts below; never claim the competitor lacks something; "" when the facts give nothing); "source" (the address of a page from your search results that states the funding or describes the company).
@@ -44,21 +44,23 @@ When you have finished searching, answer with ONE JSON object and nothing else, 
 "tried_before":[{"name":"","years":"","outcome":"","what_happened":"","founders":[""],"source":""}]}`;
 }
 
-// The question for one report: the summary the report already holds and the founder's note. The deck itself goes with it (research.js).
+// The question for one report: the deck's full record (written once by the main reading; 28 Nov 20:50), what the report found
+// and the founder's note. Nothing is cut short. Reports made before the record existed send every fact the report holds instead.
 export function researchAsk(report, note) {
   const r = report && typeof report === 'object' ? report : {};
   const co = r.company || {};
-  const facts = (Array.isArray(r.facts) ? r.facts : []).slice(0, 14).map((f) => `- ${clip(f && f.claim, 140)}`).filter((t) => t.length > 3);
+  const facts = (Array.isArray(r.facts) ? r.facts : []).map((f) => `- ${String((f && f.claim) || '').trim()}${f && f.where ? ' (' + f.where + ')' : ''}`).filter((t) => t.length > 3);
   const named = (Array.isArray(r.competitors_named) ? r.competitors_named : []).filter(Boolean).slice(0, NAMED);
-  const special = (Array.isArray(r.special) ? r.special : []).map((x) => `- ${clip(x.what, 120)}`);
+  const special = (Array.isArray(r.special) ? r.special : []).map((x) => `- ${String(x.what || '').trim()}`);
+  const record = typeof r.record === 'string' ? r.record.trim() : '';
   return [
     `Startup: ${clip(co.name, 60) || 'not named'}`,
-    `What it does: ${clip(co.one_line, 160) || 'not stated'}`,
-    `Stage: ${co.stage || 'unknown'}. Field: ${co.sector || 'unknown'}.${co.based_in ? ' Based in: ' + clip(co.based_in, 60) + '.' : ''}`,
+    `What it does: ${co.story || co.one_line || 'not stated'}`,
+    `Stage: ${co.stage || 'unknown'}. Field: ${(co.sectors && co.sectors.length ? co.sectors.join(', ') : co.sector) || 'unknown'}.${co.based_in ? ' Based in: ' + clip(co.based_in, 60) + '.' : ''}`,
     named.length ? `Competitors the deck names: ${named.join(', ')}` : 'The deck names no competitors.',
-    facts.length || special.length ? `The founder's own facts (from the deck):\n${[...special, ...facts].join('\n')}` : '',
+    record ? `The deck, as recorded slide by slide:\n${record}` : (facts.length || special.length ? `The founder's own facts (from the deck):\n${[...special, ...facts].join('\n')}` : ''),
     note ? `The founder's note:\n${String(note).slice(0, 8000)}` : '',
-    'The deck is attached. Read it, search the web, then answer with the JSON object only.',
+    'Search the web, then answer with the JSON object only.',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -244,5 +246,15 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   return { v: 2, at: (meta && meta.at) || null, competitors, investors, skip, tried: rows.tried, now, todo,
     rounds: r ? { ...r, ask, stage, sector: o.sector_known ? co.sector || null : null, line: askLine(ask, r), peers: r && ask ? peersOf(peers, ask, r) : null } : null,
     stage, sector: co.sector || null,
-    searches: (meta && meta.searches) || 0, model: (meta && meta.model) || null, tokens_in: (meta && meta.tokens_in) || null, tokens_out: (meta && meta.tokens_out) || null };
+    searches: (meta && meta.searches) || 0, model: (meta && meta.model) || null, tokens_in: (meta && meta.tokens_in) || null, tokens_out: (meta && meta.tokens_out) || null,
+    // prompt caching (28 Nov 20:50): tokens read from the cache and written to it, besides the uncached tokens_in
+    tokens_cache_read: (meta && meta.tokens_cache_read) || 0, tokens_cache_write: (meta && meta.tokens_cache_write) || 0 };
+}
+
+// The research's turns so far, with a cache mark on the last plain text block (a copy: what is kept stays unmarked). Only text
+// blocks are marked. The mark changes nothing the model sees; carried-on turns are billed at the cached rate (28 Nov 20:50).
+export function markLastText(content, mark) {
+  const out = (content || []).map((b) => ({ ...b }));
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].type === 'text') { out[i] = { ...out[i], cache_control: mark }; break; }
+  return out;
 }

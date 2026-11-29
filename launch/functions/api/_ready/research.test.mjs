@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { researchPrompt, researchAsk, normUrl, domainOf, pagesSeen, checkSource, answerText, vetted, buildResearch, askLine, investorTips, tooOld, peersOf } from './research.js';
+import { markLastText, researchPrompt, researchAsk, normUrl, domainOf, pagesSeen, checkSource, answerText, vetted, buildResearch, askLine, investorTips, tooOld, peersOf } from './research.js';
 import { onRequestPost } from '../research.js';
 
 const CONTENT = [
@@ -88,21 +88,25 @@ test('the model is asked for sources and told what never to say', () => {
 test('the function: only the owner of a finished report, made once, saved on the report', async () => {
   const calls = [];
   let saved = null;
-  const report = { v: 2, company: { name: 'HEFT', one_line: 'Collars for dairy cows', stage: 'Pre-seed', sector: 'Hardware', ask_usd: 1200000 }, facts: [], reds: [], firms: [{ slug: 'true-ventures', name: 'True Ventures' }] };
+  const report = { v: 2, company: { name: 'HEFT', one_line: 'Collars for dairy cows', stage: 'Pre-seed', sector: 'Hardware', ask_usd: 1200000 }, facts: [], reds: [], firms: [{ slug: 'true-ventures', name: 'True Ventures' }],
+    record: 'SLIDES\nSlide 1: Collars for dairy cows.' };
   const real = globalThis.fetch;
   globalThis.fetch = async (url, opt = {}) => {
     const u = String(url); calls.push(u.replace(/\?.*/, ''));
     const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return opt.headers.authorization === 'Bearer good' ? ok({ id: 'u1' }) : new Response('{}', { status: 401 });
-    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', deck_path: 'u1/deck.pdf', note: 'Our note.', result: saved ? { ...report, research: saved } : report }]);
-    if (u.includes('/storage/v1/object/sign/decks/u1/deck.pdf')) { assert.deepEqual(JSON.parse(opt.body), { expiresIn: 900 }); return ok({ signedURL: '/object/sign/decks/u1/deck.pdf?token=t' }); }
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', note: 'Our note.', result: saved ? { ...report, research: saved } : report }]);
+    if (u.includes('/storage/v1/')) throw new Error('the research must not be sent the deck');
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { const b = JSON.parse(opt.body); if (b.result) saved = b.result.research; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) {
       const b = JSON.parse(opt.body);
       assert.equal(b.tools[0].type, 'web_search_20250305'); assert.equal(b.tools[0].max_uses, 25); assert.equal(b.max_tokens, 16000); assert.ok(!('temperature' in b));
-      // the deck goes with the question, as a link that works for 15 minutes; the summary and the founder's note are in the text
-      assert.deepEqual(b.messages[0].content[0], { type: 'document', source: { type: 'url', url: 'https://db.example/storage/v1/object/sign/decks/u1/deck.pdf?token=t' } });
-      assert.ok(b.messages[0].content[1].text.includes("The founder's note:\nOur note."));
+      // no deck: the record and the founder's note are in the question; the stable parts carry a cache mark
+      assert.equal(b.messages[0].content.length, 1); assert.equal(b.messages[0].content[0].type, 'text');
+      assert.ok(b.messages[0].content[0].text.includes('The deck, as recorded slide by slide:\nSLIDES\nSlide 1: Collars'));
+      assert.ok(b.messages[0].content[0].text.includes("The founder's note:\nOur note."));
+      assert.deepEqual(b.messages[0].content[0].cache_control, { type: 'ephemeral' }); assert.deepEqual(b.system[0].cache_control, { type: 'ephemeral' });
+      if (b.messages.length > 1) { const last = b.messages[1].content.filter((x) => x.type === 'text').pop(); if (last) assert.deepEqual(last.cache_control, { type: 'ephemeral' }); }
       if (b.messages.length === 1) return ok({ stop_reason: 'pause_turn', content: CONTENT.slice(0, 3), usage: { input_tokens: 100, output_tokens: 10, server_tool_use: { web_search_requests: 1 } } });
       assert.equal(b.messages[1].role, 'assistant'); assert.equal(b.messages[1].content.length, 3);   // the paused answer goes back unchanged
       return ok({ stop_reason: 'end_turn', content: CONTENT.slice(3), usage: { input_tokens: 200, output_tokens: 300 } });
@@ -122,6 +126,7 @@ test('the function: only the owner of a finished report, made once, saved on the
     const a = await (await ask('good')).json();
     assert.deepEqual(a.research.competitors.map((c) => c.name), ['Halter', 'Nofence']);
     assert.equal(a.research.searches, 1); assert.equal(a.research.tokens_in, 300);
+    assert.equal(a.research.tokens_cache_read, 0); assert.equal(a.research.tokens_cache_write, 0);   // recorded (the stub reports none)
     assert.ok(saved && saved.tried.length === 1);
     assert.equal(a.research.investors[0].apply, 'https://www.trueventures.com/pitch');
     assert.equal(a.research.investors[0].badges[0].v, 'The Magnificent 100');
@@ -145,7 +150,7 @@ test('the question carries the founder\'s note and up to 20 named competitors', 
   const q = researchAsk({ company: { name: 'X' }, competitors_named: Array.from({ length: 25 }, (_, i) => 'Rival' + i) }, 'We sell to dentists, not hospitals.');
   assert.ok(q.includes('Rival19') && !q.includes('Rival20'));
   assert.ok(q.includes("The founder's note:\nWe sell to dentists, not hospitals."));
-  assert.ok(q.includes('The deck is attached.'));
+  assert.ok(!/attached/.test(q));
 });
 
 test('investor badges say only what we hold, and a firm with nothing to say is left out', () => {
@@ -198,7 +203,7 @@ test('what founders who raised as much had: shares of the rounds we know, and on
 
 test('new-picker reports: the research is charged, then the stored firms open and all of them get their tips', async () => {
   const order = [];
-  let saved = null;
+  let saved = null, savedPicks = null;
   const report = { v: 3, company: { name: 'HEFT', stage: 'Pre-seed', sector: 'Hardware' }, facts: [], reds: [], scores: { deck: 9 },
     firms: [{ slug: 'true-ventures', name: 'True Ventures' }], firms_more: 1 };
   const picks = { firms: [{ slug: 'true-ventures', name: 'True Ventures' }, { slug: 'hidden-fund', name: 'Hidden Fund' }], wider: false, outstanding: null };
@@ -207,13 +212,15 @@ test('new-picker reports: the research is charged, then the stored firms open an
     const u = String(url);
     const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return ok({ id: 'u1' });
-    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', deck_path: 'u1/deck.pdf', result: report }]);
-    if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/deck.pdf?token=t' });
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } });
     if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 15, left: 30 });
     if (u.includes('/rpc/ready_charge')) { order.push('charge'); return ok({ status: 'ok' }); }
-    if (u.includes('/rpc/ready_picks_open')) { order.push('open'); return ok(picks); }
+    if (u.includes('/rpc/v2_ready_firms_v3')) { order.push('recheck'); const b = JSON.parse(opt.body); assert.deepEqual(b.p_competitors.slice(0, 2), ['Halter', 'Nofence']); assert.deepEqual(b.p_competitor_sites.slice(0, 2), ['halterhq.com', 'nofence.no']);
+      return ok({ firms: [{ slug: 'hidden-fund', name: 'Hidden Fund', match: 'narrow', score: 30, sectors: [], n24: 4, n24_sector: 2, n12: 3, ever: true }], conflicts: {}, latest: [] }); }
+    if (u.includes('/rpc/ready_picks_save')) { order.push('save'); savedPicks = JSON.parse(opt.body).p_picks; return ok({ status: 'ok', logged: 0 }); }
+    if (u.includes('/rpc/ready_picks_open')) { order.push('open'); return ok(savedPicks || picks); }
     if (u.includes('/rpc/v2_ready_firm_tips')) { order.push('tips'); assert.deepEqual(JSON.parse(opt.body).p_slugs, ['true-ventures', 'hidden-fund']); return ok([]); }
     if (u.includes('/rpc/v2_firm_signals_for')) return ok({ signals: [] });
     if (u.includes('/rpc/v2_ready_research')) return ok({ competitors: [], skip: [], rounds: null, stage: 'Pre-seed', sector_known: true });
@@ -223,9 +230,17 @@ test('new-picker reports: the research is charged, then the stored firms open an
   try {
     const r = await (await onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' },
       request: new Request('https://site.example/api/research', { method: 'POST', headers: { authorization: 'Bearer good', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) })).json();
-    assert.deepEqual(order, ['charge', 'open', 'tips']);                               // charged once, before the firms open
+    assert.deepEqual(order, ['charge', 'recheck', 'save', 'open', 'tips']);            // charged, re-checked, saved, opened, then the tips
     assert.deepEqual(r.report.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
     assert.equal(r.report.firms_more, undefined);
     assert.deepEqual(saved.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
+    assert.equal(saved.recheck.done, true); assert.equal(saved.recheck.tries, 1);
   } finally { globalThis.fetch = real; }
+});
+
+test('the cache mark goes on a copy of the last text block only', () => {
+  const c = [{ type: 'server_tool_use', id: 's1' }, { type: 'text', text: 'a' }, { type: 'web_search_tool_result', content: [] }];
+  const m = markLastText(c, { type: 'ephemeral' });
+  assert.deepEqual(m[1].cache_control, { type: 'ephemeral' }); assert.equal(m[2].cache_control, undefined);
+  assert.equal(c[1].cache_control, undefined);   // the kept turns are not changed
 });

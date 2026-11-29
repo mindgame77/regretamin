@@ -150,7 +150,7 @@ test('sectors come from their own call (checked against the list), and the repor
     assert.equal(r.report.sectors_read.source, 'sector_call');
     assert.deepEqual(r.report.sectors_read.reasons, [{ name: 'Media', why: 'Slide 2: a content app.' }]);
     assert.deepEqual(r.report.sectors_read.dropped, ['Nonsense']);
-    assert.deepEqual(r.report.picker, { used: 'new' });
+    assert.deepEqual(r.report.picker, { used: 'new', tries: 1 });
   } finally { globalThis.fetch = real; }
 });
 test('the sector call fails or answers nothing from the list: the main reading is used and recorded', async () => {
@@ -170,6 +170,37 @@ test('the old picker answering is recorded on the report, with the reason', asyn
   try {
     const w = world({ geo: true }); globalThis.fetch = w.fetchStub;
     const r = await (await w.ask({})).json();
-    assert.equal(r.report.picker.used, 'old'); assert.match(r.report.picker.reason, /v2_ready_firms_v3 404/);
+    assert.equal(r.report.picker.used, 'old'); assert.match(r.report.picker.reason, /v2_ready_firms_v3 try 1: 404/); assert.equal(r.report.picker.tries, 1);   // not a time-out: no retry
+  } finally { globalThis.fetch = real; }
+});
+
+test('the picker times out twice and answers on the third try: the new picks are used and the tries are recorded', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true, v3: V3 }); let n = 0;
+    globalThis.fetch = async (url, opt) => {
+      if (String(url).includes('/rpc/v2_ready_firms_v3') && ++n < 3) return new Response('{"code":"57014","message":"canceling statement due to statement timeout"}', { status: 500 });
+      return w.fetchStub(url, opt);
+    };
+    const r = await (await w.ask({})).json();
+    assert.equal(r.report.picker.used, 'new'); assert.equal(r.report.picker.tries, 3); assert.equal(r.report.picker.misses.length, 2);
+  } finally { globalThis.fetch = real; }
+});
+test('three time-outs: the old picks answer, and the report says it took three tries', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true, v3: V3 });
+    globalThis.fetch = async (url, opt) => (String(url).includes('/rpc/v2_ready_firms_v3')
+      ? new Response('{"code":"57014","message":"canceling statement due to statement timeout"}', { status: 500 }) : w.fetchStub(url, opt));
+    const r = await (await w.ask({})).json();
+    assert.equal(r.report.picker.used, 'old'); assert.equal(r.report.picker.tries, 3); assert.match(r.report.picker.reason, /try 3/);
+  } finally { globalThis.fetch = real; }
+});
+test('the main reading keeps the deck\'s full record on the report, uncut', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true, v3: V3 }); globalThis.fetch = w.fetchStub;
+    const r = await (await w.ask({})).json();
+    assert.equal(typeof r.report.record, 'string');
   } finally { globalThis.fetch = real; }
 });

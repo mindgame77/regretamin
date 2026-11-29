@@ -370,12 +370,12 @@
       c.ask && c.ask.text ? `<p class="rd-chk"><b>Your ask.</b> ${esc(c.ask.text)}</p>` : ''].join('');
     return `<div class="rd-next1 rd-n-${esc(n.kind || 'fix')}"><b>${esc(n.text || '')}</b>${notes}</div>`;
   }
-  const TIER = { best: 'Your best match', strong: 'Strong targets', rest: 'Also a fit', aim: 'Who to aim at once this is fixed', feedback: 'Knows your field: ask for feedback, not money' };
+  const TIER = { best: 'Your best match', strong: 'Strong targets', rest: 'Also a fit', aim: 'Who to aim at once this is fixed', feedback: 'Knows your field: ask for feedback, not money', held: 'Holds one of your competitors' };
   function pickRow(f, ready) {
     const place = [f.city, f.country].filter(Boolean).join(', ');
     const why = (f.reasons || []).map((x) => `<li class="rd-rk-${esc(x.k)}">${esc(x.text)}</li>`).join('');
-    const pitch = ready && f.tier !== 'feedback' && f.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(f.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : '';
-    const full = ready && f.tier !== 'feedback';
+    const pitch = ready && f.tier !== 'feedback' && f.tier !== 'held' && f.apply ? `<a class="rd-pb" target="_blank" rel="noopener nofollow" href="${esc(f.apply)}">Pitch<span aria-hidden="true"> ↗</span></a>` : '';
+    const full = ready && f.tier !== 'feedback' && f.tier !== 'held';
     const sum = full && f.summary && f.summary.text ? `<div class="rd-sum"><span>Summary:</span> ${esc(f.summary.text)} <em>${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</em></div>` : '';
     const say = full && f.say ? `<div class="rd-move"><i>${ico('move', 16)}</i><span class="rd-cap">What to say</span><b>${esc(f.say)}</b></div>` : '';
     return `<div class="rd-cc rd-pk"><div class="rd-cch"><span class="rd-ord">${f.position}</span>${logo(f)}<div><a class="rd-nm" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>`

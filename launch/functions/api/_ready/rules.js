@@ -115,6 +115,8 @@ export function assemble(model, firms) {
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
+    // the deck's full record (28 Nov 20:50): deck content, kept on the report for the research; never shown, never on the admin page
+    record: typeof m.record === 'string' ? m.record.trim().slice(0, 200000) : (m.record && typeof m.record === 'object' ? JSON.stringify(m.record).slice(0, 200000) : ''),
     competitors_named: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 20).map((x) => clip(x, 60)),   // 20 kept; the picker checks the first 10
     competitor_sites: (Array.isArray(m.competitors_named) ? m.competitors_named : []).slice(0, 20).map((x, i) => {
       const d = String((Array.isArray(m.competitor_sites) ? m.competitor_sites[i] : '') || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
@@ -190,6 +192,8 @@ For every flag write, about THIS deck, in plain words:
 For every special thing write "kind" (the exact name from the list), "what" (what it is, 14 words or fewer), "where" and "why" (one sentence on why it is rare in this field).
 For every strength write "what" (what is good, 12 words or fewer), "where" and "why" (one sentence on why an investor likes it).
 
+7. Write "record": a complete written record of the deck, so that later steps (the web research) can work from it without seeing the deck again. Plain structured text with these headings, each on its own line in capitals, and short lines under them: SLIDES (every slide in order: "Slide N:" and what it says, every claim and every number exactly as written); PRODUCT (what it is and who it is for); CUSTOMERS AND PARTNERS (every one named); TRACTION (every figure, with its slide); TEAM (each person and their background as written); MARKET (as the deck describes it, with its numbers); COMPETITORS (each one named and what the deck says about it); THE ASK (amount, terms, use of funds); UNUSUAL (anything else that stands out). Describe charts and pictures in words. Write only what the deck shows; do not judge, shorten or leave anything out to save space.
+
 Proof has a shelf life: a customer, a number, an award or a press mention that is more than four years old does not prove the point today (row 217). Technology is the exception: a patent, published research or a working system keeps its weight.
 Row 217 judges only proof the deck actually shows: when there is no proof at all, it says nothing (other rows cover missing traction). Proof must also come from a source an investor would trust: a named customer, a signed contract, a bank or payment record, an audited number, a respected publication. A number with no source, an unknown blog, "sources say" or the company's own claim alone does not count. Flag proof that is too old or too weak as "proof" (the founder has to earn better proof, wording cannot fix it).
 
@@ -204,7 +208,8 @@ Answer with ONE JSON object and nothing else, in exactly this shape:
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
 "lead_with":{"text":"","where":"Slide N"},
 "competitors_named":[""],
-"competitor_sites":[""]}
+"competitor_sites":[""],
+"record":""}
 "competitor_sites" gives, in the same order as "competitors_named", each competitor's website domain (for example "stripe.com") when the deck shows it or you are sure of it, otherwise null; never guess.
 "n" is the checklist number. Use null for "ask_usd", "based_in", "country" or "lead_with" when not known. "country" is the two-letter code of the country the company is based in (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code); never guess it from a founder's name.
 

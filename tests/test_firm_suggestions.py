@@ -13,12 +13,13 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
 FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm_picker_followup.sql')
+RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129080000_ready_firm_picker_recheck.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
 
 def test_picker_rules():
-    for name in ('pick.test.mjs', 'sectors.test.mjs'):
+    for name in ('pick.test.mjs', 'sectors.test.mjs', 'recheck.test.mjs'):
         r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_ready', name)], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
 
@@ -79,6 +80,8 @@ def db():
     conn.execute(open(MIG).read())          # applying twice is harmless
     conn.execute(open(FOLLOW).read())
     conn.execute(open(FOLLOW).read())
+    conn.execute(open(RECHECK).read())
+    conn.execute(open(RECHECK).read())
     conn.execute(FIXTURE)
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
@@ -258,3 +261,13 @@ def test_admin_sees_fallbacks_and_sector_reasons(db):
     assert a['fallbacks'][0]['picker'] == 'v2_ready_firms_v3 took over 60 s'
     assert {r['file']: r['source'] for r in a['reads']} == {'old.pdf': 'main_reading', 'new.pdf': 'sector_call'}
     assert [x['name'] for x in [r for r in a['reads'] if r['file'] == 'new.pdf'][0]['reasons']] == ['Media']
+
+
+def test_conflicts_name_the_competitor_and_twenty_are_checked(db):
+    out = pick(db)
+    assert out['conflicts'] == {'alpha': ['RivalUS'], 'zeta': ['RivalX']}    # left out, and why
+    # the 11th to 20th competitors are checked too (before: only the first 10)
+    out = pick(db, p_competitors=['Filler %d' % i for i in range(12)] + ['RivalUS'])
+    assert 'alpha' in out['conflicts'] and 'alpha' not in [f['slug'] for f in out['firms']]
+    body = '\n'.join(l for l in open(RECHECK).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'drop function' not in body and 'grant ' not in body and 'revoke ' not in body   # replaced in place, grants kept

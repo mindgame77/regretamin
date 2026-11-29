@@ -12,8 +12,10 @@
 import { systemPrompt, parseModelJson, assemble, reFirm, pickArgs, withPicks } from './_ready/rules.js';
 import { splitPicks } from './_ready/pick.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
+import { callPicker } from './_ready/picker_call.js';
 
-const PICK_WAIT_MS = 60000;   // the new picker's wait; quality before speed
+// The main reading also writes the deck's full record (28 Nov 20:50), so it gets twice the room it had (16,000 before).
+const MAIN_TOKENS = 32000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export async function onRequestPost(ctx) {
@@ -47,18 +49,15 @@ export async function onRequestPost(ctx) {
   const callRpc = async (fn, a) => { try { const fr = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(a) }); return fr.ok ? await fr.json() : null; } catch (e) { return null; } };
   // Quality before speed (founder, 28 Nov 19:10): the new picker gets up to 60 seconds. If it still fails, the older picks answer
   // and the report says so (result.picker), so the admin page shows every report that did not get the new picks.
-  let pickerMiss = null;
+  let pickerMiss = null, pickerTries = 0;
   const pickV3 = async (report, country) => {
     const { sc, args } = pickArgs(report, country, id);
-    let answer = null;
-    try {
-      const fr = await fetch(`${SB}/rest/v1/rpc/v2_ready_firms_v3`, { method: 'POST', headers: mine, body: JSON.stringify(args), signal: AbortSignal.timeout(PICK_WAIT_MS) });
-      if (fr.ok) answer = await fr.json(); else pickerMiss = `v2_ready_firms_v3 ${fr.status}: ${(await fr.text().catch(() => '')).slice(0, 200)}`;
-    } catch (e) { pickerMiss = `v2_ready_firms_v3 ${e && e.name === 'TimeoutError' ? 'took over 60 s' : 'unreachable'}`; }
-    if (!answer || !Array.isArray(answer.firms)) { pickerMiss = pickerMiss || 'v2_ready_firms_v3 gave no firms list'; return null; }
-    return { ...withPicks(report, answer, sc), picker: { used: 'new' } };
+    const got = await callPicker(SB, mine, args);   // a time-out is tried again, twice at most (_ready/picker_call.js)
+    pickerTries = got.tries;
+    if (!got.answer) { pickerMiss = got.reason; return null; }
+    return { ...withPicks(report, got.answer, sc), picker: { used: 'new', tries: got.tries, ...(got.misses.length ? { misses: got.misses } : {}) } };
   };
-  const oldPicks = (report) => ({ ...report, picker: { used: 'old', reason: pickerMiss || 'new picker not asked' } });
+  const oldPicks = (report) => ({ ...report, picker: { used: 'old', tries: pickerTries, reason: pickerMiss || 'new picker not asked' } });
   // The paid split: the report row keeps the first 2 firms; all the picks go to ready_report_picks (the database also logs the
   // 2 shown, once). Needs the report to be charged first. Returns the report as the founder may see it.
   const keepPicks = async (full) => {
@@ -149,7 +148,7 @@ export async function onRequestPost(ctx) {
 }
 
 // The model is one replaceable part: each maker's call takes the deck's link and the question, and gives back the text.
-async function askClaude(env, deckUrl, ask, system = systemPrompt(), maxTokens = 16000) {
+async function askClaude(env, deckUrl, ask, system = systemPrompt(), maxTokens = MAIN_TOKENS) {
   const model = /^claude/.test(env.READY_MODEL || '') ? env.READY_MODEL : 'claude-opus-5-5';
   let r;
   try {
@@ -166,7 +165,7 @@ async function askClaude(env, deckUrl, ask, system = systemPrompt(), maxTokens =
 }
 
 // Gemini: the deck goes by its link (the maker fetches files up to 15 MB itself); if that is refused, the file is sent inside the request.
-async function askGemini(env, deckUrl, ask, system = systemPrompt(), maxTokens = 16000) {
+async function askGemini(env, deckUrl, ask, system = systemPrompt(), maxTokens = MAIN_TOKENS) {
   const model = /^gemini/.test(env.READY_MODEL || '') ? env.READY_MODEL : 'gemini-4-neon';
   const call = (filePart) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
