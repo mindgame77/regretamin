@@ -165,17 +165,18 @@
   // (r.research_paid) is finished by the same button, free.
   const PAID_MSG = `Your ${COST.research} credits for this research are already taken. Press to finish it: you will not be charged again.`;
   const WHYR = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Try again later.', sign_in: 'Please sign in again.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.' };
-  const idle = (r) => (r.research_paid ? T.offer.finish : fill(T.offer.btn, { n: COST.research }));
   const fill = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+  // A research that did not go through: a notice bar in the offer block's place (Round 3, 5a-5c). Out of credits opens the
+  // plans pop-up as before; paid but unfinished is finished by the same button, free; anything else: nothing was charged.
+  let NOTICE = null;
   function researchFailed(r, j) {
-    stopRunning(); redraw(r, '#offer');
-    const b = $('rd-buy'), msg = $('rd-rmsg'); if (!b) return;
+    stopRunning();
     const paid = (j && j.paid) || r.research_paid;
-    b.disabled = false; b.textContent = paid ? T.offer.finish : idle(r);
-    msg.textContent = j && j.error === 'out_of_credits' ? needMsg(j, 'research')
-      : paid ? 'The research stopped before it was saved. ' + PAID_MSG
-      : WHYR[j && j.error] || 'The research did not go through. Nothing was charged. Try again.';
-    if (j && j.error === 'out_of_credits' && !DEMO) { seePlans(msg); plans(); }
+    NOTICE = j && j.error === 'out_of_credits' ? { kind: 'credits', left: typeof j.left === 'number' ? j.left : null, need: j.need || COST.research }
+      : paid ? { kind: 'paid' } : { kind: 'failed', text: WHYR[j && j.error] || '' };
+    if (paid) r.research_paid = r.research_paid || true;
+    redraw(r, '#offer');
+    if (NOTICE.kind === 'credits' && !DEMO) plans();
   }
   // While the research runs, its seven steps take the offer block's place and the locked menu entries pulse (Round 3, 1a-1d).
   let RUNSTOP = null;
@@ -273,18 +274,20 @@
   let SAME = false;
   function redraw(r, to, extra) { const y = window.scrollY; draw(r, SAME, true, extra); if (to && $(to.slice(1))) $(to.slice(1)).scrollIntoView({ block: 'start' }); else window.scrollTo(0, y); }
   function draw(r, same, keep, extra) {
+    if (!keep) NOTICE = null;
     SAME = !!same;
     const R = window.RegretReport;
     if (!R) { res.innerHTML = '<p>The report could not be drawn. Refresh the page.</p>'; return show(res); }
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
-      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, ...(extra || {}) });
+      + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
     bindDeck(); bindMenu();
     $('rd-pdf').addEventListener('click', () => window.print());
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = T.ai_done; } catch (e) { b.textContent = T.ai_fail; } setTimeout(() => { b.textContent = T.ai; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));
     feedback();
-    if ($('rd-buy')) $('rd-buy').addEventListener('click', () => research(r));
+    if ($('rd-buy')) $('rd-buy').addEventListener('click', () => { NOTICE = null; research(r); });
+    if ($('rd-topup')) $('rd-topup').addEventListener('click', () => (DEMO ? null : plans()));
     $('rd-again').addEventListener('click', () => { try { history.replaceState(null, '', location.pathname); } catch (e) {} show(up); });
   }
 

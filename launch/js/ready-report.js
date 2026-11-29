@@ -39,6 +39,7 @@
     talk: '<path d="M3 3.5h12v8.5H8l-4 3v-3H3z"/>',
     bolt: '<path d="M10 1.5 3.5 10H9l-1 6.5L14.5 8H9z"/>',
     close: '<path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/>',
+    coin: '<circle cx="9" cy="9" r="7"/><path d="M11 6.5H8.3a1.5 1.5 0 0 0 0 3h1.4a1.5 1.5 0 0 1 0 3H7M9 5v1.5M9 12.5V14"/>',
   };
   const ico = (k, px, color) => `<svg aria-hidden="true" width="${px || 16}" height="${px || 16}" viewBox="0 0 18 18" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rr-i">${P[k] || P.arrow}</svg>`;
 
@@ -217,25 +218,30 @@
       const way = ways + size || (x ? `<p class="rr-body rr-b5">${t('firms.nothing')}</p>` : '');
       const full = ready && !NOPITCH[f.tier];   // under 8: no summary and no "what to say", as before
       const sum = full && f.summary && f.summary.text ? `<p class="rr-small">${esc(f.summary.text)}${f.summary.who ? ` <span class="rr-num">${esc([f.summary.who, f.summary.title, f.summary.year].filter(Boolean).join(' · '))}</span>` : ''}</p>` : '';
-      const say = full && f.tier !== 'long' && f.say ? `<div class="rr-quiet"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
+      const pitch = pitchOk ? `<a class="rr-btn rr-pitch" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch_to', { name: f.name })}${ico('arrow', 16)}</a>` : '';
+      const sayText = full && f.tier !== 'long' && f.say ? `<div class="rr-sayt"><span class="rr-label">${t('firms.say')}</span><p class="rr-body rr-b5">${esc(f.say)}</p></div>` : '';
+      const say = sayText || pitch ? `<div class="rr-quiet rr-say${sayText ? '' : ' rr-sayp'}">${sayText}${pitch}</div>` : '';   // Pitch sits with what to say (Round 3, 4.8)
       return `<article class="rr-card rr-firm"><div class="rr-row1 rr-wrap rr-top0"><div class="rr-fh"><span class="rr-num rr-ink">${i + 1}</span>`
         + `<span class="rr-av"><img src="/assets/logos/f-${encodeURIComponent(f.slug)}.png" alt="" onerror="this.parentNode.textContent='${initials(f.name)}'"></span>`
-        + `<div class="rr-fn"><div class="rr-tags">${firmLink(f, 'rr-h3 rr-nm')}${f.match === 'wider' ? `<span class="rr-tag">${t('firms.wider')}</span>` : ''}<span class="rr-num">${esc(place)}</span></div></div></div>`
-        + `<div class="rr-tags">${awarded}${pitchOk ? `<a class="rr-btn" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch')}<span aria-hidden="true"> ↗</span></a>` : ''}</div></div>`
+        + `<div class="rr-fn"><div class="rr-tags">${firmLink(f, 'rr-h3 rr-nm')}${f.tier === 'best' ? `<span class="rr-tag rr-tgrn">${t('firms.groups.best')}</span>` : ''}${f.match === 'wider' ? `<span class="rr-tag">${t('firms.wider')}</span>` : ''}</div><p class="rr-num">${esc(place)}</p></div></div>`
+        + `<div class="rr-tags">${awarded}</div></div>`
         + sum + `<div class="rr-grid4">${col(t('firms.fit'), fit)}${col(t('firms.activity'), act)}${col(t('firms.stage'), stg)}${col(t('firms.way'), way)}</div>` + say + '</article>';
     };
     // Knows your sector, Long shots: a light row each (Round 3, artboards 4.4 and 4.5), not numbered, no Pitch.
     const lightRow = (f) => {
       const place = [f.city, f.country].filter(Boolean).join(', ');
       const fb = (f.reasons || []).find((x2) => x2.k === 'feedback');
-      const fact = f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
+      const fitN = f.n24_fit != null ? f.n24_fit : f.fit;
+      const fact = f.tier === 'rest' ? ((f.marks || [])[0] ? esc(f.marks[0]) : Number(fitN) ? t('firms.fit_n', { n: fitN, stage: stageW }) : t('firms.light_rest'))
+        : f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
         : f.n24_stage != null && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : t('firms.light_long');
       return `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(f.name)}</span><div class="rr-lname">${firmLink(f, 'rr-h3 rr-nm')}${place ? `<p class="rr-num">${esc(place)}</p>` : ''}</div><p class="rr-small rr-lfact">${fact}</p></li>`;
     };
-    const GTONE = { best: ['star', 'g'], strong: ['star', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
+    const GTONE = { best: ['star', 'g'], strong: ['check', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
+    const LIGHT = { rest: 1, feedback: 1, long: 1 };   // Also a fit, Knows your sector, Long shots: light rows (Round 3, 4.3 to 4.5)
     let pos = 0;
     const groupHtml = groupsOf(shown).map((g) => (g.tier === 'none' || g.tier === 'aim' ? '<div class="rr-group">' : `<div class="rr-group rr-g${GTONE[g.tier][1]}"><div class="rr-gh"><span class="rr-ibox">${ico(GTONE[g.tier][0], 16)}</span><h3 class="rr-h3">${t('firms.groups.' + g.tier)}</h3></div>`)
-      + (NOPITCH[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
+      + (LIGHT[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
     // Your ask: its own section after the firms (founder, 29 Nov). The answer, the count, the scale, the peers, what to do.
     const rr = x && x.rounds;
     const askBody = rr ? (() => {
@@ -263,15 +269,20 @@
     const skipCard = skip.length ? `<div class="rr-skip"><div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('ban', 16, '#B42318')}</span><h3 class="rr-h3 rr-red">${t('firms.skip_h')}</h3></div>`
       + `<ul class="rr-skipl">${skip.map((f) => `<li>${f.slug ? `<a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>` : esc(f.name)}${f.backed.length ? `<span class="rr-small">${t('firms.backed', { names: f.backed.join(', ') })}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const ou = r.outstanding;
-    const outst = ou ? `<div class="rr-card rr-quietc rr-outst"><p class="rr-h3">${t('firms.outstanding')}</p>${safeUrl(ou.link) ? `<a class="rr-link" href="${esc(safeUrl(ou.link))}" target="_blank" rel="noopener">${t('firms.outstanding_link')}</a>` : t('firms.outstanding_link')}`
-      + ((ou.latest || []).length ? `<p class="rr-small">${t('firms.outstanding_latest')} ${ou.latest.map((l) => firmLink(l)).join(', ')}.</p>` : '') + '</div>' : '';
+    const ouLink = ou ? safeUrl(ou.link) : '';
+    const outst = ou ? `<div class="rr-outst"><div class="rr-sh"><span class="rr-ibox rr-ibg">${ico('star', 16, '#FFFFFF')}</span><h3 class="rr-h2">${t('firms.outstanding')}</h3></div>`
+      + (ouLink ? `<span><a class="rr-btn" href="${esc(ouLink)}" target="_blank" rel="noopener">${t('firms.outstanding_link')}${ico('arrow', 16)}</a></span>` : `<p class="rr-body">${t('firms.outstanding_link')}</p>`)
+      + ((ou.latest || []).length ? `<div class="rr-card"><span class="rr-label">${t('firms.outstanding_latest')}</span><ul>${ou.latest.map((l) => `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(l.name)}</span><p class="rr-h3 rr-lname">${esc(l.name)}</p>`
+        + `<p class="rr-small rr-lfact">${l.date ? t('firms.invested', { date: day(l.date) }) : ''}</p>${l.slug ? `<a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(l.slug)}/" aria-label="${t('firms.view_aria', { name: l.name })}">${t('firms.view')}</a>` : ''}</li>`).join('')}</ul></div>` : '') + '</div>' : '';
     const then = r.then || [];
     const thenCard = then.length ? `<div class="rr-card"><p class="rr-label">${t('firms.then')}</p><ul>${then.map((l) => `<li class="rr-line">${firmLink(l)}<span class="rr-small">after ${esc(l.after)}${l.n > 1 ? ', ' + l.n + ' startups' : ''}</span></li>`).join('')}</ul></div>` : '';
     const lockCard = (title, id) => `<div class="rr-card rr-lockc"${id ? ` id="${id}"` : ''}><p class="rr-h3">${title}</p><div aria-hidden="true" class="rr-shims"><span class="rr-shim" style="width:72%"></span><span class="rr-shim" style="width:55%"></span><span class="rr-shim" style="width:64%"></span></div><a href="#offer" class="rr-link">${t('locked.link')}</a></div>`;
     const firmsLocked = !x && more ? lockCard(t('locked.firms', { n: more })) : '';
+    const nReal = shown.filter((f) => f.tier !== 'held').length;
+    const few = x && nReal < 3 ? `<div class="rr-notice rr-nn">${ico('warn', 18)}<p class="rr-body rr-ntxt">${nReal ? t('firms.few', { n: nReal }) : t('firms.none')}</p><a class="rr-link" href="/investors/" target="_blank" rel="noopener">${t('firms.browse')}</a></div>` : '';
     const firmTodo = !ready && shown.length && x ? t('firms.fix_first') : nowLine('firms');
     const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${head('target', t('firms.h'))}${o.where || ''}`
-      + (shown.length ? groupHtml : `<p class="rr-small">${t('firms.none')}</p>`)
+      + (shown.length ? groupHtml : x ? '' : `<p class="rr-small">${t('firms.none')}</p>`) + few
       + outst + firmsLocked + thenCard + skipCard + (x ? doThis(firmTodo) : '') + '</section>';
     const nFirms = shown.filter((f) => f.tier !== 'held').length;
     sections.push(['firms', t('menu.firms'), x ? String(nFirms) : t('menu.free', { n: nFirms }), !x]);
@@ -296,7 +307,7 @@
     const compSec = x ? `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'))}`
       + (comp.length ? `<div class="rr-card rr-tablec"><table class="rr-sheet"><thead><tr><th scope="col" class="rr-label" style="width:22%">${t('comp.company')}</th><th scope="col" class="rr-label" style="width:26%">${t('comp.have')}</th>`
         + `<th scope="col" class="rr-label" style="width:18%">${t('comp.news')}</th><th scope="col" class="rr-label" style="width:14%">${t('comp.backed')}</th><th scope="col" class="rr-label" style="width:20%">${t('comp.answer')}</th></tr></thead><tbody>${comp.map(compRow).join('')}</tbody></table></div>`
-        : `<p class="rr-small">${t('comp.none')}</p>`) + doThis(nowLine('competitors')) + '</section>'
+        : `<div class="rr-card rr-empty">${ico('people', 20)}<p class="rr-h3">${t('comp.none')}</p><p class="rr-small">${t('comp.none_line')}</p></div>`) + doThis(nowLine('competitors') || (comp.length ? '' : t('comp.none_todo'))) + '</section>'
       : `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'), { locked: true })}${lockCard(t('locked.comp'))}</section>`;
     sections.splice(sections.findIndex((s) => s[0] === 'firms'), 0, ['comp', t('menu.comp'), x ? String(comp.length) : '', !x]);
 
@@ -308,14 +319,22 @@
           + `${tt.years ? `<span class="rr-num">${esc(tt.years)}</span>` : ''}${tt.happened ? `<p class="rr-small">${esc(tt.happened)}</p>` : ''}<div class="rr-tags rr-links">${tt.src ? ext(tt.src, t('tried.read')) : ''}`
           + (tt.founders || []).map((f) => ext('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill(T.tried && T.tried.linkedin || '{name} on LinkedIn', { name: f }))).join('') + '</div></article>'; }).join('')}</div>`
         + `<div class="rr-card"><h3 class="rr-h3">${t('tried.ask_h')}</h3><ol>${((T.tried && T.tried.q) || []).map((q, i) => `<li class="rr-line"><span class="rr-num rr-ink">${i + 1}</span><span class="rr-body">${esc(q)}</span></li>`).join('')}</ol></div>`
-        : `<p class="rr-small">${t('tried.none')}</p>`) + doThis(nowLine('tried')) + '</section>'
+        : `<div class="rr-card rr-empty">${ico('flag', 20)}<p class="rr-h3">${t('tried.none')}</p><p class="rr-small">${t('tried.none_line')}</p></div>`) + doThis(nowLine('tried')) + '</section>'
       : `<section id="tried" aria-label="${t('tried.h')}" class="rr-sec">${head('flag', t('tried.h'), { locked: true })}${lockCard(t('locked.tried'))}</section>`;
     sections.push(['tried', t('menu.tried'), x ? String(tried.length) : '', !x]);
 
     // The one offer for the full research, until it is bought. Counts only where the report already knows them.
     const paid = !!r.research_paid;
     const offerRow = (icon, label, count) => `<li class="rr-ofr">${ico(icon, 16)}<span class="rr-body">${label}</span>${count ? `<span class="rr-num">${count}</span>` : ''}</li>`;
-    const offer = x ? '' : o.running ? stepsCard(T.running, 'offer') : `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
+    // Problem states (Round 3, 5a-5c): a notice bar. Paid but unfinished and failed take the offer block's place; out of
+    // credits sits above it (the founder tops up, then unlocks).
+    const N = o.notice || (paid ? { kind: 'paid' } : null);
+    const notice = !N || x ? '' : N.kind === 'credits'
+      ? `<div class="rr-notice rr-na" role="status">${ico('coin', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.credits_h', { left: N.left != null ? N.left : '?', need: N.need || COST.research })}</p><p class="rr-small">${t('notice.credits_line')}</p></div><a class="rr-link" href="/plans/" data-open="paywall">${t('notice.prices')}</a><button type="button" class="rr-btn" id="rd-topup">${t('notice.topup')}</button></div>`
+      : N.kind === 'paid'
+      ? `<section id="offer" aria-label="${t('offer.label')}" class="rr-notice rr-nb">${ico('warn', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.paid_h')}</p><p class="rr-small" id="rd-rmsg" aria-live="polite">${N.text ? esc(N.text) : t('notice.paid_line')}</p></div><button type="button" class="rr-btn" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${t('offer.finish')}</button></section>`
+      : `<section id="offer" aria-label="${t('offer.label')}" class="rr-notice rr-nr" role="alert">${ico('shut', 18)}<div class="rr-ntxt"><p class="rr-h3">${t('notice.failed_h')}</p><p class="rr-small" id="rd-rmsg">${N.text ? esc(N.text) : t('notice.failed_line', { n: COST.research })}</p></div><button type="button" class="rr-btn" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${t('notice.retry')}</button></section>`;
+    const offer = x ? '' : o.running ? stepsCard(T.running, 'offer') : N && N.kind !== 'credits' ? notice : notice + `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
       + (paid ? '' : `<div class="rr-scn"><span class="rr-display">${COST.research}</span><span class="rr-num">${t('offer.credits')}</span></div>`)
       + `<button type="button" class="rr-btn rr-btnw" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${paid ? t('offer.finish') : t('offer.btn', { n: COST.research })}</button><p class="rr-small rr-omsg" id="rd-rmsg" aria-live="polite">${o.paidMsg && paid ? esc(o.paidMsg) : ''}</p></div>`
       + `<ul class="rr-offr">${offerRow('people', t('offer.comp'))}${offerRow('target', t('offer.firms'), more ? t('offer.more', { n: more }) : '')}${offerRow('flag', t('offer.tried'))}${offerRow('ruler', t('offer.ask'), c.ask && c.ask.n ? t('offer.rounds', { n: c.ask.n }) : '')}</ul></section>`;

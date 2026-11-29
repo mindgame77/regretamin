@@ -2461,3 +2461,18 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 @media (prefers-reduced-motion:reduce){.rr-pulse,.rr-steps li.rr-done .rr-st svg{animation:none}.rr-veil,.rr-veil .rr-pop,.rr-veil.rr-on .rr-pop{transition:none}}
 @media print{.rr-veil{display:none!important}}
 .rd-wait .rr-waitp{text-align:left}.rd-wait .rr-waitp p.rr-small{font-size:14px;color:var(--ink2)}
+/* Step 3: firms complete and problem states (Round 3, 4.1-4.9, 5a-5e). */
+.rr-say{flex-direction:row;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}.rr-sayt{display:flex;flex-direction:column;gap:4px;flex:1 1 280px;min-width:0}
+.rr-sayp{background:none;padding:0;justify-content:flex-end}
+.rr-pitch svg{margin-left:2px}
+.rr-outst{background:var(--clrb);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px;align-items:stretch}.rr-outst>span{display:block}
+.rr-outst .rr-card{gap:4px}.rr-outst .rr-line:first-of-type{border-top:1px solid var(--line)}
+.rr-notice{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:16px 20px;border-radius:16px;scroll-margin-top:84px}
+.rr-ntxt{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rr-na{background:var(--revb)}.rr-na>svg,.rr-na .rr-h3{color:var(--rev)}
+.rr-nb{background:var(--noteb)}.rr-nb>svg,.rr-nb .rr-h3{color:var(--note)}
+.rr-nr{background:var(--redb)}.rr-nr>svg,.rr-nr .rr-h3{color:var(--red)}
+.rr-nn{background:var(--surf)}.rr-nn .rr-ntxt{flex-direction:row}
+.rr-empty{gap:6px}.rr-empty>svg{color:var(--ink2);margin-bottom:4px}
+.rr-lrow .rr-link{margin-left:auto}
+@media print{.rr-notice{display:none!important}}

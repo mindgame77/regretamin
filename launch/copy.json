@@ -1637,8 +1637,10 @@
    "answer": "Your answer",
    "source": "Source",
    "raised": "raised",
-   "none": "None found with a source we could check.",
-   "nothing": "Nothing we could check."
+   "none": "No competitors found in the sources we searched.",
+   "nothing": "Nothing we could check.",
+   "none_line": "Investors will still ask. Name the closest alternatives yourself, including doing nothing.",
+   "none_todo": "Add a competition slide with two or three named alternatives."
   },
   "firms": {
    "h": "Firms that fit",
@@ -1654,7 +1656,6 @@
    "stage": "At your stage",
    "way": "How to get in",
    "say": "What to say",
-   "pitch": "Pitch",
    "nothing": "Nothing on record yet",
    "wider": "Wider match",
    "fit_n": [
@@ -1674,9 +1675,9 @@
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
-   "outstanding": "Your deck is outstanding. You can approach any active firm in your field.",
-   "outstanding_link": "See every firm at your stage in your sectors",
-   "outstanding_latest": "The latest to invest there:",
+   "outstanding": "You can approach any active firm.",
+   "outstanding_link": "Investors in your field, active now",
+   "outstanding_latest": "Latest to invest",
    "none": "We found no firm with a deal in the last 12 months at your stage in your sectors.",
    "then": "Then these: big firms that later invested where the firms above went first",
    "in12m": "in the last 12 months",
@@ -1694,7 +1695,17 @@
    "geo_home": "Based in your country",
    "geo_region": "Based in your region",
    "light_feedback": "Knows your sector. Not buying now.",
-   "light_long": "Not what they usually do."
+   "light_long": "Not what they usually do.",
+   "pitch_to": "Pitch {name}",
+   "light_rest": "Fits your stage and field.",
+   "invested": "Invested {date}",
+   "view": "View firm",
+   "view_aria": "View {name}",
+   "few": [
+    "Only one firm fits right now.",
+    "Only {n} firms fit right now."
+   ],
+   "browse": "Browse all investors"
   },
   "ask": {
    "h": "Your ask",
@@ -1718,7 +1729,8 @@
     "If you started again, what would you do in the first six months?",
     "Which investors understood it, and which wasted your time?"
    ],
-   "none": "None found with a source we could check."
+   "none": "No earlier attempts found in the sources we searched.",
+   "none_line": "That can mean an open field or a hidden graveyard. Ask investors who they saw try this."
   },
   "locked": {
    "tag": "Locked",
@@ -1794,6 +1806,17 @@
     "h": "Your research is ready.",
     "btn": "See your research"
    }
+  },
+  "notice": {
+   "credits_h": "You have {left} credits. The full research needs {need}.",
+   "credits_line": "Top up, then unlock. Your report stays as it is.",
+   "prices": "See prices",
+   "topup": "Top up credits",
+   "paid_h": "Paid · the research stopped before the end.",
+   "paid_line": "You will not be charged again.",
+   "failed_h": "The research failed. Nothing was charged.",
+   "failed_line": "Your {n} credits are still yours.",
+   "retry": "Try again"
   }
  }
 }
