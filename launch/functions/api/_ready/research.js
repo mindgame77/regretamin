@@ -291,6 +291,9 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   const skip = (Array.isArray(o.skip) ? o.skip : []).map((s) => ({ slug: s.slug, name: s.name, backed: (Array.isArray(s.backed) ? s.backed : []).slice(0, 3) })).slice(0, 8);
   const stage = o.stage || co.stage || 'Seed';
   const r = o.rounds && Number(o.rounds.n) >= 5 ? { n: Number(o.rounds.n), p25: Number(o.rounds.p25), p50: Number(o.rounds.p50), p75: Number(o.rounds.p75), p90: Number(o.rounds.p90) } : null;
+  // round 4: each round's amount, for the dot chart on "Your ask" (kept on the report; a report without them shows the scale)
+  const amts = r && o.rounds && Array.isArray(o.rounds.amounts) ? o.rounds.amounts.map(Number).filter((v) => v > 0).sort((a, b) => a - b).slice(0, 400) : [];
+  if (r && amts.length >= 5) r.amounts = amts;
   const ask = Number(co.ask_usd) > 0 ? Number(co.ask_usd) : null;
   const investors = investorTips(report && report.firms, tips, co.sector, signals);
   const nf = Array.isArray(report && report.firms) ? report.firms.length : 0;

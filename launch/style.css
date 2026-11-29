@@ -2330,3 +2330,15 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-wbox{border:1px solid var(--line);border-radius:14px;padding:16px}
 @media (max-width:700px){.rr-g3{grid-template-columns:minmax(0,1fr)}.rr-wants{grid-template-columns:minmax(0,1fr)}}
 .rr-b6{font-weight:600}
+/* Round 4: "Your ask" as drawn, the dot chart. Rings stand on the line; the "For you" zone is a half circle over the middle half. */
+.rr-dots{position:relative;padding-top:56px}
+.rr-dfor{position:absolute;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap}.rr-rev{color:var(--rev)}
+.rr-dots{--z:1}.rr-dplot{position:relative;height:calc(((var(--n) - 1) * var(--s) + var(--d)) * var(--z) + 4px)}
+.rr-dzone{position:absolute;bottom:0;aspect-ratio:2/1;max-height:100%;min-height:12px;border-radius:999px 999px 0 0;background:rgba(255,199,44,.28);border:1.5px solid #FFC72C;border-bottom:0}
+.rr-drings{position:absolute;inset:0;z-index:1}.rr-drings i{position:absolute;border-radius:50%;border:2px solid var(--ink);background:#fff;transform:translateX(-50%);
+  width:calc(var(--d) * var(--z));height:calc(var(--d) * var(--z));bottom:calc(var(--k) * var(--s) * var(--z))}
+@media (max-width:700px){.rr-dots{--z:.55}.rr-drings i{border-width:1.5px}}
+.rr-daxis{position:relative;height:1px;background:var(--ink)}
+.rr-dyou{position:absolute;bottom:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFC72C;border:1.5px solid var(--ink);z-index:2}
+.rr-dticks{position:relative;height:20px;margin-top:10px}.rr-dticks span{position:absolute;white-space:nowrap}
+.rr-peh{padding-top:8px}

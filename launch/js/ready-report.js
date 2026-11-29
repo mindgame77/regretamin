@@ -252,7 +252,35 @@
     // Your ask: a card in Part 3, after the firms, with the drawn title (round 4). Today's content: the answer, the count, the
     // scale, the peers, what to do. No dot chart in this work.
     const rr = x && x.rounds;
-    const askBody = rr ? (() => {
+    // Round 4, as drawn: one ring per similar round on a line from $0, stacked where amounts meet; "For you" over the middle
+    // half of those rounds (the quartiles the research holds); the founder's ask as the yellow dot on the line.
+    const dotChart = (rd) => {
+      const am = rd.amounts, ask = Number(rd.ask) || 0;
+      const need = Math.max(rd.p90 * 1.4, rd.p75 * 1.6, ask * 1.15, 1);
+      let step = 0; for (let k = 3; !step; k++) for (const m of [1, 2, 2.5, 5]) { const st = m * 10 ** k; if (st * 5 >= need) { step = st; break; } }
+      const top = step * 5, at = (v) => Math.max(0, Math.min(100, (100 * v) / top));
+      const lab = (v) => (top >= 2e6 ? '$' + String(+(v / 1e6).toFixed(1)) + 'M' : '$' + Math.round(v / 1e3) + 'K');
+      const bins = new Map(); let over = 0;
+      for (const v of am) { if (v > top) over++; const b = Math.min(40, Math.max(1, Math.round(v / (top / 40)))); bins.set(b, (bins.get(b) || 0) + 1); }
+      const tall = Math.max(...bins.values()), sp = Math.max(5, Math.min(15, Math.floor(108 / tall))), dot = Math.max(4, sp - 3);
+      const rings = [...bins].map(([b, n]) => Array.from({ length: n }, (_, i) => `<i style="left:${(b * 2.5).toFixed(1)}%;--k:${i}"></i>`).join('')).join('');
+      const lo = at(rd.p25), hi = at(rd.p75);
+      const ticks = [0, 1, 2, 3, 4, 5].map((i) => `<span class="rr-num" style="left:${i * 20}%;transform:translateX(-${i ? (i === 5 ? 100 : 50) : 0}%)">${lab(i * step)}${i === 5 && over ? '+' : ''}</span>`).join('');
+      return `<div class="rr-dots" style="--s:${sp}px;--d:${dot}px;--n:${tall}" role="img" aria-label="${t('ask.chart_aria', { n: am.length, top: lab(top), lo: usd(rd.p25), hi: usd(rd.p75) })}${ask ? ' ' + t('ask.you', { ask: usd(ask) }) + '.' : ''}">`
+        + `<div class="rr-dfor" style="left:clamp(64px,${((lo + hi) / 2).toFixed(1)}%,calc(100% - 64px))"><span class="rr-label rr-rev">${t('ask.for_you')}</span><p class="rr-h3">${esc(usd(rd.p25))}–${esc(usd(rd.p75))}</p></div>`
+        + `<div class="rr-dplot"><div class="rr-dzone" aria-hidden="true" style="left:${lo.toFixed(1)}%;width:${(hi - lo).toFixed(1)}%"></div><div class="rr-drings" aria-hidden="true">${rings}</div></div>`
+        + `<div class="rr-daxis">${ask ? `<span class="rr-dyou" aria-hidden="true" style="left:${at(ask).toFixed(1)}%"></span>` : ''}</div><div class="rr-dticks">${ticks}</div></div>`;
+    };
+    const askBody = rr && Array.isArray(rr.amounts) && rr.amounts.length >= 5 ? (() => {
+      const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+      const pe = rr.peers && rr.ask ? rr.peers : null;
+      return `<div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('coin', 16)}</span><h3 class="rr-h3">${t('ask.title')}</h3></div>`
+        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what })}</p>` : '')
+        + dotChart(rr)
+        + (rr.ask ? '' : `<p class="rr-small rr-red rr-warn">${ico('warn', 16)}${t('ask.none')}</p>`)
+        + (pe ? `<span class="rr-label rr-peh">${t('ask.peers_h', { ask: usd(rr.ask) })}</span><ul class="rr-peers">`
+          + [t('ask.peers_uni', { n: pe.uni }), t('ask.peers_co', { n: pe.co }), t('ask.peers_built', { n: pe.built })].map((v) => `<li class="rr-quiet"><p class="rr-h3 rr-b5">${v}</p></li>`).join('') + '</ul>' : '');
+    })() : rr ? (() => {   // a report from before the round amounts were kept: today's content
       const top = Math.max(rr.p90 * 1.12, (rr.ask || 0) * 1.12), at = (v) => Math.max(0, Math.min(100, (100 * v) / top));
       const mark = (v, low) => `<div class="rr-am${low ? ' rr-am2' : ''}" style="left:${at(v).toFixed(1)}%"><span class="rr-h3">${esc(usd(v))}</span></div>`;   // on a phone every other amount sits a line lower
       const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');   // the sector keeps its capitals ("AI agents")

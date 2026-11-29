@@ -1720,7 +1720,9 @@
    "peers_co": "{n}% had a founder from a known company",
    "peers_built": "{n}% had a founder who built a company before",
    "todo": "What to do:",
-   "title": "Your ask against similar rounds"
+   "title": "Your ask against similar rounds",
+   "for_you": "For you",
+   "chart_aria": "{n} rounds like yours as rings on a line from $0 to {top}. For you, the middle half of them: {lo} to {hi}."
   },
   "tried": {
    "h": "Who tried this before",

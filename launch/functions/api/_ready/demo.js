@@ -66,6 +66,7 @@ const RESEARCH = {
     { name: 'TractorTalk', outcome: 'Shut down', years: '2015 to 2019', happened: 'Closed after dealers would not pay per booking.', src: 'https://example.com/tractortalk', founders: ['Another Founder'] },
   ],
   rounds: { n: 36, stage: STAGE, sector: 'AI agents', p25: 750000, p50: 1500000, p75: 2500000, p90: 4000000, ask: 1200000,
+    amounts: [200000, 250000, 300000, 400000, 500000, 500000, 600000, 700000, 750000, 750000, 800000, 1000000, 1000000, 1200000, 1250000, 1500000, 1500000, 1500000, 1500000, 1750000, 2000000, 2000000, 2000000, 2250000, 2500000, 2500000, 2500000, 2750000, 3000000, 3000000, 3500000, 4000000, 4000000, 5000000, 6000000, 8000000],   // round 4: the dot chart
     line: 'Your ask of $1.2M sits inside the middle half of similar rounds.',
     peers: { uni: 41, unis: ['Example State University'], co: 35, cos: ['Example Tractor Co'], built: 28, known: 22, line: 'Put the nine years at the dealer desk on the team slide.' } },
   now: { competitors: '3 companies an investor will compare you with.', firms: 'Firms picked for your stage and field.', tried: '3 startups tried this before.' },

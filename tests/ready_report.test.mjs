@@ -236,16 +236,18 @@ test('"Your ask" is a card in Part 3 after the firms, with the drawn title and t
   const firms = html.slice(html.indexOf('id="firms"'), html.indexOf('id="ask"'));
   assert.ok(!firms.includes('rr-scale'), 'no ask inside the firms section');
   const ask = html.slice(html.indexOf('id="ask"'), html.indexOf('</section>', html.indexOf('id="ask"')));
-  const order = ['Your ask of $1.2M sits inside the middle half of similar rounds.', '36 AI agents pre-seed rounds in the last 24 months', 'rr-scale', 'What the founders who raised $1.2M or more had', '41% had a founder from a top university', 'What to do:</span> Put the nine years'].map((x) => ask.indexOf(x));
+  // round 4, as drawn: no answer line, the dot chart, no "What to do:"
+  const order = ['36 AI agents pre-seed rounds in the last 24 months', 'class="rr-dots"', 'What the founders who raised $1.2M or more had', '41% had a founder from a top university'].map((x) => ask.indexOf(x));
+  assert.ok(!ask.includes('Your ask of $1.2M sits inside') && !ask.includes('What to do:') && !ask.includes('rr-scale'), 'nothing the frame does not have');
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(!/Most often|such rounds where we know/.test(ask), 'no grey sub-lines under the peers');
   assert.equal((ask.match(/<li class="rr-quiet">/g) || []).length, 3, 'three peer tiles');
-  assert.ok(!ask.includes('rr-do') && !ask.includes('Be ready to defend'), 'no "Do this next" bar in this section');
+  assert.ok(!ask.includes('class="rr-do"') && !ask.includes('Be ready to defend'), 'no "Do this next" bar in this section');
   assert.ok(html.slice(html.indexOf('id="comp"'), html.indexOf('id="firms"')).includes('rr-do'), 'the other sections keep theirs');
   const none = draw('no-ask'), a2 = none.slice(none.indexOf('id="ask"'));
-  assert.ok(a2.includes('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-peers'), 'no ask: the warning, no takeaway');
-  assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('rr-do'), 'and no action bar either');
+  assert.ok(a2.includes('Your deck names no ask') && a2.indexOf('rr-dots') < a2.indexOf('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-dyou'), 'no ask: the chart, then the red warning, no yellow dot');
+  assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('class="rr-do"'), 'and no action bar either');
   const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('</section>', before.indexOf('id="ask"')));
   assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
   assert.ok(before.includes('href="#ask" class="rr-mi"'), 'in the flat menu');
@@ -515,4 +517,17 @@ test('round 4: firm cards as drawn: what they look for, They want / You have, co
   const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
   r.research.investors[0].wants[0].src = 'javascript:alert(1)';
   assert.ok(!R.render(r, { copy }).includes('javascript:'), 'source link only with a real http(s) address');
+});
+
+test('round 4: Your ask as drawn: one ring per round, For you over the middle half, the ask marked; old reports keep today\'s content', () => {
+  const html = draw('finished-8'), ask = html.slice(html.indexOf('id="ask"'), html.indexOf('</section>', html.indexOf('id="ask"')));
+  const rr = DEMOS['finished-8'].report.research.rounds;
+  assert.equal((ask.match(/<i style="left:[\d.]+%;--k:\d+"><\/i>/g) || []).length, rr.amounts.length, 'one ring per round');
+  assert.ok(ask.includes('>For you<') && ask.includes('$750K–$2.5M'), 'For you = the quartiles');
+  assert.ok(ask.includes('class="rr-dyou"') && ask.includes('You: $1.2M.'), 'the founder\'s ask marked, and said in the label');
+  assert.ok(ask.includes('>$0M<') && ask.includes('>$10M<'), 'the axis');
+  const zone = ask.match(/rr-dzone" aria-hidden="true" style="left:([\d.]+)%;width:([\d.]+)%"/);
+  assert.ok(zone && Math.abs(Number(zone[1]) - 7.5) < 0.1 && Math.abs(Number(zone[2]) - 17.5) < 0.1, 'the zone spans p25 to p75');
+  const old = draw('old-format-research'), oa = old.slice(old.indexOf('id="ask"'));
+  if (!(DEMOS['old-format-research'].report.research.rounds || {}).amounts) assert.ok(!oa.includes('rr-dots'), 'a report without the amounts keeps today\'s content');
 });
