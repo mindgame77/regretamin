@@ -2397,9 +2397,14 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-you::after{content:'';position:absolute;left:50%;top:22px;width:2px;height:26px;margin-left:-1px;background:var(--ink)}
 .rr-you .rr-num{color:var(--ink)}
 .rr-warn{display:flex;gap:8px;align-items:flex-start}.rr-warn svg{margin-top:2px}
-.rr-skip{background:var(--redb);border-color:var(--redb)}.rr-skip .rr-ibox{background:#fff}
-.rr-skipl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 24px}
-.rr-skipl .rr-line{flex-direction:column;gap:2px;border-color:#F4C9C4}.rr-skipl .rr-line:nth-child(2){border-top:0}
+.rr-skip{background:var(--redb);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}.rr-skip .rr-ibox{background:#fff}
+.rr-skipl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:32px}
+.rr-skipl li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid #F4C9C4;min-width:0}
+.rr-skipl li .rr-small{text-align:right}
+.rr-lrow{align-items:center;flex-wrap:wrap;gap:8px 16px}.rr-lname{flex:1 1 220px;min-width:0}.rr-lfact{flex:1 1 260px}
+.rr-peers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1000px){.rr-skipl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.rr-skipl,.rr-peers{grid-template-columns:minmax(0,1fr)}.rr-scale{height:106px}.rr-am2{top:78px}.rr-am2::before{top:-38px;height:34px}}
 .rr-tried{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .rr-tcard{gap:8px}.rr-links{margin-top:4px}
 .rr-lockc{gap:12px}.rr-shims{display:flex;flex-direction:column;gap:8px}

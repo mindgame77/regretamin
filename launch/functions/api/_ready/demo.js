@@ -24,7 +24,7 @@ const FIRMS_READY = [
   firm('copperline', 'Copperline Ventures', 'Minneapolis', 'US', 'feedback', { position: 6, n24: 20, n24_stage: 9, n24_fit: 0, stopped: ['AI agents'],
     reasons: [{ k: 'feedback', text: 'It backed AI agents before and has stopped. Ask for feedback, not money.' }] }),
   firm('longacre', 'Longacre Fund', 'Chicago', 'US', 'long', { position: 7, n24: 140, n24_stage: 2, n24_fit: 1, n24_sector: 60, long_shot: true, stage_share: 0.02 }),
-  firm('silo', 'Silo Ventures', 'Austin', 'US', 'held', { position: 8, n24: 25, n24_stage: 10, n24_fit: 3, reasons: [{ k: 'held', text: 'Holds a competitor: FieldFix.' }] }),
+  firm('silo', 'Silo Ventures', 'Austin', 'US', 'held', { position: 8, n24: 25, n24_stage: 10, n24_fit: 3, holds: ['FieldFix', 'PartsPilot'], reasons: [{ k: 'held', text: 'Holds a competitor: FieldFix, PartsPilot.' }] }),
 ];
 
 // Below a deck score of 8 every firm is "aim" (who to aim at once the deck is fixed), plus long shots and held firms.
@@ -50,7 +50,8 @@ const RESEARCH = {
     { slug: 'demo-grainbelt', name: 'Grainbelt Ventures', badges: [{ k: 'lead', v: 'Sometimes leads', n: 'led 1 of its 8 deals last year' }] },
     { slug: 'demo-tillwater', name: 'Tillwater Partners', badges: [{ k: 'up', v: 'Hot & Fresh', n: 'New fund in 2026' }] },
   ],
-  skip: [{ slug: 'demo-silo', name: 'Silo Ventures', backed: ['FieldFix'] }, { slug: 'demo-baler', name: 'Baler Capital', backed: ['Tracto'] }],
+  skip: [{ slug: 'demo-silo', name: 'Silo Ventures', backed: ['FieldFix'] }, { slug: 'demo-baler', name: 'Baler Capital', backed: ['Tracto', 'PartsPilot'] },
+    { slug: 'demo-furrow', name: 'Furrow Partners', backed: ['FieldFix'] }, { slug: 'demo-combine', name: 'Combine Ventures', backed: ['Tracto'] }],
   tried: [
     { name: 'CropDesk', outcome: 'Acquired', years: '2016 to 2021', happened: 'The dealer service app was bought by a parts distributor in 2021.', src: 'https://example.com/cropdesk', founders: ['Example Founder'] },
     { name: 'Agrify Repair', outcome: 'Changed direction', years: '2018 to 2022', happened: 'Moved from repair booking to selling used equipment online.', src: 'https://example.com/agrify', founders: [] },
@@ -60,7 +61,7 @@ const RESEARCH = {
     line: 'Your ask of $1.2M sits inside the middle half of similar rounds.',
     peers: { uni: 41, unis: ['Example State University'], co: 35, cos: ['Example Tractor Co'], built: 28, known: 22, line: 'Put the nine years at the dealer desk on the team slide.' } },
   now: { competitors: '3 companies an investor will compare you with.', firms: 'Firms picked for your stage and field.', tried: '3 startups tried this before.' },
-  todo: { competitors: 'Put these on your competition slide. Have your answer ready for each one.', firms: 'Start with the first firm. Press Pitch.', tried: 'Message one of these founders this week. Ask the three questions.', ask: '' },
+  todo: { competitors: 'Put these on your competition slide. Have your answer ready for each one.', firms: 'Start with the first firm. Press Pitch.', tried: 'Message one of these founders this week. Ask the three questions.', ask: 'Be ready to defend your number against these rounds.' },
 };
 
 const BASE = {
@@ -115,6 +116,8 @@ export const DEMOS = {
   'paid-unfinished': { title: 'Research paid but not finished: Finish the research', report: { ...BASE, research_paid: '2026-11-20T10:00:00Z' }, research: 'finished-below-8' },
   'research-failed': { title: 'Before the research, press Unlock: the research fails, nothing charged', report: BASE, research: 'failed' },
   'no-competitors': { title: 'Research done, no competitors found', report: done(BASE, FIRMS_LOW.slice(0, 3)), patch: { competitors: [], skip: [] } },
+  'no-ask': { title: 'Research done, the deck names no ask', report: { ...done(BASE, FIRMS_LOW.slice(0, 3)), company: { ...BASE.company, ask_usd: null }, read: { ...BASE.read, ask_usd: null } },
+    patch: { rounds: { ...RESEARCH.rounds, ask: null, line: '', peers: null }, todo: { ...RESEARCH.todo, ask: 'Add your ask to the deck: the amount and what it pays for.' } } },
   'few-firms': { title: 'Research done, fewer firms than expected (wider match)', report: { ...done(BASE, FIRMS_LOW.slice(0, 2).map((f) => ({ ...f, match: 'wider' }))), wider: true } },
   'old-format': { title: 'An old report (before 28 Nov): no story line, no firm groups, no slide count', report: {
     v: 2, company: { name: 'Hayloft', one_line: 'AI agent that books farm machinery repairs.', stage: STAGE, sector: 'AI agents', ask_usd: null, based_in: 'Des Moines' },

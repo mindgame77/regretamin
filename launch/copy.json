@@ -1567,6 +1567,7 @@
    "deck": "Your deck",
    "comp": "Competitors",
    "firms": "Firms that fit",
+   "ask": "Your ask",
    "tried": "Who tried this before",
    "feedback": "Give us feedback",
    "free": "{n} free",
@@ -1646,8 +1647,7 @@
     "strong": "Strong targets",
     "rest": "Also a fit",
     "feedback": "Knows your sector, not buying now",
-    "long": "Long shots",
-    "held": "Holds a competitor"
+    "long": "Long shots"
    },
    "fit": "Fit",
    "activity": "Activity",
@@ -1671,10 +1671,6 @@
    "in_field": "{n} of them in your field",
    "rounds": "Usually joins rounds of {lo} to {hi}",
    "rounds_n": "the middle half of its {n} {stage} rounds in the last 3 years",
-   "ask_h": "Your ask against similar rounds",
-   "ask_aria": "A quarter raised less than {p25}, the middle {p50}, a quarter raised more than {p75}, the top tenth {p90}.",
-   "ask_none": "Your deck names no ask, so we cannot place it.",
-   "ask_you": "You: {ask}",
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
@@ -1697,13 +1693,20 @@
    ],
    "geo_home": "Based in your country",
    "geo_region": "Based in your region",
-   "ask_n": "{n} {what} rounds in the last 24 months with a known amount.",
+   "light_feedback": "Knows your sector. Not buying now.",
+   "light_long": "Not what they usually do."
+  },
+  "ask": {
+   "h": "Your ask",
+   "none": "Your deck names no ask, so we cannot place it.",
+   "count": "{n} {what} rounds in the last 24 months with a known amount.",
+   "aria": "A quarter raised less than {p25}, the middle {p50}, a quarter raised more than {p75}, the top tenth {p90}.",
+   "you": "You: {ask}",
    "peers_h": "What the founders who raised {ask} or more had",
    "peers_uni": "{n}% had a founder from a top university",
    "peers_co": "{n}% had a founder from a known company",
    "peers_built": "{n}% had a founder who built a company before",
-   "peers_known": "Of the {n} such rounds where we know the founders",
-   "most": "Most often {names}"
+   "todo": "What to do:"
   },
   "tried": {
    "h": "Who tried this before",

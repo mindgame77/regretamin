@@ -142,7 +142,7 @@ def test_firms_where_you_are_peers_feedback_and_copy_for_ai():
     api = read('launch', 'functions', 'api', 'ready.js')
     assert "v2_ready_firms_geo" in api and "|| (await ask('v2_ready_firms', args))" in api
     assert "Where are you based?" in js and "Update the firms" in js and "body: JSON.stringify({ id: REPORT, country: c })" in js
-    assert "from your country" in words['firms']['geo_country'][1] and words['firms']['rounds'].startswith('Usually joins rounds of') and words['firms']['peers_h'].startswith('What the founders who raised')
+    assert "from your country" in words['firms']['geo_country'][1] and words['firms']['rounds'].startswith('Usually joins rounds of') and words['ask']['peers_h'].startswith('What the founders who raised')
     assert 'id="rd-ai">${t(\'ai\')}' in rep and "Do not invent numbers, customers or facts." in js and "navigator.clipboard.writeText(forAI(r))" in js
     # Feedback: one box under the founder's note, saved as before.
     assert rep.count("<textarea") == 1 and '<label for="rd-fbt"' in rep

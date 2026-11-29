@@ -67,12 +67,14 @@
   }
 
   // Firm groups, in this order; a group shows only when it has firms (build plan, rule 5). "aim" is what a deck under 8 gets.
-  const GROUPS = ['best', 'strong', 'rest', 'aim', 'feedback', 'long', 'held'];
+  // Firms that hold a competitor are not a group: they go to the skip box (founder, 29 Nov).
+  const GROUPS = ['best', 'strong', 'rest', 'aim', 'feedback', 'long'];
   const NOPITCH = { feedback: 1, long: 1, held: 1 };
   function groupsOf(firms) {
     const by = new Map();
-    for (const f of firms) { const t = GROUPS.includes(f.tier) ? f.tier : f.tier ? 'rest' : 'none'; if (!by.has(t)) by.set(t, []); by.get(t).push(f); }
-    if (by.has('none')) return [{ tier: 'none', firms: firms }];   // reports from before 28 Nov have no groups: one list, no heading
+    const list = firms.filter((f) => f.tier !== 'held');
+    for (const f of list) { const t = GROUPS.includes(f.tier) ? f.tier : f.tier ? 'rest' : 'none'; if (!by.has(t)) by.set(t, []); by.get(t).push(f); }
+    if (by.has('none')) return [{ tier: 'none', firms: list }];   // reports from before 28 Nov have no groups: one list, no heading
     return GROUPS.filter((t) => by.has(t)).map((t) => ({ tier: t, firms: by.get(t) }));
   }
 
@@ -211,43 +213,60 @@
         + `<div class="rr-tags">${awarded}${pitchOk ? `<a class="rr-btn" target="_blank" rel="noopener nofollow" href="${esc(applyUrl)}">${t('firms.pitch')}<span aria-hidden="true"> ↗</span></a>` : ''}</div></div>`
         + sum + `<div class="rr-grid4">${col(t('firms.fit'), fit)}${col(t('firms.activity'), act)}${col(t('firms.stage'), stg)}${col(t('firms.way'), way)}</div>` + say + '</article>';
     };
-    const GTONE = { best: ['star', 'g'], strong: ['star', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'], held: ['ban', 'r'] };
+    // Knows your sector, Long shots: a light row each (Round 3, artboards 4.4 and 4.5), not numbered, no Pitch.
+    const lightRow = (f) => {
+      const place = [f.city, f.country].filter(Boolean).join(', ');
+      const fb = (f.reasons || []).find((x2) => x2.k === 'feedback');
+      const fact = f.tier === 'feedback' ? (fb ? esc(fb.text) : t('firms.light_feedback'))
+        : f.n24_stage != null && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : t('firms.light_long');
+      return `<li class="rr-line rr-lrow"><span class="rr-av rr-av32">${initials(f.name)}</span><div class="rr-lname">${firmLink(f, 'rr-h3 rr-nm')}${place ? `<p class="rr-num">${esc(place)}</p>` : ''}</div><p class="rr-small rr-lfact">${fact}</p></li>`;
+    };
+    const GTONE = { best: ['star', 'g'], strong: ['star', 'g'], rest: ['target', 'n'], feedback: ['talk', 'b'], long: ['flag', 'a'] };
     let pos = 0;
     const groupHtml = groupsOf(shown).map((g) => (g.tier === 'none' || g.tier === 'aim' ? '<div class="rr-group">' : `<div class="rr-group rr-g${GTONE[g.tier][1]}"><div class="rr-gh"><span class="rr-ibox">${ico(GTONE[g.tier][0], 16)}</span><h3 class="rr-h3">${t('firms.groups.' + g.tier)}</h3></div>`)
-      + g.firms.map((f) => firmCard(f, pos++)).join('') + '</div>').join('');
+      + (NOPITCH[g.tier] ? `<ul>${g.firms.map(lightRow).join('')}</ul>` : g.firms.map((f) => firmCard(f, pos++)).join('')) + '</div>').join('');
+    // Your ask: its own section after the firms (founder, 29 Nov). The answer, the count, the scale, the peers, what to do.
     const rr = x && x.rounds;
-    const askCard = rr ? (() => {
+    const askBody = rr ? (() => {
       const top = Math.max(rr.p90 * 1.12, (rr.ask || 0) * 1.12), at = (v) => Math.max(0, Math.min(100, (100 * v) / top));
-      const mark = (v, al) => `<div class="rr-am" style="left:${at(v).toFixed(1)}%"><span class="rr-h3">${esc(usd(v))}</span></div>`;
-      return `<div class="rr-card rr-ask"><div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('ruler', 16)}</span><h3 class="rr-h3">${t('firms.ask_h')}</h3></div>`
-        + (rr.n ? `<p class="rr-small">${t('firms.ask_n', { n: Number(rr.n).toLocaleString('en-US'), what: [rr.sector ? String(rr.sector).toLowerCase() : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ') })}</p>` : '')
-        + `<div class="rr-scale" role="img" aria-label="${t('firms.ask_aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) })}"><div class="rr-strk"></div><div class="rr-band" style="left:${at(rr.p25).toFixed(1)}%;width:${(at(rr.p75) - at(rr.p25)).toFixed(1)}%"></div>`
-        + (rr.ask ? `<div class="rr-you" style="left:${at(rr.ask).toFixed(1)}%"><span class="rr-num">${t('firms.ask_you', { ask: usd(rr.ask) })}</span></div>` : '')
-        + `${mark(rr.p25)}${mark(rr.p50)}${mark(rr.p75)}${mark(rr.p90)}</div>`
-        + (rr.ask ? (rr.line ? `<p class="rr-small">${esc(rr.line)}</p>` : '') : `<p class="rr-small rr-red rr-warn">${ico('warn', 16)}${t('firms.ask_none')}</p>`)
-        + doThis(x.todo && x.todo.ask) + '</div>'
-        + (rr.peers && rr.ask ? `<div class="rr-card"><h3 class="rr-h3">${t('firms.peers_h', { ask: usd(rr.ask) })}</h3><ul>`
-          + [[t('firms.peers_uni', { n: rr.peers.uni }), (rr.peers.unis || []).length ? t('firms.most', { names: rr.peers.unis.join(', ') }) : ''],
-             [t('firms.peers_co', { n: rr.peers.co }), (rr.peers.cos || []).length ? t('firms.most', { names: rr.peers.cos.join(', ') }) : ''],
-             [t('firms.peers_built', { n: rr.peers.built }), rr.peers.known ? t('firms.peers_known', { n: rr.peers.known }) : '']]
-            .map(([a, b]) => `<li class="rr-line"><div class="rr-goodt"><p class="rr-body rr-b5">${a}</p>${b ? `<p class="rr-num">${b}</p>` : ''}</div></li>`).join('')
-          + `</ul>${rr.peers.line ? `<p class="rr-body rr-fix">${ico('arrow', 16)}<span>${esc(rr.peers.line)}</span></p>` : ''}</div>` : '');
+      const mark = (v, low) => `<div class="rr-am${low ? ' rr-am2' : ''}" style="left:${at(v).toFixed(1)}%"><span class="rr-h3">${esc(usd(v))}</span></div>`;   // on a phone every other amount sits a line lower
+      const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');   // the sector keeps its capitals ("AI agents")
+      const pe = rr.peers && rr.ask ? rr.peers : null;
+      return `<div class="rr-card rr-ask">`
+        + (rr.ask ? (rr.line ? `<p class="rr-h3">${esc(rr.line)}</p>` : '') : `<p class="rr-h3 rr-red rr-warn">${ico('warn', 16)}${t('ask.none')}</p>`)
+        + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what })}</p>` : '')
+        + `<div class="rr-scale" role="img" aria-label="${t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) })}"><div class="rr-strk"></div><div class="rr-band" style="left:${at(rr.p25).toFixed(1)}%;width:${(at(rr.p75) - at(rr.p25)).toFixed(1)}%"></div>`
+        + (rr.ask ? `<div class="rr-you" style="left:${at(rr.ask).toFixed(1)}%"><span class="rr-num">${t('ask.you', { ask: usd(rr.ask) })}</span></div>` : '')
+        + `${mark(rr.p25)}${mark(rr.p50, 1)}${mark(rr.p75)}${mark(rr.p90, 1)}</div>`
+        + (pe ? `<span class="rr-label">${t('ask.peers_h', { ask: usd(rr.ask) })}</span><ul class="rr-peers">`
+          + [t('ask.peers_uni', { n: pe.uni }), t('ask.peers_co', { n: pe.co }), t('ask.peers_built', { n: pe.built })].map((v) => `<li class="rr-quiet"><p class="rr-body rr-b5">${v}</p></li>`).join('') + '</ul>'
+          + (pe.line ? `<p class="rr-body"><span class="rr-label rr-ink">${t('ask.todo')}</span> ${esc(pe.line)}</p>` : '') : '')
+        + '</div>';
     })() : '';
-    const skip = (x && x.skip) || [];
-    const skipCard = skip.length ? `<div class="rr-card rr-skip"><div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('ban', 16, '#B42318')}</span><h3 class="rr-h3 rr-red">${t('firms.skip_h')}</h3></div>`
-      + `<ul class="rr-skipl">${skip.map((f) => `<li class="rr-line"><a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a><span class="rr-small">${t('firms.backed', { names: (f.backed || []).join(', ') })}</span></li>`).join('')}</ul></div>` : '';
+    // Skip these firms: the research's list plus any firm shown earlier that turned out to hold a competitor (tier "held").
+    const skipBy = new Map();
+    const addSkip = (slug, name, backed) => { const k = slug || name; const e = skipBy.get(k) || { slug, name, backed: [] }; for (const c of backed || []) if (c && !e.backed.includes(c)) e.backed.push(c); skipBy.set(k, e); };
+    ((x && x.skip) || []).forEach((f) => addSkip(f.slug, f.name, f.backed));
+    shown.filter((f) => f.tier === 'held').forEach((f) => addSkip(f.slug, f.name, f.holds || []));
+    const skip = Array.from(skipBy.values());
+    const skipCard = skip.length ? `<div class="rr-skip"><div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('ban', 16, '#B42318')}</span><h3 class="rr-h3 rr-red">${t('firms.skip_h')}</h3></div>`
+      + `<ul class="rr-skipl">${skip.map((f) => `<li>${f.slug ? `<a class="rr-link" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>` : esc(f.name)}${f.backed.length ? `<span class="rr-small">${t('firms.backed', { names: f.backed.join(', ') })}</span>` : ''}</li>`).join('')}</ul></div>` : '';
     const ou = r.outstanding;
     const outst = ou ? `<div class="rr-card rr-quietc rr-outst"><p class="rr-h3">${t('firms.outstanding')}</p>${safeUrl(ou.link) ? `<a class="rr-link" href="${esc(safeUrl(ou.link))}" target="_blank" rel="noopener">${t('firms.outstanding_link')}</a>` : t('firms.outstanding_link')}`
       + ((ou.latest || []).length ? `<p class="rr-small">${t('firms.outstanding_latest')} ${ou.latest.map((l) => firmLink(l)).join(', ')}.</p>` : '') + '</div>' : '';
     const then = r.then || [];
     const thenCard = then.length ? `<div class="rr-card"><p class="rr-label">${t('firms.then')}</p><ul>${then.map((l) => `<li class="rr-line">${firmLink(l)}<span class="rr-small">after ${esc(l.after)}${l.n > 1 ? ', ' + l.n + ' startups' : ''}</span></li>`).join('')}</ul></div>` : '';
     const lockCard = (title, id) => `<div class="rr-card rr-lockc"${id ? ` id="${id}"` : ''}><p class="rr-h3">${title}</p><div aria-hidden="true" class="rr-shims"><span class="rr-shim" style="width:72%"></span><span class="rr-shim" style="width:55%"></span><span class="rr-shim" style="width:64%"></span></div><a href="#offer" class="rr-link">${t('locked.link')}</a></div>`;
-    const firmsLocked = !x ? (more ? lockCard(t('locked.firms', { n: more })) : '') + lockCard(t('locked.ask')) : '';
+    const firmsLocked = !x && more ? lockCard(t('locked.firms', { n: more })) : '';
     const firmTodo = !ready && shown.length && x ? t('firms.fix_first') : nowLine('firms');
     const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${head('target', t('firms.h'))}${o.where || ''}`
       + (shown.length ? groupHtml : `<p class="rr-small">${t('firms.none')}</p>`)
-      + outst + firmsLocked + askCard + thenCard + skipCard + (x ? doThis(firmTodo) : '') + '</section>';
-    sections.push(['firms', t('menu.firms'), x ? String(shown.length) : t('menu.free', { n: shown.length }), !x]);
+      + outst + firmsLocked + thenCard + skipCard + (x ? doThis(firmTodo) : '') + '</section>';
+    const nFirms = shown.filter((f) => f.tier !== 'held').length;
+    sections.push(['firms', t('menu.firms'), x ? String(nFirms) : t('menu.free', { n: nFirms }), !x]);
+    const askSec = x ? (rr ? `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'))}${askBody}${doThis(x.todo && x.todo.ask)}</section>` : '')
+      : `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'), { locked: true })}${lockCard(t('locked.ask'))}</section>`;
+    if (askSec) sections.push(['ask', t('menu.ask'), '', !x]);
 
     // Competitors, who tried this before: with the full research; before it, a locked card with no names and no count.
     const comp = (x && x.competitors) || [];
@@ -301,7 +320,7 @@
     const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="rr-mi${locked ? ' rr-ml' : ''}"${id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? ico('lock', 14) : ''}</span></a></li>`).join('')}`
       + (x ? '' : `<li class="rr-mu"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`) + '</ol></nav></aside>';
 
-    const body = [read, next, exc, deckSec, offer, compSec, firmsSec, triedSec, closing].filter(Boolean).join('');
+    const body = [read, next, exc, deckSec, offer, compSec, firmsSec, askSec, triedSec, closing].filter(Boolean).join('');
     return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 

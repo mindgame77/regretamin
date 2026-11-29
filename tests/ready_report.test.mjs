@@ -50,8 +50,9 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Knows your sector, not buying now', 'Long shots', 'Holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
-  assert.ok(order.every((i) => i > 0), 'all six groups: ' + order);
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Knows your sector, not buying now', 'Long shots', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
+  assert.ok(order.every((i) => i > 0), 'five groups and the skip box: ' + order);
+  assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!html.includes('Who to aim at once this is fixed'));
   const low = draw('finished-below-8');
@@ -195,4 +196,52 @@ test("the closing note carries the founder's photo, the same file as the pricing
   assert.ok(read('launch/js/ready.js').includes('photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt'));
   assert.match(all.site.pricing.explain, /\b15 to find out who to pitch\b/);   // the full research costs 15 credits
   assert.doesNotMatch(all.site.pricing.explain, /\b25\b/);
+});
+
+test('firms that hold a competitor: only the pale red skip box, never a card, never numbered', () => {
+  const html = draw('finished-8');
+  const cards = html.split('<article class="rr-card rr-firm">').slice(1).map((c) => c.slice(0, c.indexOf('</article>')));
+  assert.ok(!cards.some((c) => c.includes('Silo Ventures')), 'Silo is not a firm card');
+  const nums = cards.map((c) => Number((c.match(/<span class="rr-num rr-ink">(\d+)<\/span>/) || [])[1]));
+  assert.deepEqual(nums, nums.map((_, i) => i + 1), 'numbering has no gap');
+  const box = html.slice(html.indexOf('<div class="rr-skip">'));
+  const rows = box.slice(0, box.indexOf('</ul>')).split('<li>').slice(1);
+  assert.equal(rows.length, 4, 'one row per firm, held firm merged with the research list');
+  const silo = rows.find((r) => r.includes('Silo Ventures'));
+  assert.ok(silo.includes('href="/vc/demo-silo/"') && silo.includes('backed FieldFix, PartsPilot'), 'all the competitors it holds');
+  assert.ok(rows.find((r) => r.includes('Baler Capital')).includes('backed Tracto, PartsPilot'));
+  for (const r of rows) assert.ok(!/Austin|rr-btn|rr-num|Pitch|rr-col/.test(r), 'name and "backed" only: ' + r);
+  const css = read('launch/style.css');
+  assert.ok(css.includes('.rr-skipl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), 'three columns on desktop');
+  assert.ok(css.includes('.rr-skip{background:var(--redb)'));
+});
+
+test('knows your sector and long shots: a light row with one plain fact, no number, no Pitch, no columns', () => {
+  const html = draw('finished-8');
+  for (const name of ['Copperline Ventures', 'Longacre Fund']) {
+    const i = html.indexOf(name), row = html.slice(html.lastIndexOf('<li', i), html.indexOf('</li>', i));
+    assert.ok(row.includes('rr-lrow'), name);
+    assert.ok(!/Pitch|rr-col|rr-grid4|rr-num rr-ink|rr-quiet/.test(row), name + ' looks like a light row');
+  }
+  assert.ok(html.includes('It backed AI agents before and has stopped. Ask for feedback, not money.'));
+  assert.ok(html.includes('2 of its 140 deals were pre-seed'));
+});
+
+test('"Your ask" is its own section after the firms, locked before the research', () => {
+  const html = draw('finished-8');
+  assert.ok(html.indexOf('id="firms"') < html.indexOf('id="ask"') && html.indexOf('id="ask"') < html.indexOf('id="tried"'));
+  assert.ok(html.indexOf('href="#firms"') < html.indexOf('href="#ask"'), 'its own menu entry, after the firms');
+  const firms = html.slice(html.indexOf('id="firms"'), html.indexOf('id="ask"'));
+  assert.ok(!firms.includes('rr-scale'), 'no ask inside the firms section');
+  const ask = html.slice(html.indexOf('id="ask"'), html.indexOf('id="tried"'));
+  const order = ['Your ask of $1.2M sits inside the middle half of similar rounds.', '36 AI agents pre-seed rounds in the last 24 months', 'rr-scale', 'What the founders who raised $1.2M or more had', '41% had a founder from a top university', 'What to do:</span> Put the nine years'].map((x) => ask.indexOf(x));
+  assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
+  assert.ok(!/Most often|such rounds where we know/.test(ask), 'no grey sub-lines under the peers');
+  assert.equal((ask.match(/<li class="rr-quiet">/g) || []).length, 3, 'three peer tiles');
+  const none = draw('no-ask'), a2 = none.slice(none.indexOf('id="ask"'));
+  assert.ok(a2.includes('Your deck names no ask') && !a2.includes('What to do:') && !a2.includes('rr-peers'), 'no ask: the warning, no takeaway');
+  const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('id="tried"'));
+  assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
+  assert.ok(before.includes('href="#ask" class="rr-mi rr-ml"'), 'locked in the menu');
 });
