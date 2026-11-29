@@ -17,12 +17,11 @@ const { runRetention, removeFolder, DAYS, BATCH } = await import(new URL('supaba
 const PIC = 'data:image/jpeg;base64,' + Buffer.from('invented').toString('base64');
 const pics = (n) => Object.fromEntries(Array.from({ length: n }, (_, k) => [k + 1, PIC]));
 
-test('pictures: small in the strip, large in the open slide; none means the grey tiles, as before', () => {
+test('pictures: in the strip tiles only, nothing opens large; none means the grey tiles, as before', () => {
   const r = DEMOS['finished-8'].report;
   const html = R.render(r, { copy, pics: pics(12) });
   assert.equal((html.match(/class="rr-thumb"/g) || []).length, 12);
-  assert.equal((html.match(/class="rr-big"/g) || []).length, 12);
-  assert.ok(html.includes('alt="Slide 8" loading="lazy"'), 'the large picture says which slide it is');
+  assert.ok(!html.includes('rr-big') && !/<img[^>]+alt="Slide /.test(html) && (html.match(new RegExp(PIC.replace(/[+/=]/g, '\\$&'), 'g')) || []).length === 12, 'no large picture: each slide picture appears once, in its tile');
   assert.ok(/class="rr-thumb" src="[^"]+" alt="" loading="lazy"/.test(html), 'thumbnails load lazily');
   const plain = R.render(r, { copy });
   assert.ok(!plain.includes('rr-thumb') && !plain.includes('rr-big') && plain.includes('class="rr-ph"'), 'no pictures: grey tiles');
