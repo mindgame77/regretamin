@@ -349,3 +349,13 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
   assert.ok(js.includes("$('rd-pdf').addEventListener('click', () => makePdf(r));") && js.includes('f.contentWindow.print()'), 'Download PDF prints the PDF document');
   assert.ok(js.includes("setTimeout(() => makePdf(got.data.result), 600)"), 'My score\'s Download PDF too');
 });
+
+test('every word on the page is a word: no "[object Object]" where a string was expected', () => {
+  for (const name of Object.keys(DEMOS)) {
+    for (const h of [draw(name), draw(name, { running: true }), R.renderPdf(DEMOS[name].report, { copy })]) assert.ok(!h.includes('[object Object]'), name);
+  }
+  assert.equal(copy.pdf, 'Download PDF');
+  assert.ok(draw('finished-8').includes('id="rd-pdf">Download PDF</button>'));
+  const walk = (o, path) => { for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, path + k + '.'); };
+  walk(copy, '');
+});
