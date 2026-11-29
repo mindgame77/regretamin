@@ -296,6 +296,28 @@
     sheet.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', () => close(false)));
   }
 
+  // Download PDF (step 5): the PDF is its own document (ready-report.js, renderPdf: "PDF 2 · By priority", text only, one
+  // column, Letter), printed from a hidden frame with the browser's own print box, where "Save as PDF" makes the file. Before
+  // 29 Nov the button printed the page itself with print styles. Text stays text: selectable, searchable, links work.
+  function makePdf(r) {
+    const R = window.RegretReport; if (!R || !R.renderPdf) return window.print();
+    const html = R.renderPdf(r, { copy: T, date: new Date().toISOString() });
+    const old = document.getElementById('rd-pdff'); if (old) old.remove();
+    const f = document.createElement('iframe');
+    f.id = 'rd-pdff'; f.title = 'PDF'; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f);
+    const doc = f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+    const title = document.title, go = () => {
+      document.title = doc.title;   // the file name the browser suggests
+      const done = () => { document.title = title; };
+      f.contentWindow.addEventListener('afterprint', done, { once: true });
+      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.print(); }
+      setTimeout(done, 1000);
+    };
+    (doc.fonts && doc.fonts.ready ? Promise.race([doc.fonts.ready, new Promise((ok) => setTimeout(ok, 1500))]) : Promise.resolve()).then(() => setTimeout(go, 50));
+  }
+
   let SAME = false;
   function redraw(r, to, extra) { const y = window.scrollY; draw(r, SAME, true, extra); if (to && $(to.slice(1))) $(to.slice(1)).scrollIntoView({ block: 'start' }); else window.scrollTo(0, y); }
   function draw(r, same, keep, extra) {
@@ -307,7 +329,7 @@
       + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
     bindDeck(); bindMenu(); bindSheet();
-    $('rd-pdf').addEventListener('click', () => window.print());
+    $('rd-pdf').addEventListener('click', () => makePdf(r));
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = T.ai_done; } catch (e) { b.textContent = T.ai_fail; } setTimeout(() => { b.textContent = T.ai; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));
     feedback();
@@ -386,6 +408,9 @@
     try { const q = await fetch('/api/ready-demo?name=' + encodeURIComponent(name)); j = q.ok ? await q.json() : null; } catch (e) { j = null; }
     if (!j || !j.report) return;
     DEMO = j; REPORT = null;
+    if (new URLSearchParams(location.search).get('pdf') === 'show' && window.RegretReport) {   // review the PDF document itself on a preview
+      document.open(); document.write(window.RegretReport.renderPdf(j.report, { copy: T, date: new Date().toISOString() })); document.close(); return;
+    }
     if (j.wait) { show(wait); tick(); setTimeout(() => { if (timer && timer.stop) timer.stop(); draw(j.report); celebrate('report'); }, 9500); return; }   // the first wait, then the report
     draw(j.report);
   }
@@ -399,6 +424,6 @@
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
     const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => window.print(), 600); }   // "Download PDF" on My score
+    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => makePdf(got.data.result), 600); }   // "Download PDF" on My score
   })();
 })();
