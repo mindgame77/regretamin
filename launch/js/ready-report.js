@@ -369,7 +369,7 @@
   function renderPdf(r, o) {
     o = o || {};
     const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? '' : x, v)); };
-    const co = r.company || {}, rd = r.read || null, x = r.research || null, P = 'pdf.';
+    const co = r.company || {}, rd = r.read || null, x = r.research || null, P = 'pdfdoc.';
     const deck = r.scores && r.scores.deck != null ? Number(r.scores.deck) : null, ready = deck == null || deck >= READY;
     const stageW = String((rd && rd.stage_read !== 'Idea' && rd.stage_read) || co.stage || '').toLowerCase();
     const where = (w) => { const p = placeOf(w); return p.key === 'missing' ? t(P + 'missing') : p.n ? t(P + 'slide', { n: p.n }) : w ? esc(String(w).toLowerCase()) : t(P + 'whole'); };
