@@ -1755,6 +1755,45 @@
    "send": "Send feedback",
    "thanks": "Thank you. I read every one.",
    "fail": "That did not go through. Try again."
+  },
+  "wait": {
+   "h": "Reading your deck",
+   "line": "Ready in a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "steps": [
+    "Reading your deck, slide by slide",
+    "Listing every claim and how well it is proven",
+    "Checking the 217 points investors look at",
+    "Comparing with 80,000 deals in our database",
+    "Matching you with 5,732 investors",
+    "Reading what those investors say they look for",
+    "Writing your report"
+   ]
+  },
+  "running": {
+   "h": "Researching your raise",
+   "line": "This takes a few minutes. Keep this page open.",
+   "aria": "Progress",
+   "menu": "Researching",
+   "steps": [
+    "Pulling out what your deck says you are",
+    "Searching our database and the web for your competitors",
+    "Tracking who founded and who funded each competitor",
+    "Finding startups that tried this before",
+    "Finding firms investing in your field right now",
+    "Checking those firms against your competitors’ investors",
+    "Writing up who to pitch, who to skip, and your ask"
+   ]
+  },
+  "ready": {
+   "report": {
+    "h": "Your report is ready.",
+    "btn": "See your report"
+   },
+   "research": {
+    "h": "Your research is ready.",
+    "btn": "See your research"
+   }
   }
  }
 }

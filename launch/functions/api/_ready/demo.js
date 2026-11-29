@@ -106,6 +106,7 @@ const done = (r, firms) => ({ ...r, firms, firms_more: undefined, research: RESE
 const ready = (r) => ({ ...r, verdict: 'Ready to send.', reds: [], next: { kind: 'pitch', text: 'Next step: pitch now. Start with the first firm below.' }, scores: { deck: 8, founders: 8 } });
 
 export const DEMOS = {
+  'first-wait': { title: 'The first wait while the report is made, then "Your report is ready."', report: BASE, research: 'finished-below-8', wait: true },
   'before-research': { title: 'Before the research is bought (deck 6/10)', report: BASE, research: 'finished-below-8' },
   'finished-below-8': { title: 'Research done, deck under 8: no Pitch buttons', report: done(BASE, FIRMS_LOW) },
   'finished-8': { title: 'Research done, deck 8/10: every firm group, Pitch active', report: done(ready(BASE), FIRMS_READY) },

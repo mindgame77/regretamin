@@ -37,6 +37,8 @@
     shut: '<circle cx="9" cy="9" r="7"/><path d="M6.5 6.5l5 5M11.5 6.5l-5 5"/>',
     lock: '<rect x="3.5" y="8" width="11" height="8" rx="2"/><path d="M6 8V5.5a3 3 0 0 1 6 0V8"/>',
     talk: '<path d="M3 3.5h12v8.5H8l-4 3v-3H3z"/>',
+    bolt: '<path d="M10 1.5 3.5 10H9l-1 6.5L14.5 8H9z"/>',
+    close: '<path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/>',
   };
   const ico = (k, px, color) => `<svg aria-hidden="true" width="${px || 16}" height="${px || 16}" viewBox="0 0 18 18" fill="none" stroke="${color || 'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="rr-i">${P[k] || P.arrow}</svg>`;
 
@@ -76,6 +78,15 @@
     for (const f of list) { const t = GROUPS.includes(f.tier) ? f.tier : f.tier ? 'rest' : 'none'; if (!by.has(t)) by.set(t, []); by.get(t).push(f); }
     if (by.has('none')) return [{ tier: 'none', firms: list }];   // reports from before 28 Nov have no groups: one list, no heading
     return GROUPS.filter((t) => by.has(t)).map((t) => ({ tier: t, firms: by.get(t) }));
+  }
+
+  // ---- the waiting steps (step 2): a card with seven steps; ready.js moves them on a timer --------------------------------------
+  // Every step starts as "next"; the client marks done / now. The last one keeps pulsing until the result arrives.
+  function stepsCard(w, id) {
+    w = w || {};
+    return `<section${id ? ` id="${id}"` : ''} class="rr-card rr-stepsc" aria-label="${esc(w.h)}"><div class="rr-sh"><span class="rr-ibox">${ico('bolt', 16)}</span><h2 class="rr-h2">${esc(w.h)}</h2></div>`
+      + (w.line ? `<p class="rr-small">${esc(w.line)}</p>` : '')
+      + `<ol class="rr-steps" aria-label="${esc(w.aria || '')}">${(w.steps || []).map((st) => `<li><span class="rr-st" aria-hidden="true">${ico('check', 15)}<span class="rr-pulse"></span></span><span class="rr-body">${esc(st)}</span></li>`).join('')}</ol></section>`;
   }
 
   // ---- the page -------------------------------------------------------------------------------------------------------------
@@ -304,7 +315,7 @@
     // The one offer for the full research, until it is bought. Counts only where the report already knows them.
     const paid = !!r.research_paid;
     const offerRow = (icon, label, count) => `<li class="rr-ofr">${ico(icon, 16)}<span class="rr-body">${label}</span>${count ? `<span class="rr-num">${count}</span>` : ''}</li>`;
-    const offer = x ? '' : `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
+    const offer = x ? '' : o.running ? stepsCard(T.running, 'offer') : `<section id="offer" aria-label="${t('offer.label')}" class="rr-offer"><div class="rr-offl"><span class="rr-label rr-amb">${paid ? t('offer.paid') : t('offer.label')}</span><h2 class="rr-h2">${t('offer.h')}</h2>`
       + (paid ? '' : `<div class="rr-scn"><span class="rr-display">${COST.research}</span><span class="rr-num">${t('offer.credits')}</span></div>`)
       + `<button type="button" class="rr-btn rr-btnw" id="rd-buy"${o.canResearch === false ? ' disabled' : ''}>${paid ? t('offer.finish') : t('offer.btn', { n: COST.research })}</button><p class="rr-small rr-omsg" id="rd-rmsg" aria-live="polite">${o.paidMsg && paid ? esc(o.paidMsg) : ''}</p></div>`
       + `<ul class="rr-offr">${offerRow('people', t('offer.comp'))}${offerRow('target', t('offer.firms'), more ? t('offer.more', { n: more }) : '')}${offerRow('flag', t('offer.tried'))}${offerRow('ruler', t('offer.ask'), c.ask && c.ask.n ? t('offer.rounds', { n: c.ask.n }) : '')}</ul></section>`;
@@ -317,14 +328,14 @@
       + `<div class="rr-fb" id="rd-fb"><label for="rd-fbt" class="rr-h3">${t('closing.label')}</label><textarea id="rd-fbt" rows="4" maxlength="4000"></textarea><button type="button" class="rr-btn" id="rd-fbgo">${t('closing.send')}</button><p class="rr-small" id="rd-fbmsg" aria-live="polite"></p></div></section>`;
     sections.push(['feedback', t('menu.feedback'), '']);
 
-    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="rr-mi${locked ? ' rr-ml' : ''}"${id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? ico('lock', 14) : ''}</span></a></li>`).join('')}`
-      + (x ? '' : `<li class="rr-mu"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`) + '</ol></nav></aside>';
+    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="rr-mi${locked ? ' rr-ml' : ''}"${id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('')}`
+      + (x || o.running ? '' : `<li class="rr-mu"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`) + '</ol></nav></aside>';
 
     const body = [read, next, exc, deckSec, offer, compSec, firmsSec, askSec, triedSec, closing].filter(Boolean).join('');
     return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 
-  const API = { render, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

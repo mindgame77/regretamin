@@ -30,7 +30,7 @@ def test_the_page_asks_only_for_the_deck_linkedin_and_a_note():
     assert 'accept="application/pdf,.pdf"' in html and 'up to 20 MB' in html
     for gone in ('Stage', 'Raising', 'Based in'):
         assert gone not in html
-    assert html.count('<li><i></i>') == 7 and 'Get my report' in html
+    assert len(json.loads(read('launch', 'copy.json'))['ready_report']['wait']['steps']) == 7 and 'Get my report' in html   # the wait's seven steps are drawn from copy.json (step 2)
     js = read('launch', 'js', 'ready.js')
     assert "20 * 1024 * 1024" in js and "from('decks').upload(" in js and "fetch('/api/ready'" in js
     assert "'js/ready.js'" in read('launch', 'build.py')

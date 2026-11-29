@@ -248,3 +248,28 @@ test('"Your ask" is its own section after the firms, locked before the research'
   assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
   assert.ok(before.includes('href="#ask" class="rr-mi rr-ml"'), 'locked in the menu');
 });
+
+test('step 2: the waiting steps come from copy.json, seven each, and the running research takes the offer block\'s place', () => {
+  assert.equal(copy.wait.steps.length, 7);
+  assert.equal(copy.running.steps.length, 7);
+  for (const w of [copy.wait, copy.running]) assert.doesNotMatch(w.line, /email|close (this|the) page/i, 'the site sends no email; the page has to stay open');
+  const card = R.stepsCard(copy.running, 'offer');
+  assert.equal((card.match(/<li>/g) || []).length, 7);
+  assert.ok(card.includes('class="rr-steps"') && !/%|progress bar|<progress/i.test(card.replace('aria-label="Progress"', '')), 'no bar, no percent');
+  const html = draw('before-research', { running: true });
+  assert.ok(html.includes('id="offer" class="rr-card rr-stepsc"') && !html.includes('id="rd-buy"'), 'steps in place of the offer');
+  assert.ok(html.includes('rr-pulse rr-mdot') && !html.includes('class="rr-mu"'), 'locked menu entries pulse; no Unlock button while it runs');
+  const after = draw('finished-below-8', { running: false });
+  assert.ok(!after.includes('rr-stepsc'), 'gone once the research is in');
+});
+
+test('step 2: pop-ups and motion rules', () => {
+  assert.equal(copy.ready.report.h, 'Your report is ready.');
+  assert.equal(copy.ready.research.h, 'Your research is ready.');
+  const js = read('launch/js/ready.js'), css = read('launch/style.css');
+  assert.ok(js.includes("celebrate('report')") && js.includes("celebrate('research')"));
+  assert.ok(js.includes("'(prefers-reduced-motion: reduce)'") && js.includes('if (!still())'), 'no burst with reduced motion');
+  assert.ok(js.includes('role="dialog" aria-modal="true"') && js.includes("e.key === 'Escape'") && js.includes('back.focus('), 'focus moves into the pop-up and back');
+  assert.ok(css.includes('@media (prefers-reduced-motion:reduce){.rr-pulse'), 'no pulsing with reduced motion');
+  assert.ok(css.includes('animation:rr-pulse 1.6s ease-in-out infinite'));
+});
