@@ -345,9 +345,51 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
   assert.ok(!pdf('finished-below-8').includes('Pitch:') && !pdf('finished-below-8').includes('What to say:'), 'under 8: no Pitch, no what to say');
   const old = pdf('old-format');
   assert.ok(old.includes('Hayloft') && (old.match(/<h3>\d\. /g) || []).length === 2, 'an old report: two firms, as on the page');
+});
+
+test('Download PDF saves a .pdf file: the same document as a pdfmake definition, Letter, real text, items kept whole', () => {
+  const doc = (name) => R.pdfDoc(DEMOS[name].report, { copy, date: '2026-11-29T12:00:00Z' });
+  const flat = (n, out = []) => { if (Array.isArray(n)) n.forEach((x) => flat(x, out)); else if (n && typeof n === 'object') { out.push(n); for (const v of Object.values(n)) if (v && typeof v === 'object') flat(v, out); } return out; };
+  const text = (d) => flat(d.content).map((n) => (typeof n.text === 'string' ? n.text : '')).join(' ');
+  for (const name of Object.keys(DEMOS)) {
+    const d = doc(name);
+    assert.equal(d.pageSize, 'LETTER', name);
+    assert.deepEqual(d.pageMargins, [72, 72, 72, 72]);
+    assert.equal(d.defaultStyle.font, 'Geist');
+    assert.ok(!flat(d.content).some((n) => n.image || n.svg || n.table || n.columns), name + ': text only, one column');
+    assert.doesNotMatch(JSON.stringify(d.content), /undefined|NaN|\[object Object\]/, name);
+    assert.equal(typeof d.pageBreakBefore, 'function');
+  }
+  const f = doc('finished-8'), all = flat(f.content);
+  const lists = all.filter((n) => n.ol || n.ul);
+  assert.ok(lists.length >= 3 && lists.every((l) => (l.ol || l.ul).every((it) => it.unbreakable === true)), 'a list item never splits from its fix');
+  assert.ok(all.filter((n) => n.unbreakable && n.stack).length >= 10, 'each competitor, firm and attempt is kept whole');
+  assert.ok(all.some((n) => n.link === 'https://example.com/apply/northfield'), 'links stay links');
+  assert.ok(all.some((n) => n.font === 'GeistMono'), 'labels in Geist Mono');
+  assert.equal(f.pageBreakBefore({ headlineLevel: 1 }, []), true, 'a heading never ends a page');
+  assert.equal(f.pageBreakBefore({ headlineLevel: 1 }, [{}]), false);
+  const ft = text(f), bt = text(doc('before-research'));
+  for (const w of ['How we read your deck', '2. Then polish', '3. Keep', 'Competitors', 'Firms that fit', 'Your ask', 'Who tried this before', 'A note from Olexi']) assert.ok(ft.includes(w), 'full: ' + w);
+  assert.ok(bt.includes('1. Fix first') && bt.includes('Full research') && !bt.includes('Who tried this before'), 'report only');
+  const locked = DEMOS['finished-below-8'].report, shown = new Set(DEMOS['before-research'].report.firms.map((x) => x.name));
+  for (const x of locked.firms) if (!shown.has(x.name)) assert.ok(!bt.includes(x.name), 'locked firm in the file: ' + x.name);
+  for (const c of locked.research.competitors) assert.ok(!bt.includes(c.name), 'competitor in the file: ' + c.name);
+  assert.equal(R.pdfName(DEMOS['finished-8'].report, '2026-11-29T12:00:00Z'), 'regretamin-hayloft-2026-11-29.pdf');
+  assert.equal(R.pdfName({ company: { name: ' Ünö / Café & Co. ' } }, '2026-01-02T00:00:00Z'), 'regretamin-uno-cafe-co-2026-01-02.pdf');
+  assert.equal(R.pdfName({ company: {} }, '2026-01-02T00:00:00Z'), 'regretamin-report-2026-01-02.pdf');
   const js = read('launch/js/ready.js');
-  assert.ok(js.includes("$('rd-pdf').addEventListener('click', () => makePdf(r));") && js.includes('f.contentWindow.print()'), 'Download PDF prints the PDF document');
-  assert.ok(js.includes("setTimeout(() => makePdf(got.data.result), 600)"), 'My score\'s Download PDF too');
+  assert.ok(js.includes("$('rd-pdf').addEventListener('click', (e) => savePdf(r, e.currentTarget));"), 'Download PDF saves the file');
+  assert.ok(js.includes(".download(R.pdfName(r, now), ok)") && js.includes("const PDFLIB = '/assets/vendor/pdfmake-0.2.23.min.js'"), 'pdfmake, pinned, our own copy');
+  assert.ok(!/<script[^>]+pdfmake/.test(read('launch/pages/ready.py')) && js.includes('function loadPdfLib()'), 'loaded only when the button is pressed');
+  assert.ok(js.includes('savePdf(got.data.result'), "My score's Download PDF too");
+  assert.ok(!/fetch\([^)]*pdf/i.test(js), 'no upload of report content');
+  assert.ok(fs.existsSync(new URL('launch/assets/vendor/pdfmake-0.2.23.min.js', root)) && fs.existsSync(new URL('launch/assets/fonts/Geist-Regular.ttf', root)) && fs.existsSync(new URL('launch/assets/fonts/OFL.txt', root)));
+});
+
+test('the old report styles are gone from style.css', () => {
+  const css = read('launch/style.css');
+  for (const old of ['.rd-step', '.rd-rail', '.rd-row', '.rd-verdict', '.rd-lock', '.rd-offer', '.rd-blur', '.rd-cc', '.rd-ft', '.rd-bg', '.rd-paid', '.rd-prog', '.rd-sp', '.rd-lead']) assert.ok(!css.includes(old + '{') && !css.includes(old + ' ') && !css.includes(old + ','), old);
+  for (const kept of ['.rd-up{', '.rd-drop{', '.rd-go{', '.rd-made{display:none}']) assert.ok(css.includes(kept), kept);
 });
 
 test('every word on the page is a word: no "[object Object]" where a string was expected', () => {

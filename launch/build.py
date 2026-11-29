@@ -439,6 +439,7 @@ def main():
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
     shutil.copytree(os.path.join(HERE, 'assets', 'team'), os.path.join(OUT, 'assets', 'team'))  # the photo beside the note in the Pricing popup
+    shutil.copytree(os.path.join(HERE, 'assets', 'vendor'), os.path.join(OUT, 'assets', 'vendor'))  # pdfmake, loaded only when Download PDF is pressed
     shutil.copytree(os.path.join(HERE, 'assets', 'founders'), os.path.join(OUT, 'assets', 'founders'))  # the Founders view: shapes and where each university and company sits (tools/map/gen_founders.cjs)
     shutil.copytree(os.path.join(HERE, 'assets', 'logos'), os.path.join(OUT, 'assets', 'logos'))  # university and company logos for the Founders view; firm logos (f-<slug>.png)
     open(os.path.join(OUT, 'assets', 'logos', 'firms.json'), 'w').write(json.dumps(FLOGOS, separators=(',', ':')))  # which firms have a logo

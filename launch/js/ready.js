@@ -296,10 +296,36 @@
     sheet.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', () => close(false)));
   }
 
-  // Download PDF (step 5): the PDF is its own document (ready-report.js, renderPdf: "PDF 2 · By priority", text only, one
-  // column, Letter), printed from a hidden frame with the browser's own print box, where "Save as PDF" makes the file. Before
-  // 29 Nov the button printed the page itself with print styles. Text stays text: selectable, searchable, links work.
-  function makePdf(r) {
+  // Download PDF saves a .pdf file (PM, 29 Nov): the text-only document "PDF 2 · By priority" (ready-report.js, pdfDoc), made in
+  // the browser by pdfmake 0.2.23 (MIT; our own copy, /assets/vendor, 1.4 MB, about 570 KB compressed), loaded only when the
+  // button is pressed. Geist and Geist Mono come from /assets/fonts (the files the share card already uses) and are embedded. No server, no upload: the report
+  // already on the page is all it uses. If the tool or the fonts cannot load, the browser's print box opens on the same document.
+  const PDFLIB = '/assets/vendor/pdfmake-0.2.23.min.js', FONTS = '/assets/fonts/';
+  let pdfLib = null;
+  function loadPdfLib() {
+    if (window.pdfMake) return Promise.resolve(window.pdfMake);
+    if (!pdfLib) pdfLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = PDFLIB; s.async = true; s.onload = () => (window.pdfMake ? ok(window.pdfMake) : no(new Error('pdfmake'))); s.onerror = () => { pdfLib = null; no(new Error('pdfmake')); }; document.head.appendChild(s); });
+    return pdfLib;
+  }
+  async function savePdf(r, btn) {
+    const R = window.RegretReport;
+    if (!R || !R.pdfDoc) return printPdf(r);
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = (T.pdfdoc && T.pdfdoc.busy) || label; }
+    try {
+      const pm = await loadPdfLib();
+      const at = location.origin + FONTS;
+      pm.fonts = { Geist: { normal: at + 'Geist-Regular.ttf', bold: at + 'Geist-SemiBold.ttf', italics: at + 'Geist-Regular.ttf', bolditalics: at + 'Geist-SemiBold.ttf' },
+        GeistMono: { normal: at + 'GeistMono-Regular.ttf', bold: at + 'GeistMono-Regular.ttf', italics: at + 'GeistMono-Regular.ttf', bolditalics: at + 'GeistMono-Regular.ttf' } };
+      const now = new Date().toISOString();
+      await new Promise((ok, no) => { try { pm.createPdf(R.pdfDoc(r, { copy: T, date: now })).download(R.pdfName(r, now), ok); } catch (e) { no(e); } setTimeout(ok, 20000); });
+    } catch (e) {
+      printPdf(r);   // the print box, on the same document
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
+  }
+  function printPdf(r) {
     const R = window.RegretReport; if (!R || !R.renderPdf) return window.print();
     const html = R.renderPdf(r, { copy: T, date: new Date().toISOString() });
     const old = document.getElementById('rd-pdff'); if (old) old.remove();
@@ -329,7 +355,7 @@
       + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
     bindDeck(); bindMenu(); bindSheet();
-    $('rd-pdf').addEventListener('click', () => makePdf(r));
+    $('rd-pdf').addEventListener('click', (e) => savePdf(r, e.currentTarget));
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = T.ai_done; } catch (e) { b.textContent = T.ai_fail; } setTimeout(() => { b.textContent = T.ai; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));
     feedback();
@@ -424,6 +450,6 @@
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
     const got = await sb.from('ready_reports').select('result,status').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => makePdf(got.data.result), 600); }   // "Download PDF" on My score
+    if (got.data && got.data.result) { REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
   })();
 })();
