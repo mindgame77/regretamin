@@ -83,7 +83,7 @@ const BASE = {
   checks: { ask: { verdict: 'ok', text: null, lo: 400000, hi: 1500000, n: 36, ask: 1200000 }, stage: null },
   next: { kind: 'fix', text: 'Next step: fix these first. Then pitch the firms below.' },
   verdict: 'Fix 3 things first.',
-  scores: { deck: 6, founders: 7 },
+  scores: { deck: 4.6, founders: 7.2, dp: 1 },   // 3 red flags, an average of 6.3: inside the 4.0 to 5.0 band (score-one-decimal.md)
   special: [
     { kind: 'Earned knowledge', what: 'Founder ran a dealer service desk for nine years', where: 'Slide 2', why: 'Few founders have done the job they are automating at this scale.', score: 12 },
     { kind: 'Exclusive access', what: 'Signed pilot with a 40-store dealer group', where: 'Slide 9', why: 'A pilot of this size is rare before a first round.', score: 12 },
@@ -112,18 +112,18 @@ const BASE = {
 };
 
 const done = (r, firms) => ({ ...r, firms, firms_more: undefined, research: RESEARCH });
-const ready = (r) => ({ ...r, verdict: 'Ready to send.', reds: [], next: { kind: 'pitch', text: 'Next step: pitch now. Start with the first firm below.' }, scores: { deck: 8, founders: 8 } });
+const ready = (r) => ({ ...r, verdict: 'Ready to send.', reds: [], next: { kind: 'pitch', text: 'Next step: pitch now. Start with the first firm below.' }, scores: { deck: 8.4, founders: 8.1, dp: 1 } });
 
 export const DEMOS = {
   'first-wait': { title: 'The first wait while the report is made, then "Your report is ready."', report: BASE, research: 'finished-below-8', wait: true },
-  'before-research': { title: 'Before the research is bought (deck 6/10)', report: BASE, research: 'finished-below-8' },
+  'before-research': { title: 'Before the research is bought (deck 4.6/10)', report: BASE, research: 'finished-below-8' },
   'finished-below-8': { title: 'Research done, deck under 8: no Pitch buttons', report: done(BASE, FIRMS_LOW) },
   // 29 Nov 15:04: from a deck score of 7 the firms come in their groups with "What to say"; Pitch stays at 8. A 7.x deck has no
   // red flags (with any red flag the score stays at 7.0 or less), so it is the polish-only case.
   'finished-7': { title: 'Research done, deck 7.4/10: firm groups and What to say, no Pitch', report: done({ ...BASE, verdict: 'Ready to send.', reds: [],
     scores: { deck: 7.4, founders: 7.2, dp: 1 } }, (() => { let k = 0; return FIRMS_LOW.map((f) => (f.tier === 'aim' ? { ...f, tier: k++ === 0 ? 'best' : k <= 4 ? 'strong' : 'rest' } : f)); })()) },
-  'finished-8': { title: 'Research done, deck 8/10: every firm group, Pitch active', report: done(ready(BASE), FIRMS_READY) },
-  outstanding: { title: 'Research done, outstanding deck (9/10)', report: { ...done(ready(BASE), FIRMS_READY), scores: { deck: 9, founders: 9 },
+  'finished-8': { title: 'Research done, deck 8.4/10: every firm group, Pitch active', report: done(ready(BASE), FIRMS_READY) },
+  outstanding: { title: 'Research done, outstanding deck (9.3/10)', report: { ...done(ready(BASE), FIRMS_READY), scores: { deck: 9.3, founders: 9.1, dp: 1 },
     outstanding: { link: '/investors/?sectors=AI%20agents|Agriculture&stages=Pre-seed', latest: [{ slug: 'demo-northfield', name: 'Northfield Capital', date: '2026-11-12' }, { slug: 'demo-tillwater', name: 'Tillwater Partners', date: '2026-10-30' }] } } },
   'research-running': { title: 'Before the research, press Unlock: the research runs (waits on the steps in step 2)', report: BASE, research: 'running' },
   'not-enough-credits': { title: 'Before the research, press Unlock: not enough credits', report: BASE, research: 'out_of_credits' },

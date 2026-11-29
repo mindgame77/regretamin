@@ -416,6 +416,26 @@ test('every word on the page is a word: no "[object Object]" where a string was 
   walk(copy, '');
 });
 
+test('the deck score to one decimal: new reports "4.6", "7.0"; old reports keep their whole number', () => {
+  const html = draw('before-research');
+  assert.ok(html.includes('<span class="rr-display">4.6</span>') && html.includes('aria-label="Deck score 4.6 of 10"'));
+  const bar = html.slice(html.indexOf('class="rr-bar'), html.indexOf('</div>', html.indexOf('class="rr-bar')));
+  assert.equal((bar.match(/<i/g) || []).length, 10, 'ten segments');
+  assert.equal((bar.match(/<i class="on">/g) || []).length, 4, 'whole segments for the whole part');
+  assert.ok(bar.includes('<i class="on rr-segp" style="--f:60%">'), 'the fifth one filled in part');
+  assert.ok(html.includes('href="#next"') && R.pdfBlocks(DEMOS['before-research'].report, { copy }).blocks.some((b) => JSON.stringify(b).includes('4.6/10')), 'the PDF');
+  const seven = { ...DEMOS['finished-8'].report, scores: { deck: 7, founders: 7, dp: 1 } };
+  assert.equal(R.scoreText(seven), '7.0'); assert.ok(R.render(seven, { copy }).includes('<span class="rr-display">7.0</span>'));
+  assert.ok(!/rr-segp/.test(R.render(seven, { copy })), 'a whole score: no part-filled segment');
+  const old = draw('old-format');
+  assert.equal(R.scoreText(DEMOS['old-format'].report), '6');
+  assert.ok(old.includes('<span class="rr-display">6</span>') && !old.includes('6.0'), 'an old report: shown as it was given');
+  assert.equal((old.slice(old.indexOf('class="rr-bar')).match(/<i class="on">/g) || []).length >= 6, true);
+  assert.ok(read('launch/js/ready.js').includes("' Deck score: ' + window.RegretReport.scoreText(r) + '/10.'"), 'Copy for AI');
+  const app = read('launch/js/app.js');
+  assert.ok(app.includes('dp:result->scores->>dp') && app.includes('r.dp ? Number(r.deck).toFixed(1) : r.deck'), 'My score copes with old whole numbers and new decimals');
+});
+
 test('round 4 step 1: the page in four numbered parts, in order, each with its band', () => {
   const html = draw('finished-8');
   const parts = [...html.matchAll(/<div class="rr-part rr-part(\d)" id="part\d" data-part="\d"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">(\d)<\/span><h2 class="rr-display">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2], m[3]]);
