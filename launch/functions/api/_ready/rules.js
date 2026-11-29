@@ -46,6 +46,11 @@ export function score(n, level, stage) {
   return level === 'red' ? 11 - importance(n, 'red', stage) : 10 - importance(n, 'yellow', stage);
 }
 const TEAM_AREAS = new Set(['Founders and team', 'Virality and audience']);
+// The red flags put a ceiling on the deck score (founder, 28 Nov 2026: seven things to fix first and "6 out of 10" do not go
+// together; strengths must not cancel out deal-breakers). The average is kept and then capped. No red flags: no ceiling.
+// Any red flag keeps the deck below READY_SCORE, which matches the verdict "Fix N things first".
+export const RED_CEILING = [[7, 3], [5, 4], [3, 5], [1, 7]];   // [red flags at least, highest deck score]
+export function redCeiling(n) { for (const [min, top] of RED_CEILING) if (n >= min) return top; return 10; }
 // One number for the deck and one for the founders: the average of every point judged, each counted by how much its
 // area matters at this stage. No points about the founders means no founders score (the deck says too little).
 function overall(items, stage, teamOnly) {
@@ -103,7 +108,8 @@ export function assemble(model, firms) {
   const judged = [...reds, ...yellows, ...good, ...(lead ? [{ area: 'Founders and team', score: 10 }] : []),
     ...special.map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // the two overall scores still stop at 10
   const f = firms && typeof firms === 'object' ? firms : {};
-  const scores = { deck: overall(judged, stage, false), founders: overall(judged, stage, true) };
+  const avg = overall(judged, stage, false);
+  const scores = { deck: avg == null ? null : Math.min(avg, redCeiling(reds.length)), founders: overall(judged, stage, true) };
   const ready = scores.deck == null || scores.deck >= READY_SCORE;
   return {
     v: 2,

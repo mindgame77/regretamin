@@ -130,3 +130,9 @@ test('when the founder says where they are based, only the firms change', () => 
   assert.equal(again.firms[0].say, 'It is investing fast right now. Fix your red flags first, then go.');   // the ready-deck rule still holds
   assert.equal(again.verdict, report.verdict); assert.deepEqual(again.reds, report.reds); assert.equal(again.then[0].slug, 'big');
 });
+
+test('red flags put a ceiling on the deck score; no red flags, no ceiling', async () => {
+  const { redCeiling } = await import('./rules.js');
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 12].map(redCeiling), [10, 7, 7, 5, 5, 4, 4, 3, 3]);
+  assert.ok(redCeiling(1) < READY_SCORE);   // any red flag keeps the deck below "ready"
+});
