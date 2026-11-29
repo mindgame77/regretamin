@@ -1715,7 +1715,9 @@
   "ask": {
    "h": "Your ask",
    "none": "Your deck names no ask, so we cannot place it.",
-   "count": "{n} {what} rounds in the last 24 months with a known amount.",
+   "count": "{n} {what} rounds {when} with a known amount.",
+   "when_24": "in the last 24 months",
+   "when_60": "in the last 5 years",
    "aria": "A quarter raised less than {p25}, the middle {p50}, a quarter raised more than {p75}, the top tenth {p90}.",
    "you": "You: {ask}",
    "peers_h": "What the founders who raised {ask} or more had",

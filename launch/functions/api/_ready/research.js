@@ -294,6 +294,8 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   // round 4: each round's amount, for the dot chart on "Your ask" (kept on the report; a report without them shows the scale)
   const amts = r && o.rounds && Array.isArray(o.rounds.amounts) ? o.rounds.amounts.map(Number).filter((v) => v > 0).sort((a, b) => a - b).slice(0, 400) : [];
   if (r && amts.length >= 5) r.amounts = amts;
+  // the window the rounds come from (29 Nov 15:43): 24 months, or 60 when the last 24 hold fewer than 10; none said: 24
+  if (r && Number(o.rounds.months) === 60) r.months = 60;
   const ask = Number(co.ask_usd) > 0 ? Number(co.ask_usd) : null;
   const investors = investorTips(report && report.firms, tips, co.sector, signals);
   const nf = Array.isArray(report && report.firms) ? report.firms.length : 0;

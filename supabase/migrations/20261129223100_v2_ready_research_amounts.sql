@@ -1,6 +1,8 @@
 -- Round 4 (founder, 29 Nov 2026): "Your ask" as drawn, a dot chart of the rounds like the founder's.
 -- v2_ready_research also returns rounds.amounts: the amount of each of those rounds (USD, smallest first, at most 400). The
--- same rounds as the quartiles it already returns. Additive: every key is returned as before. Read-only.
+-- same rounds as the quartiles it already returns. When the last 24 months hold fewer than 10 such rounds, all of it comes from
+-- the last 60 months, and rounds.months says which window was used (24 or 60; founder, 29 Nov 15:43).
+-- Additive: every key is returned as before. Read-only.
 -- NOT applied to the live database before the PM review. The rest of the function is unchanged from
 -- 20261126223349_v2_ready_research_founders.sql.
 do $wrapci$
@@ -64,14 +66,24 @@ ff as (
        and a.kind = case f.fact when 'university' then 'uni' when 'past_job' then 'co' end),
 sec as (select distinct startup_id from v2_startup_sectors where is_current and industry_name = p_sector),
 anysec as (select exists (select 1 from sec) as ok),
-rr as (
-  select coalesce(d.event_id::text, 'd' || d.deal_id::text) as k, max(d.round_amount) as amt
+-- round 4 (founder, 29 Nov 15:43): the rounds like the founder's come from the last 24 months as before; when that gives fewer
+-- than 10, from the last 60 months instead (same stage, sector, USD and amount rules). One window for the count, the quartiles
+-- and the amounts; rounds.months says which.
+rr5 as (
+  select coalesce(d.event_id::text, 'd' || d.deal_id::text) as k,
+         max(d.round_amount) filter (where d.deal_date >= current_date - 730) as amt24,
+         max(d.round_amount) as amt60
   from v2_deals d cross join anysec a
-  where d.shown and d.deal_date >= current_date - 730
+  where d.shown and d.deal_date >= (current_date - interval '60 months')::date
     and d.round = (case when lower(coalesce(p_stage, '')) like 'pre%' then 'Pre-seed' else 'Seed' end)
     and d.round_amount > 0 and d.amount_currency = 'USD'
     and (not a.ok or d.startup_id in (select startup_id from sec))
-  group by 1)
+  group by 1),
+win as (select case when count(amt24) >= 10 then 24 else 60 end as months from rr5),
+rr as (
+  select r.k, case when w.months = 24 then r.amt24 else r.amt60 end as amt
+  from rr5 r cross join win w
+  where (w.months = 60 or r.amt24 is not null))
 select jsonb_build_object(
   'competitors', coalesce((
     select jsonb_agg(jsonb_build_object(
@@ -107,7 +119,8 @@ select jsonb_build_object(
       'p75', percentile_cont(0.75) within group (order by amt),
       'p90', percentile_cont(0.9) within group (order by amt),
       -- round 4: every amount, smallest first, for the dot chart on "Your ask" (at most 400; the count above stays exact)
-      'amounts', (select coalesce(jsonb_agg(x.amt order by x.amt), '[]'::jsonb) from (select amt from rr order by amt limit 400) x))
+      'amounts', (select coalesce(jsonb_agg(x.amt order by x.amt), '[]'::jsonb) from (select amt from rr order by amt limit 400) x),
+      'months', (select months from win))
     from rr),
   'stage', (case when lower(coalesce(p_stage, '')) like 'pre%' then 'Pre-seed' else 'Seed' end),
   'sector_known', (select ok from anysec))

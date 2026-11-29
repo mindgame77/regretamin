@@ -221,7 +221,7 @@
     flags('RED FLAGS (fix first):', r.reds || []); flags('IMPROVE:', r.yellows || []);
     const x = r.research;
     if (x && (x.competitors || []).length) { L.push('', 'COMPETITORS AND WHAT TO SAY ABOUT EACH:'); x.competitors.forEach((c) => L.push(`- ${c.name}: ${c.what}${c.move ? ' My answer: ' + c.move : ''}`)); }
-    if (x && x.rounds && x.rounds.line) L.push('', `MY ASK: ${x.rounds.line}`);
+    if (x && x.rounds && (x.rounds.line || x.rounds.n)) L.push('', `MY ASK: ${[window.RegretReport.askCountText(r, T), x.rounds.line || ''].filter(Boolean).join(' ')}`);
     return L.join('\n');
   }
 
