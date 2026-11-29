@@ -167,7 +167,9 @@ export function sayTo(x, stage, sector, ready = true) {
   if (Number(x.stage_pct) >= 70) out.push(`Almost only first cheques. Keep the ask at ${stage.toLowerCase()} size.`);
   if (Number(x.sector_pct) >= 40 && sector) out.push(`${sector} is its main field. Skip the basics and go deep.`);
   if (Number(x.n90) >= 5) out.push(`It is investing fast right now. ${ready ? 'Go now.' : NOT_YET}`);
-  if (!out.length) out.push(`It backed ${x.fit} ${stage.toLowerCase()} startup${Number(x.fit) === 1 ? '' : 's'} in your field in the last 12 months. Tell them why yours should be the next one.`);
+  // the same 2-year window and exact stage as every other figure about the firm (PM, 29 Nov); older answers: as before
+  const fit = x.n24_fit != null ? x.n24_fit : x.fit, when = x.n24_fit != null ? 'in the last 2 years' : 'in the last 12 months';
+  if (!out.length) out.push(`It backed ${fit} ${stage.toLowerCase()} startup${Number(fit) === 1 ? '' : 's'} in your field ${when}. Tell them why yours should be the next one.`);
   return out.slice(0, 2).join(' ');
 }
 

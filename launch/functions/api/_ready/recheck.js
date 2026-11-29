@@ -29,10 +29,11 @@ export function recheckFirms(shown, answer, report, sc) {
     reasons: [{ k: 'held', text: `Holds a competitor: ${conflicts[f.slug].join(', ')}.` }, ...(f.reasons || []).filter((x) => x.k !== 'held')] }));
   const fresh = full.firms.filter((f) => !shownSlugs.has(f.slug));
   const want = ready ? PICK.MAX_SHOWN : PICK.AIM_SHOWN;
-  const main = keep.concat(fresh.filter((f) => f.tier !== 'feedback')).slice(0, want)
+  const main = keep.concat(fresh.filter((f) => f.tier !== 'feedback' && f.tier !== 'long')).slice(0, want)
     .map((f, i) => ({ ...f, tier: !ready ? 'aim' : i === 0 ? 'best' : i < PICK.TOP ? 'strong' : 'rest' }));
   const feedback = ready ? fresh.filter((f) => f.tier === 'feedback') : [];
-  const firms = main.concat(held, feedback).map((f, i) => ({ ...f, position: i + 1 }));
+  const long = fresh.filter((f) => f.tier === 'long');   // long shots stay last, in their own group
+  const firms = main.concat(held, feedback, long).map((f, i) => ({ ...f, position: i + 1 }));
   return { firms, outstanding: full.outstanding || null, wider: !!full.wider,
     recheck: { done: true, held: held.map((f) => ({ slug: f.slug, holds: f.holds })), competitors: (answer && answer.competitors_held) || [] } };
 }
