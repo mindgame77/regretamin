@@ -72,7 +72,7 @@
       + `<td>${[u.opened ? 'opened ' + u.opened + ' firm' + (u.opened > 1 ? 's' : '') : '', u.decks ? u.decks + ' deck' + (u.decks > 1 ? 's' : '') : '', u.paid ? 'paid ' + usd(u.paid) : ''].filter(Boolean).join(', ') || 'nothing yet'}</td></tr>`);
     const decks = (r.deckrows || []).map((d) => `<tr><td>${esc(when(d.at))}</td><td>${esc(d.email)}</td><td>${esc(d.file || '')}</td><td>${esc([d.stage, d.sector].filter(Boolean).join(' · '))}</td>`
       + `<td>${d.score != null && d.score !== '' ? `<span class="sc ${scoreCls(d.score)}">${esc(d.score)}</span>` : (d.status === 'failed' ? 'failed' : '·')}</td><td>${esc(d.verdict || '')}</td><td>${d.research ? 'yes' : 'no'}</td></tr>`);
-    const inv = (r.invites || []).map((i) => `<tr><td>${esc(i.by)}</td><td>${esc(i.who)}</td><td class="n">${fmt(i.credits)}</td></tr>`);
+    const inv = (r.invites || []).map((i) => `<tr><td>${esc(i.by)}</td><td>${esc(i.who)}</td><td class="n">${fmt(i.credits)}</td><td>${esc(i.reason || '·')}</td><td>${esc(i.owner || '·')}</td></tr>`);
     const asks = (r.requests || []).map((q) => `<tr><td>${esc(q.firm)}</td><td>${esc(when(q.at))}</td><td>${esc(q.by)}</td></tr>`);
     const firms = (r.firms || []).map((f) => `<tr><td>${esc(f.firm)}</td><td class="n">${fmt(f.opens)}</td></tr>`);
     const K = r.cost;
@@ -85,8 +85,8 @@
       + `<div class="box"><h2>From visit to payment</h2><table>${fun}</table></div>`
       + `<div class="box"><h2>New registrations</h2>${table([['When'], ['Email'], ['From'], ['Invite'], ['Since']], reg, 'No new registrations in this period.')}</div>`
       + `<div class="box"><h2>New deck uploads</h2>${table([['When'], ['Email'], ['Deck'], ['Stage and field'], ['Deck score'], ['Verdict'], ['Full research']], decks, 'No decks in this period.')}</div>`
-      + `<div class="two gap"><div class="box"><h2>Registrations through an invite</h2>${table([['Invited by'], ['Who joined'], ['Credits each', 1]], inv, 'No invites yet.')}</div>`
-      + `<div class="box"><h2>Firms people asked for</h2>${table([['Firm'], ['When'], ['By whom']], asks, 'Nobody asked for a firm in this period.')}</div></div>`
+      + `<div class="box"><h2>Registrations through an invite</h2>${table([['Invited by'], ['Who joined'], ['Friend got', 1], ['Why only 10'], ["Owner's 50"]], inv, 'No invites yet.')}</div>`
+      + `<div class="box"><h2>Firms people asked for</h2>${table([['Firm'], ['When'], ['By whom']], asks, 'Nobody asked for a firm in this period.')}</div>`
       + `<div class="two"><div class="box"><h2>Most opened firms</h2>${table([['Firm'], ['Opened', 1]], firms, 'No firm opened in this period.')}</div>`
       + `<div class="box"><h2>What it cost us</h2><table><tr><td>Pitch reports made</td><td class="n">${fmt(K.reports)}</td></tr><tr><td>Full researches</td><td class="n">${fmt(K.researches)}</td></tr>`
       + `<tr><td>Model cost (tokens, without web searches)</td><td class="n">$${Number(K.model_usd || 0).toFixed(2)}</td></tr><tr><td>Revenue</td><td class="n">$${Number(K.revenue_usd || 0).toFixed(2)}</td></tr></table></div></div>`;
