@@ -1559,6 +1559,12 @@
   "ai_done": "Copied",
   "ai_fail": "Copy failed",
   "again": "Upload a new version",
+  "parts": {
+   "deck": "Your deck",
+   "landscape": "Your landscape",
+   "raise": "Your raise",
+   "feedback": "Your feedback"
+  },
   "menu": {
    "label": "Report sections",
    "read": "How we read your deck",
@@ -1719,7 +1725,8 @@
    "peers_uni": "{n}% had a founder from a top university",
    "peers_co": "{n}% had a founder from a known company",
    "peers_built": "{n}% had a founder who built a company before",
-   "todo": "What to do:"
+   "todo": "What to do:",
+   "title": "Your ask against similar rounds"
   },
   "tried": {
    "h": "Who tried this before",
