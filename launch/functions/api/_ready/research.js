@@ -14,7 +14,8 @@ const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').tri
 
 // Limits of one research (founder, 28 Nov 19:34: "lift the limits that hold the full research back"; quality before cost).
 export const SEARCHES = 25;        // the most web searches one research may run (was 8)
-export const COMPETITORS = 10;     // the most competitors kept (was 5); only real ones, no padding
+export const COMPETITORS = 10;     // the most competitors kept (was 5); only real ones, no padding. All of them exclude firms.
+export const SHOWN = { min: 5, max: 7 };   // competitors listed on the page (founder, 28 Nov 21:36): the strongest 5 to 7, never padded
 export const NAMED = 20;           // competitors the deck names, passed to the research (was 10)
 export const MAX_TOKENS = 16000;   // the longest answer (was 8000)
 export const TURNS = 10;           // how often a paused search is carried on (was 5)
@@ -26,7 +27,7 @@ export function researchPrompt() {
 You get a complete written record of the startup's pitch deck (every slide, claim and number as the deck states them), what the report found, and sometimes a note from the founder. Read the record, search the web, then answer.
 
 1. COMPETITORS: the top competitors, ${COMPETITORS} at most and only real ones (fewer is a correct answer; never pad): the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
-   For each: "name"; "website" (its domain, for example acme.com); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "your_move" (what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts below; never claim the competitor lacks something; "" when the facts give nothing); "source" (the address of a page from your search results that states the funding or describes the company).
+   For each: "name"; "website" (its domain, for example acme.com); "direct" (how directly it competes: 2 = the same buyer AND the same problem; 1 = the same buyer or the same problem, not both; 0 = adjacent, or an incumbent buyers use today); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "your_move" (what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts below; never claim the competitor lacks something; "" when the facts give nothing); "source" (the address of a page from your search results that states the funding or describes the company).
    Also "strengths": up to 3 things that make this competitor strong, as a page reports them: who its founders are and where they worked or studied, its customers or revenue, its technology, the weight of its backers. For each: "what" (16 words or fewer, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
    Also "news": up to 2 things from the last 10 years (nothing older) that a founder should know about this competitor, each with its own page: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. For each: "what" (14 words or fewer, with the year, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
 2. TRIED BEFORE: up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so.
@@ -40,7 +41,7 @@ Rules:
 - Use at most ${SEARCHES} searches.
 
 When you have finished searching, answer with ONE JSON object and nothing else, in exactly this shape:
-{"competitors":[{"name":"","website":"","what":"","raised":"","backers":[""],"strengths":[{"what":"","source":""}],"news":[{"what":"","source":""}],"your_move":"","source":""}],
+{"competitors":[{"name":"","website":"","direct":2,"what":"","raised":"","backers":[""],"strengths":[{"what":"","source":""}],"news":[{"what":"","source":""}],"your_move":"","source":""}],
 "tried_before":[{"name":"","years":"","outcome":"","what_happened":"","founders":[""],"source":""}]}`;
 }
 
@@ -136,7 +137,8 @@ export function vetted(model, seen) {
     const name = clip(c && c.name, 60), src = name ? checkSource(c.source, name, seen) : '';
     if (!name || !src || names.has(name.toLowerCase())) return null;
     names.add(name.toLowerCase());
-    return { name, site: domainOf(c.website), what: clip(c.what, 130), raised: clip(c.raised, 60),
+    const direct = [0, 1, 2].includes(Number(c.direct)) ? Number(c.direct) : 1;   // not given: counted as partly direct
+    return { name, site: domainOf(c.website), direct, what: clip(c.what, 130), raised: clip(c.raised, 60),
       backers: (Array.isArray(c.backers) ? c.backers : []).map((b) => clip(b, 50)).filter(Boolean).slice(0, 5), move: clip(c.your_move || c.you_have, 150), src,
       strong: linked(c.strengths, name, seen, 3),
       // What a founder should know about this competitor (an acquisition, a shutdown, a large round), each with its own page.
@@ -199,13 +201,33 @@ export function peersOf(p, ask, r) {
 // what's good"), 1 when a report has nothing good to show.
 export const redStep = (report) => (report && ((report.good || []).length || report.lead || (report.special || []).length) ? 2 : 1);
 
+// A round as the source writes it ("$12M Series A, 2025", "raised $850K") -> dollars; 0 when no dollar amount is written.
+export function moneyOf(text) {
+  const m = String(text || '').match(/\$\s?(\d+(?:[.,]\d+)?)\s?(k|m|mm|b|bn|thousand|million|billion)?\b/i);
+  if (!m) return 0;
+  const n = parseFloat(m[1].replace(',', '.')), u = (m[2] || '').toLowerCase();
+  return Math.round(n * (/^b/.test(u) ? 1e9 : /^m/.test(u) ? 1e6 : /^(k|t)/.test(u) ? 1e3 : 1));
+}
+
+// The competitors the page lists (founder, 28 Nov 21:36): the strongest, ordered by how directly they compete (same buyer and
+// same problem first), then by funding. Every direct one is listed up to SHOWN.max; the others only fill up to SHOWN.min.
+// Fewer real ones means fewer listed: no padding. The ones not listed still exclude firms and still name the competitor a
+// firm holds ("Holds a competitor: ...").
+export function strongest(list) {
+  const all = (Array.isArray(list) ? list : []).map((c, i) => ({ c, i }))
+    .sort((a, b) => (b.c.direct - a.c.direct) || ((b.c.funding || 0) - (a.c.funding || 0)) || (a.i - b.i)).map((x) => x.c);
+  const direct = all.filter((c) => c.direct === 2).length;
+  const n = Math.min(all.length, SHOWN.max, Math.max(SHOWN.min, direct));
+  return { shown: all.slice(0, n), more: all.length - n };
+}
+
 // Looked-up rows + our data -> what step 3 of the report draws.
 //   ours: the answer of v2_ready_research; tips: the answer of v2_ready_firm_tips for the report's firms.
 export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   const o = ours && typeof ours === 'object' ? ours : {};
   const co = (report && report.company) || {};
   const held = new Map((Array.isArray(o.competitors) ? o.competitors : []).map((c) => [String(c.asked || '').toLowerCase(), c]));
-  const competitors = rows.competitors.map((c) => {
+  const all = rows.competitors.map((c) => {
     const h = held.get(c.name.toLowerCase());
     const mine = h && h.amount > 0 && h.currency === 'USD';
     const backers = h && Array.isArray(h.backers) && h.backers.length ? { ours: true, list: h.backers.slice(0, 6).map((b) => ({ name: b.name, slug: b.slug })) } : { ours: false, list: c.backers.map((b) => ({ name: b })) };
@@ -219,8 +241,9 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
     }
     return { name: c.name, site: c.site, what: c.what, move: c.move, src: c.src, facts, strong: c.strong || [], news: c.news || [],
       raised: mine ? { ours: true, text: `${usd(Number(h.amount))} ${h.round && h.round !== 'Other' ? h.round : 'round'}`, date: h.date || null } : c.raised ? { ours: false, text: c.raised } : null,
-      backers };
+      backers, direct: c.direct == null ? 1 : c.direct, funding: mine ? Number(h.amount) : moneyOf(c.raised) };
   });
+  const { shown: competitors, more: competitorsMore } = strongest(all);
   const skip = (Array.isArray(o.skip) ? o.skip : []).map((s) => ({ slug: s.slug, name: s.name, backed: (Array.isArray(s.backed) ? s.backed : []).slice(0, 3) })).slice(0, 8);
   const stage = o.stage || co.stage || 'Seed';
   const r = o.rounds && Number(o.rounds.n) >= 5 ? { n: Number(o.rounds.n), p25: Number(o.rounds.p25), p50: Number(o.rounds.p50), p75: Number(o.rounds.p75), p90: Number(o.rounds.p90) } : null;
@@ -243,7 +266,7 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
     firms: nf ? `${nf} firm${nf === 1 ? '' : 's'} that fit you: why we suggest each one, what to say, and how to get in.` : k ? `${k} firm${k === 1 ? '' : 's'} we list already hold${k === 1 ? 's' : ''} one of your competitors.` : '',
     tried: t ? `${t} compan${t === 1 ? 'y' : 'ies'} tried this before you.` : '',
   };
-  return { v: 2, at: (meta && meta.at) || null, competitors, investors, skip, tried: rows.tried, now, todo,
+  return { v: 2, at: (meta && meta.at) || null, competitors, competitors_more: competitorsMore, investors, skip, tried: rows.tried, now, todo,
     rounds: r ? { ...r, ask, stage, sector: o.sector_known ? co.sector || null : null, line: askLine(ask, r), peers: r && ask ? peersOf(peers, ask, r) : null } : null,
     stage, sector: co.sector || null,
     searches: (meta && meta.searches) || 0, model: (meta && meta.model) || null, tokens_in: (meta && meta.tokens_in) || null, tokens_out: (meta && meta.tokens_out) || null,
