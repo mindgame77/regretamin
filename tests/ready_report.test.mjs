@@ -55,7 +55,8 @@ test('firm groups in order; a group shows only when it has firms', () => {
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.ok(!html.includes('Who to aim at once this is fixed'));
   const low = draw('finished-below-8');
-  assert.ok(low.includes('Who to aim at once this is fixed') && !low.includes('>Best match<') && !low.includes('Knows your sector, not buying now'));
+  assert.ok(low.includes('class="rr-firm"') || low.includes('rr-card rr-firm'), 'the firms still show under the section title');
+  assert.ok(!low.includes('Who to aim at once this is fixed') && !low.includes('>Best match<') && !low.includes('Knows your sector, not buying now'));
 });
 
 test('Pitch: none below a deck score of 8, never on the last three groups', () => {
@@ -99,7 +100,7 @@ test('slide map: Whole deck first, Not in deck last, one-slide items on their sl
 test('old reports still open: what is there shows, the rest is left out cleanly', () => {
   for (const name of ['old-format', 'old-format-research']) {
     const html = draw(name);
-    assert.ok(!html.includes('id="read"') || html.includes('Hayloft'));
+    assert.ok(!html.includes('id="read"') || html.includes('How we read your deck'));
     assert.ok(!html.includes('id="exceptional"') || html.includes('Lead with this'));
     assert.ok(html.includes('deals in the last 12 months'), name);
   }
@@ -143,4 +144,43 @@ test('phone: nothing scrolls sideways but the strip (CSS rules)', () => {
   assert.ok(css.includes('.rr-strip{display:flex;gap:12px;overflow-x:auto'));
   assert.ok(css.includes('.rr-sheet td::before{content:attr(data-label)'));
   assert.equal((css.slice(css.indexOf('The raise report, redesigned')).match(/overflow-x:auto/g) || []).length, 1);
+});
+
+test('founder notes 29 Nov: no subtitles, count sentences or header line anywhere', () => {
+  for (const name of Object.keys(DEMOS)) {
+    const rep = DEMOS[name].report, html = draw(name), flat = text(html).replace(/\s+/g, ' ');
+    for (const line of Object.values((rep.research && rep.research.now) || {})) assert.ok(!flat.includes(line), name + ': subtitle from the research: ' + line);
+    for (const gone of ['Then pitch.', 'Who to aim at once this is fixed', 'Firms picked for your stage and field', 'Fewer than five firms match', 'companies an investor will compare you with', 'startups tried this before']) assert.ok(!flat.includes(gone), name + ': ' + gone);
+    const co = rep.company || {};
+    assert.ok(!flat.includes([co.name, String(co.stage || '').toLowerCase(), co.sector, co.based_in].filter(Boolean).join(' · ')), name + ': company line under the title');
+  }
+  assert.match(text(draw('finished-below-8')), /Fix \d+ things first\./);
+  for (const n of Object.keys(DEMOS)) { const rep = DEMOS[n].report, h1 = (draw(n).match(/<h1 class="rr-display">([^<]*)<\/h1>/) || [])[1]; if (rep.next && rep.next.kind) continue; assert.equal(h1, rep.verdict, n + ': the headline is the verdict, nothing added'); }
+  for (const w of ['firms.groups.aim', 'wider_note']) assert.ok(!JSON.stringify(copy).includes(w), w);
+  assert.ok(!copy.next.fix && !copy.firms.groups.aim && !copy.firms.wider_note, 'strings nothing uses are out of copy.json');
+});
+
+test('links built from report data: only http and https become a link, the rest is plain text', () => {
+  const bad = ['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:x', 'mailto:a@b.c', 'file:///etc/passwd', 'ftp://x.example/a'];
+  for (const u of bad) {
+    const rep = structuredClone(DEMOS['finished-8'].report);
+    rep.firms.forEach((f) => { f.apply = u; }); (rep.research.investors || []).forEach((f) => { f.apply = u; });
+    rep.research.competitors.forEach((c) => { c.src = u; }); rep.research.tried.forEach((c) => { c.src = u; });
+    const html = R.render(rep, { copy });
+    const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+    for (const h of hrefs) assert.doesNotMatch(h, /^(javascript|data|vbscript|mailto|file|ftp):/i, JSON.stringify(u) + ' became ' + h);
+    assert.ok(!html.includes('>Pitch<'), 'no Pitch button on an unsafe address: ' + JSON.stringify(u));
+    assert.ok(html.includes('>Source<') || html.includes('Source'), 'the label stays as text');
+    const out = structuredClone(DEMOS['outstanding'].report); out.outstanding.link = u;
+    const oh = R.render(out, { copy });
+    assert.ok(![...oh.matchAll(/href="([^"]*)"/g)].some((m) => /^(javascript|data|vbscript|mailto|file|ftp):/i.test(m[1])), 'outstanding link ' + JSON.stringify(u));
+    assert.ok(oh.includes('See every firm at your stage in your sectors'), 'its words stay as text');
+  }
+  const good = structuredClone(DEMOS['finished-8'].report); good.firms.forEach((f) => { f.apply = 'https://vc.example/apply?x=1&y=2'; });
+  const gh = R.render(good, { copy });
+  assert.ok(gh.includes('href="https://vc.example/apply?x=1&amp;y=2"') && gh.includes('>Pitch<'), 'https stays a link, escaped');
+  const out = R.render(DEMOS['outstanding'].report, { copy });
+  assert.ok(/href="https?:\/\/[^"]+\/investors\/\?sectors=/.test(out), 'our own /investors/ path still links');
+  const http = structuredClone(DEMOS['finished-8'].report); http.research.competitors[0].src = 'http://old.example/page';
+  assert.ok(R.render(http, { copy }).includes('href="http://old.example/page"'), 'http is allowed');
 });

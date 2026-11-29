@@ -1584,7 +1584,6 @@
    "note": "Wrong? Tell us in the comment when you submit again."
   },
   "next": {
-   "fix": "{verdict} Then pitch.",
    "pitch": "Ready to pitch.",
    "not_vc": "A VC is not your next step yet.",
    "not_vc_line": "Build the product or win first users, then come back.",
@@ -1646,7 +1645,6 @@
     "best": "Best match",
     "strong": "Strong targets",
     "rest": "Also a fit",
-    "aim": "Who to aim at once this is fixed",
     "feedback": "Knows your sector, not buying now",
     "long": "Long shots",
     "held": "Holds a competitor"
@@ -1680,7 +1678,6 @@
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
-   "wider_note": "Fewer than five firms match your exact sectors, so the list is filled from your broad field.",
    "outstanding": "Your deck is outstanding. You can approach any active firm in your field.",
    "outstanding_link": "See every firm at your stage in your sectors",
    "outstanding_latest": "The latest to invest there:",
