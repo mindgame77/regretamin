@@ -239,22 +239,37 @@
     });
   }
 
-  // The deck strip: tiles pick the slide shown below; the arrows scroll the strip; the panel's own buttons step through.
+  // The deck strip: a tile picks the slide shown in the card below; the side arrows pick the previous / next slide (round 4,
+  // 29 Nov), disabled at the ends. The strip scrolls only as far as needed to keep the chosen tile in view; the page does not move.
+  function keepInView(strip, li, smooth) {
+    const l = li.offsetLeft - strip.offsetLeft, r = l + li.offsetWidth, pad = 8;
+    let to = null;
+    if (l - pad < strip.scrollLeft) to = l - pad; else if (r + pad > strip.scrollLeft + strip.clientWidth) to = r + pad - strip.clientWidth;
+    if (to == null) return;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollTo({ left: Math.max(0, to), behavior: smooth && !still ? 'smooth' : 'auto' });
+  }
   function pickTile(key, focus) {
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.findIndex((b) => b.dataset.tile === key); if (i < 0) return;
     for (const p of res.querySelectorAll('[data-panel]')) p.hidden = p.dataset.panel !== key;
-    for (const b of res.querySelectorAll('.rr-tile')) { const on = b.dataset.tile === key; b.setAttribute('aria-pressed', String(on)); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
-    if (focus) { const tl = res.querySelector(`.rr-tile[data-tile="${CSS.escape(key)}"]`); if (tl) tl.focus({ preventScroll: true }); }
+    tiles.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    res.querySelectorAll('[data-step]').forEach((b) => { b.disabled = Number(b.dataset.step) < 0 ? i === 0 : i === tiles.length - 1; });
+    keepInView(strip, tiles[i].parentNode, true);
+    if (focus) tiles[i].focus({ preventScroll: true });
   }
   function bindDeck() {
-    res.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile, !b.classList.contains('rr-tile'))));
-    const strip = res.querySelector('.rr-strip');
-    const sel = strip && strip.querySelector('[aria-pressed="true"]');   // the open slide is in view in the strip (the page itself does not move)
-    if (sel) strip.scrollLeft = Math.max(0, sel.parentNode.offsetLeft - strip.offsetLeft - 8);
-    res.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => strip && strip.scrollBy({ left: Number(b.dataset.scroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
-    if (strip) strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = () => Array.from(strip.querySelectorAll('.rr-tile'));
+    const at = () => tiles().findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    tiles().forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile)));
+    res.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { const ts = tiles(), n = ts[at() + Number(b.dataset.step)]; if (n) pickTile(n.dataset.tile); }));
+    const sel = strip.querySelector('[aria-pressed="true"]');
+    if (sel) keepInView(strip, sel.parentNode, false);
+    strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.indexOf(document.activeElement); if (i < 0) return;
-      const n = tiles[Math.max(0, Math.min(tiles.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); n.focus(); pickTile(n.dataset.tile);
+      const ts = tiles(), i = ts.indexOf(document.activeElement); if (i < 0) return;
+      const n = ts[Math.max(0, Math.min(ts.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); pickTile(n.dataset.tile, true);
     });
   }
   // The left menu marks the section on screen.

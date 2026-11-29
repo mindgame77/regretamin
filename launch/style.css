@@ -2168,10 +2168,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-tn{position:absolute;left:8px;top:6px;color:var(--ink)}
 .rr-ph{position:absolute;left:12px;right:28px;bottom:12px;display:flex;flex-direction:column;gap:5px}.rr-ph i{height:5px;border-radius:3px;background:rgba(16,32,28,.12)}.rr-ph i+i{width:60%}
 .rr-tc{display:flex;gap:10px;min-height:18px}.rr-cnt{display:inline-flex;align-items:center;color:var(--ink2)}.rr-cnt .rr-dot{margin-right:4px}
-.rr-panel{border:2px solid var(--ink);display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:24px}
-.rr-pleft{display:flex;flex-direction:column;gap:12px}
-.rr-panel>.rr-pleft>.rr-shot{aspect-ratio:16/10;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink2)}
-.rr-pright{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rr-panel{border:2px solid var(--ink);display:flex;flex-direction:column;gap:12px}
 .rr-items{display:flex;flex-direction:column;gap:12px}
 .rr-item{padding:16px;gap:10px}.rr-what{display:flex;align-items:baseline}
 .rr-fix{display:flex;gap:8px;align-items:flex-start}.rr-fix svg{margin-top:4px}
@@ -2233,16 +2230,15 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-fb textarea{width:100%;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;background:#fff;color:var(--ink);resize:vertical}
 @media (max-width:1000px){.rr-main{grid-template-columns:minmax(0,1fr);gap:24px}.rr-aside{display:none}}
 @media (max-width:700px){.rr-display{font-size:36px}.rr-h2{font-size:24px}.rr-content{gap:40px}
-  .rr-panel{grid-template-columns:minmax(0,1fr)}.rr-panel>.rr-pleft>.rr-shot{display:none}
   .rr-offer{grid-template-columns:minmax(0,1fr);padding:22px}.rr-exc{padding:18px}
   .rr-sheet,.rr-sheet tbody,.rr-sheet tr,.rr-sheet th,.rr-sheet td{display:block;width:auto!important}
   .rr-sheet thead{display:none}.rr-sheet tr{border-top:1px solid var(--line)}.rr-sheet tr:first-child{border-top:0}
   .rr-sheet th,.rr-sheet td{border-top:0;padding:8px 16px}.rr-sheet th{padding-top:16px}.rr-sheet td:last-child{padding-bottom:16px}
   .rr-sheet td::before{content:attr(data-label);display:block;font:500 12px/1.4 'Geist Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:4px}
   .rr-sheet td:empty{display:none}.rr-ans{background:none}
-  .rr-stripw .rr-btni{display:none}.rr-note{flex-direction:column}.rr-acts .rr-btn{flex:1 1 auto}}
-@media print{.rr-aside,.rr-acts,.rr-stripw,.rr-pleft .rr-row1,.rr-offer,.rr-lockc,.rr-fb,.rr-where{display:none!important}
-  .rr-main{display:block}.rr-page [data-panel][hidden]{display:grid!important}.rr-page .rr-pempty[data-panel]{display:none!important}.rr-pleft>.rr-shot{max-height:120px}.rr-panel{border-width:1px;margin-bottom:12px;break-inside:avoid}
+  .rr-note{flex-direction:column}.rr-acts .rr-btn{flex:1 1 auto}}
+@media print{.rr-aside,.rr-acts,.rr-stripw,.rr-offer,.rr-lockc,.rr-fb,.rr-where{display:none!important}
+  .rr-main{display:block}.rr-page [data-panel][hidden]{display:flex!important}.rr-page .rr-pempty[data-panel]{display:none!important}.rr-panel{border-width:1px;margin-bottom:12px;break-inside:avoid}
   .rr-card,.rr-do,.rr-lead{break-inside:avoid}.rr-content{gap:28px}.rr-exc,.rr-do,.rr-lead{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .rr-page nav{display:block;padding:0;border:0}.rr-page nav.rr-acts{display:flex}
 /* Step 2: the waiting steps, the pulsing dot, the ready pop-up and its burst (Round 3, 1a-1e and 3). */
@@ -2311,3 +2307,9 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-part4 .rr-close{border-color:#fff;padding:28px}
 @media (max-width:700px){.rr-part{padding:6px 6px 18px}.rr-bandp{padding:20px}.rr-pbody{padding:18px 8px 0;gap:20px}.rr-part4 .rr-close{padding:20px}}
 @media print{.rr-part{background:none!important;padding:0}.rr-bandp{background:none;padding:0 0 8px;border-bottom:2px solid var(--ink);border-radius:0}.rr-bandp .rr-display{color:var(--ink)}.rr-pbody{padding:12px 0 0}}
+/* Round 4, step 2: slide tiles lift on hover (no lift with reduced motion); the side arrows are disabled at the ends. */
+.rr-tile .rr-shot{transition:transform .15s ease,box-shadow .15s ease}
+.rr-tile:hover .rr-shot{transform:translateY(-3px);outline:1px solid var(--ink);outline-offset:-1px;box-shadow:0 6px 16px rgba(16,32,28,.12)}
+.rr-tile[aria-pressed=true]:hover .rr-shot{outline-width:3px}
+.rr-stripw .rr-btni:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){.rr-tile .rr-shot{transition:none}.rr-tile:hover .rr-shot{transform:none}}

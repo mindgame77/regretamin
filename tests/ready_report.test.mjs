@@ -37,7 +37,7 @@ test('before the research: locked parts show at most a count, and no locked name
   assert.equal((html.match(/id="offer"/g) || []).length, 1);
   assert.ok(html.includes('4 more firms that fit'), 'the count of locked firms');
   assert.ok(html.indexOf('id="offer"') < html.indexOf('id="comp"'), 'the offer sits above the locked competitors');
-  assert.ok(html.includes('rr-ml'), 'locked menu items');
+  assert.ok(!html.includes('rr-ml') && html.includes('href="#comp" class="rr-mi"'), 'locked sections are flat menu entries, no lock (round 4)');
   assert.ok(html.includes('Unlock · 15 credits'));
 });
 
@@ -114,7 +114,7 @@ test('old reports still open: what is there shows, the rest is left out cleanly'
 test('the closing note and the feedback box are there, with labels', () => {
   const html = draw('finished-8');
   assert.ok(html.includes('<label for="rd-fbt"') && html.includes('id="rd-fbgo"'));
-  assert.ok(/aria-label="Scroll the slides left"|aria-label="[^"]+" data-scroll|data-scroll="-1" aria-label="/.test(html), 'icon buttons have labels');
+  assert.ok(/data-step="-1" aria-label="Previous slide"/.test(html) && /data-step="1" aria-label="Next slide"/.test(html), 'icon buttons have labels');
   for (const m of html.matchAll(/<button[^>]*class="[^"]*rr-btni[^"]*"[^>]*>/g)) assert.match(m[0], /aria-label="[^"]+"/);
 });
 
@@ -248,7 +248,7 @@ test('"Your ask" is a card in Part 3 after the firms, with the drawn title and t
   assert.ok(!a2.slice(0, a2.indexOf('</section>')).includes('rr-do'), 'and no action bar either');
   const before = draw('before-research'), a3 = before.slice(before.indexOf('id="ask"'), before.indexOf('</section>', before.indexOf('id="ask"')));
   assert.ok(a3.includes('Locked') && a3.includes('rr-lockc') && !a3.includes('rr-scale'));
-  assert.ok(before.includes('href="#ask" class="rr-mi rr-ml"'), 'locked in the menu');
+  assert.ok(before.includes('href="#ask" class="rr-mi"'), 'in the flat menu');
 });
 
 test('step 2: the waiting steps come from copy.json, seven each, and the running research takes the offer block\'s place', () => {
@@ -420,11 +420,36 @@ test('round 4 step 1: the page in four numbered parts, in order, each with its b
   const bar = p3.lastIndexOf('class="rr-do"');
   assert.ok(bar > p3.indexOf('id="ask"') && (p3.match(/class="rr-do"/g) || []).length === 1, 'one Do this next bar, at the end of Part 3, after Your ask');
   assert.ok(html.includes('<section id="read" aria-label="How we read your deck" class="rr-card">'), 'How we read your deck: a white card');
-  assert.ok(html.includes('<section id="feedback" aria-label="Give us feedback" class="rr-card rr-close">'));
+  assert.ok(html.includes('<section id="feedback" aria-label="Your feedback" class="rr-card rr-close">'));
   const css = read('launch/style.css');
   assert.ok(css.includes('.rr-part1{background:var(--surf)}.rr-part2{background:var(--noteb)}.rr-part3{background:var(--revb)}.rr-part4{background:var(--clrb)}'), 'the site\'s own colours');
   assert.ok(css.includes('.rr-fb #rd-fbgo{align-self:flex-end}'), 'Send feedback on the right');
   for (const t2 of ['parts.deck', 'parts.landscape', 'parts.raise', 'parts.feedback', 'ask.title']) { const [a, b] = t2.split('.'); assert.ok(typeof copy[a][b] === 'string', t2); }
   const low = draw('finished-below-8');
   assert.equal((low.match(/class="rr-bandp"/g) || []).length, 4);
+});
+
+test('round 4 step 2: the flat menu and the slide area as drawn', () => {
+  const html = draw('finished-8');
+  const menu = html.slice(html.indexOf('<ol class="rr-menu">'), html.indexOf('</ol>', html.indexOf('<ol class="rr-menu">')));
+  const labels = [...menu.matchAll(/<a href="#([a-z]+)" class="rr-mi"[^>]*><span>([^<]+)<\/span>/g)].map((m) => m[1] + ':' + m[2].replace('&#39;', "'").replace(/&rsquo;|’/, "'"));
+  assert.deepEqual(labels.map((l) => l.split(':')[0]), ['read', 'next', 'exceptional', 'deck', 'comp', 'tried', 'firms', 'ask', 'feedback']);
+  assert.equal(copy.menu.next, 'Score'); assert.equal(copy.menu.deck, 'Your deck, slide by slide'); assert.equal(copy.menu.feedback, 'Your feedback');
+  assert.ok(!/rr-num|rr-ml|<svg/.test(menu), 'no counts, no locks');
+  const sheet = html.slice(html.indexOf('<ol class="rr-bmenu">'), html.indexOf('</ol>', html.indexOf('<ol class="rr-bmenu">')));
+  assert.deepEqual([...sheet.matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]), labels.map((l) => l.split(':')[0]), 'the sheet is the same list');
+  // slide area: opens on Whole deck; no preview, no ← → buttons, no "exceptional on this slide" link
+  assert.ok(/data-tile="whole" aria-pressed="true"/.test(html), 'opens on Whole deck');
+  assert.ok(/data-panel="whole"[^>]*>/.test(html) && !/data-panel="whole"[^>]*hidden/.test(html));
+  assert.ok(!html.includes('rr-pleft') && !html.includes('rr-pright') && !html.includes('href="#exceptional">'), 'nothing the frame does not have');
+  assert.ok(/data-step="-1"[^>]* disabled/.test(html) && !/data-step="1"[^>]* disabled/.test(html), 'left arrow disabled on the first tile');
+  assert.ok(!html.includes('data-scroll'), 'the arrows choose slides, they do not scroll');
+  const css = read('launch/style.css');
+  assert.ok(css.includes('.rr-tile:hover .rr-shot{transform:translateY(-3px)') && /prefers-reduced-motion:reduce\)\{\.rr-tile \.rr-shot\{transition:none\}\.rr-tile:hover \.rr-shot\{transform:none\}/.test(css), 'hover lift, none with reduced motion');
+  // an empty slide
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  const one = R.render(r, { copy });
+  assert.ok(one.includes(copy.deck.none) || R.slideMap(r).every((tl) => tl.red.length + tl.amber.length + tl.good.length), 'empty slides say nothing to change');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("res.querySelectorAll('[data-step]')") && js.includes('keepInView'), 'the side arrows pick the previous / next slide and keep it in view');
 });

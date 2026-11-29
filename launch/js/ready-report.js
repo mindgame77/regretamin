@@ -108,7 +108,7 @@
     const ext = (u, label, cls) => { const h = safeUrl(u); return h ? `<a class="${cls || 'rr-link'}" target="_blank" rel="noopener nofollow" href="${esc(h)}">${esc(label)}<span aria-hidden="true"> ↗</span></a>` : esc(label); };
     const firmLink = (f, cls) => `<a class="${cls || 'rr-link'}" target="_blank" rel="noopener" href="/vc/${encodeURIComponent(f.slug)}/">${esc(f.name)}</a>`;
     const initials = (s) => esc(String(s || '?').replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?');
-    const sections = [];   // [id, menu label, menu count or '', locked]
+    const sections = [];   // [id, menu label, '', locked]
 
     // Header
     const header = `<header class="rr-top"><div class="rr-topl"><span class="rr-h3">${t('title')}</span></div>`
@@ -142,7 +142,7 @@
       + `<div class="rr-counts">${reds.length ? `<span class="rr-small">${dot('r')}${t('next.reds', { n: reds.length })}</span>` : ''}${yel.length ? `<span class="rr-small">${dot('a')}${t('next.polish', { n: yel.length })}</span>` : ''}${good.length ? `<span class="rr-small">${dot('g')}${t('next.strengths', { n: good.length })}</span>` : ''}</div>${notes}</div>`
       + (deck != null ? `<div class="rr-score"><div class="rr-scn"><span class="rr-display">${deck}</span><span class="rr-num">${t('next.score')}</span></div><div class="rr-bar rr-s${segc}" role="img" aria-label="${t('next.score_aria', { n: deck })}">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(10, deck)))}${'<i></i>'.repeat(10 - Math.max(0, Math.min(10, deck)))}</div></div>` : '')
       + '</section>';
-    sections.push(['next', t('menu.next'), deck != null ? deck + '/10' : '']);
+    sections.push(['next', t('menu.next'), '']);
 
     // What's exceptional about you: the 12/10 things and "Lead with this"
     const special = r.special || [], lead = r.lead;
@@ -153,14 +153,14 @@
       + (lead ? `<div class="rr-lead">${ico('star', 20, '#FFFFFF')}<div class="rr-leadt"><span class="rr-label rr-lgrn">${t('exceptional.lead')}${lead.where ? ' · ' + esc(String(lead.where).toLowerCase()) : ''}</span><p class="rr-h3">${esc(lead.text)}</p></div>`
         + (placeOf(lead.where).n && placeOf(lead.where).n !== 1 ? `<span class="rr-body rr-b5">${t('exceptional.move')}</span>` : '') + '</div>' : '')
       + '</section>' : '';
-    if (exc) sections.push(['exceptional', t('menu.exceptional'), String(special.length + (lead ? 1 : 0))]);
+    if (exc) sections.push(['exceptional', t('menu.exceptional'), '']);
 
     // The deck, slide by slide
     const tiles = slideMap(r);
     const tileName = (tl) => (tl.key === 'whole' ? t('deck.whole') : tl.key === 'missing' ? t('deck.missing') : String(tl.n));
     const worst = (tl) => (tl.red.length ? 'r' : tl.amber.length ? 'a' : tl.good.length ? 'g' : 'n');
     const counts = (tl) => [['r', tl.red.length], ['a', tl.amber.length], ['g', tl.good.length]].filter((p) => p[1]).map((p) => `<span class="rr-num rr-cnt">${dot(p[0])}${p[1]}</span>`).join('');
-    const firstOpen = tiles.find((tl) => tl.red.length) || tiles.find((tl) => tl.amber.length) || tiles.find((tl) => tl.good.length) || tiles[0];
+    const firstOpen = tiles.find((tl) => tl.key === 'whole') || tiles[0];   // the page opens on "Whole deck" (round 4, answer 5)
     const card = (it, kind) => `<li class="rr-card rr-item"><div class="rr-row1 rr-wrap"><p class="rr-h3 rr-what">${dot(kind === 'red' ? 'r' : 'a')}${esc(it.what)}</p>`
       + (it.by ? `<span class="rr-tag${it.by === 'proof' ? ' rr-tink' : ''}">${ico(it.by === 'proof' ? 'hammer' : 'pencil', 13)}${it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')}</span>` : '') + '</div>'
       + (it.fix ? `<p class="rr-body rr-fix">${ico('arrow', 16)}<span>${esc(it.fix)}</span></p>` : '')
@@ -168,24 +168,21 @@
       + (placeOf(it.where).key === 'whole' && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
-    const panel = (tl, i) => {
-      const prev = tiles[i - 1], nxt = tiles[i + 1];
-      const nav = (tt, dir) => (tt ? `<button type="button" class="rr-btn rr-btn2" data-tile="${esc(tt.key)}">${dir < 0 ? '← ' + esc(tileName(tt)) : esc(tileName(tt)) + ' →'}</button>` : '<span></span>');
+    // Under the strip: one card with the chosen slide's items only. No preview, no buttons, no heading (round 4, frame B).
+    const panel = (tl) => {
       const empty = !tl.red.length && !tl.amber.length && !tl.good.length;
-      return `<div class="rr-card rr-panel${empty && !tl.exc ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
-        + `<div class="rr-pleft"><div class="rr-shot rr-shot-${worst(tl)}" aria-hidden="true"><span class="rr-h2">${esc(tileName(tl))}</span></div><div class="rr-row1">${nav(prev, -1)}${nav(nxt, 1)}</div></div>`
-        + `<div class="rr-pright">${tl.exc ? `<a class="rr-link" href="#exceptional">${t('deck.exc_on', { n: tl.exc })}</a>` : ''}`
+      return `<div class="rr-card rr-panel${empty ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
         + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red')).join('')}${tl.amber.map((it) => card(it, 'amber')).join('')}</ul>` : '')
-        + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div></div>';
+        + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div>';
     };
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
-      + `<div class="rr-stripw"><button type="button" class="rr-btn rr-btn2 rr-btni" data-scroll="-1" aria-label="${t('deck.left')}">${ico('back', 16)}</button>`
+      + `<div class="rr-stripw"><button type="button" class="rr-btn rr-btn2 rr-btni" data-step="-1" aria-label="${t('deck.prev')}"${tiles[0] === firstOpen ? ' disabled' : ''}>${ico('back', 16)}</button>`
       + `<ul class="rr-strip" aria-label="${t('deck.strip')}">${tiles.map((tl) => `<li><button type="button" class="rr-tile" data-tile="${esc(tl.key)}" aria-pressed="${tl === firstOpen}" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}">`
         + `<span class="rr-shot rr-shot-${worst(tl)}${tl.key === 'missing' ? ' rr-miss' : ''}"><span class="rr-num rr-tn">${esc(tileName(tl))}</span>${tl.key === 'missing' ? '' : '<span class="rr-ph" aria-hidden="true"><i></i><i></i></span>'}</span>`
         + `<span class="rr-tc">${counts(tl)}</span></button></li>`).join('')}</ul>`
-      + `<button type="button" class="rr-btn rr-btn2 rr-btni" data-scroll="1" aria-label="${t('deck.right')}">${ico('arrow', 16)}</button></div>`
+      + `<button type="button" class="rr-btn rr-btn2 rr-btni" data-step="1" aria-label="${t('deck.next')}"${tiles[tiles.length - 1] === firstOpen ? ' disabled' : ''}>${ico('arrow', 16)}</button></div>`
       + tiles.map(panel).join('') + '</section>' : '';
-    if (deckSec) sections.push(['deck', t('menu.deck'), String(tiles.filter((tl) => tl.n).length || '')]);
+    if (deckSec) sections.push(['deck', t('menu.deck'), '']);
 
     // The firms: the first 2 come with the report; the others, why each fits and the ask come with the full research.
     const firms = r.firms || [];
@@ -286,8 +283,7 @@
     const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${head('target', t('firms.h'))}${o.where || ''}`
       + (shown.length ? groupHtml : x ? '' : `<p class="rr-small">${t('firms.none')}</p>`) + few
       + outst + firmsLocked + thenCard + skipCard + '</section>';
-    const nFirms = shown.filter((f) => f.tier !== 'held').length;
-    sections.push(['firms', t('menu.firms'), x ? String(nFirms) : t('menu.free', { n: nFirms }), !x]);
+    sections.push(['firms', t('menu.firms'), '', !x]);
     const askSec = x ? (rr ? `<section id="ask" aria-label="${t('ask.title')}" class="rr-card rr-ask">${askBody}</section>` : '')
       : `<section id="ask" aria-label="${t('ask.h')}" class="rr-sec">${head('ruler', t('ask.h'), { locked: true })}${lockCard(t('locked.ask'))}</section>`;
     if (askSec) sections.push(['ask', t('menu.ask'), '', !x]);
@@ -311,7 +307,7 @@
         + `<th scope="col" class="rr-label" style="width:18%">${t('comp.news')}</th><th scope="col" class="rr-label" style="width:14%">${t('comp.backed')}</th><th scope="col" class="rr-label" style="width:20%">${t('comp.answer')}</th></tr></thead><tbody>${comp.map(compRow).join('')}</tbody></table></div>`
         : `<div class="rr-card rr-empty">${ico('people', 20)}<p class="rr-h3">${t('comp.none')}</p><p class="rr-small">${t('comp.none_line')}</p></div>`) + doThis(nowLine('competitors') || (comp.length ? '' : t('comp.none_todo'))) + '</section>'
       : `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'), { locked: true })}${lockCard(t('locked.comp'))}</section>`;
-    sections.splice(sections.findIndex((s) => s[0] === 'firms'), 0, ['comp', t('menu.comp'), x ? String(comp.length) : '', !x]);
+    sections.splice(sections.findIndex((s) => s[0] === 'firms'), 0, ['comp', t('menu.comp'), '', !x]);
 
     const tried = (x && x.tried) || [];
     const OUT = { Acquired: ['acq', ''], 'Changed direction': ['turn', ' rr-tamb'], 'Shut down': ['shut', ' rr-tred'] };
@@ -323,7 +319,7 @@
         + `<div class="rr-card"><h3 class="rr-h3">${t('tried.ask_h')}</h3><ol>${((T.tried && T.tried.q) || []).map((q, i) => `<li class="rr-line"><span class="rr-num rr-ink">${i + 1}</span><span class="rr-body">${esc(q)}</span></li>`).join('')}</ol></div>`
         : `<div class="rr-card rr-empty">${ico('flag', 20)}<p class="rr-h3">${t('tried.none')}</p><p class="rr-small">${t('tried.none_line')}</p></div>`) + doThis(nowLine('tried')) + '</section>'
       : `<section id="tried" aria-label="${t('tried.h')}" class="rr-sec">${head('flag', t('tried.h'), { locked: true })}${lockCard(t('locked.tried'))}</section>`;
-    sections.push(['tried', t('menu.tried'), x ? String(tried.length) : '', !x]);
+    sections.push(['tried', t('menu.tried'), '', !x]);
 
     // The one offer for the full research, until it is bought. Counts only where the report already knows them.
     const paid = !!r.research_paid;
@@ -351,7 +347,12 @@
 
     // The menu: a sticky list on the left on a wide screen; on a phone (and up to 1000 px) a "Sections" button that opens it
     // as a bottom sheet (Round 3, 6e). The same entries in both.
-    const entries = (cls) => sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="${cls}${locked ? ' rr-ml' : ''}"${cls === 'rr-mi' && id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('');
+    // Round 4 (answer 1): a flat list in the page's order, with the drawn names. No part headings, no counts, no locks. While the
+    // research runs, the entries being worked on pulse.
+    const ORDER = ['read', 'next', 'exceptional', 'deck', 'comp', 'tried', 'firms', 'ask', 'feedback'];
+    const menuList = ORDER.map((id) => sections.find((s) => s[0] === id)).filter(Boolean);
+    const first = menuList[0] && menuList[0][0];
+    const entries = (cls) => menuList.map(([id, label, , locked]) => `<li><a href="#${id}" class="${cls}"${cls === 'rr-mi' && id === first ? ' aria-current="true"' : ''}><span>${label}</span>${locked && o.running ? `<span class="rr-mn"><span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span></span>` : ''}</a></li>`).join('');
     const unlock = (cls) => (x || o.running ? '' : `<li class="${cls}"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`);
     const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${entries('rr-mi')}${unlock('rr-mu')}</ol></nav></aside>`;
     const mbar = `<div class="rr-mbar"><button type="button" class="rr-btn rr-btn2" id="rd-sections" aria-haspopup="dialog" aria-controls="rd-bsheet" aria-expanded="false">${ico('list', 16)}${t('menu.sections')}</button></div>`;

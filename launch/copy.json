@@ -1568,16 +1568,14 @@
   "menu": {
    "label": "Report sections",
    "read": "How we read your deck",
-   "next": "Your next step",
+   "next": "Score",
    "exceptional": "What’s exceptional",
-   "deck": "Your deck",
+   "deck": "Your deck, slide by slide",
    "comp": "Competitors",
    "firms": "Firms that fit",
    "ask": "Your ask",
    "tried": "Who tried this before",
-   "feedback": "Give us feedback",
-   "free": "{n} free",
-   "locked": "Locked",
+   "feedback": "Your feedback",
    "unlock": "Unlock · {n} credits",
    "sections": "Sections",
    "close": "Close"
@@ -1625,15 +1623,11 @@
    "missing": "Not in deck",
    "slide": "Slide {n}",
    "strip": "Slides",
-   "left": "Scroll slides left",
-   "right": "Scroll slides right",
+   "prev": "Previous slide",
+   "next": "Next slide",
    "earn": "Earn it",
    "rewrite": "Rewrite",
    "score_aria": "{n} out of 10",
-   "exc_on": [
-    "{n} exceptional item on this slide",
-    "{n} exceptional items on this slide"
-   ],
    "none": "Nothing to change on this slide."
   },
   "comp": {
