@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHECKLIST } from './checklist.js';
-import { importance, score, marksOf, assemble, parseModelJson, systemPrompt, FROM_OUR_DATA, sayTo, READY_SCORE, reFirm } from './rules.js';
+import { importance, score, marksOf, assemble, parseModelJson, systemPrompt, FROM_OUR_DATA, sayTo, READY_SCORE, reFirm, deckScore, redCeiling } from './rules.js';
 
 test('the checklist holds the 216 questions of the sheet and one added since (217: proof is recent and from a trusted source)', () => {
   assert.equal(CHECKLIST.length, 217);
@@ -58,7 +58,7 @@ test('scores run the other way: 10 is as good as it gets, a red flag is at the b
   const a = assemble(model, null);
   assert.deepEqual(a.good.map((g) => g.n), [37, 56]);       // a row that is already a flag, and an our-data row, are dropped
   assert.equal(a.good[0].score, 9);
-  assert.ok(a.scores.deck >= 1 && a.scores.deck <= 10 && a.scores.founders >= 8);   // founders: a strength, a long-bios note and the exceptional thing
+  assert.ok(a.scores.deck >= 1 && a.scores.deck <= 10 && a.scores.founders >= 7.5);   // founders: a strength, a long-bios note and the exceptional thing (7.7 to one decimal; was rounded to 8)
   assert.equal(assemble({ company: { stage: 'Seed' }, flags: [{ n: 4, level: 'red' }] }, null).scores.founders, null);  // nothing said about the founders
   assert.deepEqual(a.scores, assemble(JSON.parse(JSON.stringify(model)), null).scores);
   assert.match(systemPrompt(), /"strengths":\[\{"n":0/);
@@ -135,4 +135,26 @@ test('red flags put a ceiling on the deck score; no red flags, no ceiling', asyn
   const { redCeiling } = await import('./rules.js');
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 12].map(redCeiling), [10, 7, 7, 5, 5, 4, 4, 3, 3]);
   assert.ok(redCeiling(1) < READY_SCORE);   // any red flag keeps the deck below "ready"
+});
+
+test('the deck score to one decimal (score-one-decimal.md): a band under the ceiling for each red-flag count', () => {
+  // the bands: 7+ red flags 2.0 to 3.0; 5 or 6: 3.0 to 4.0; 3 or 4: 4.0 to 5.0; 1 or 2: 6.0 to 7.0
+  for (const [n, lo, hi] of [[7, 2, 3], [9, 2, 3], [5, 3, 4], [6, 3, 4], [3, 4, 5], [4, 4, 5], [1, 6, 7], [2, 6, 7]]) {
+    assert.equal(redCeiling(n), hi, 'ceiling ' + n);
+    assert.equal(deckScore(0, n), lo, 'bottom of the band, ' + n);
+    assert.equal(deckScore(10, n), hi, 'top of the band, ' + n);
+    for (const avg of [1, 3.3, 5.5, 7.8, 9.9]) { const v = deckScore(avg, n); assert.ok(v >= lo && v <= hi, `${n} red, ${avg}: ${v}`); }
+  }
+  assert.equal(deckScore(6.3, 7), 2.6);                  // the plan's example
+  assert.equal(deckScore(6.3, 5), 3.6);                  // two red flags fixed, same average: a band up
+  assert.ok(deckScore(6.8, 7) > deckScore(6.3, 7));      // better elsewhere, red flags still there: it creeps up inside the band
+  assert.equal(deckScore(6.34, 0), 6.3); assert.equal(deckScore(7.96, 0), 8); assert.equal(deckScore(7.94, 0), 7.9);   // no red flags: the average
+  for (const n of [1, 2, 3, 5, 7]) assert.ok(deckScore(10, n) < READY_SCORE && deckScore(9.99, n) < READY_SCORE, 'a red flag never reaches 8');
+  assert.equal(READY_SCORE, 8);
+  assert.equal(deckScore(null, 3), null);
+  // assembled reports: one decimal, marked, never more than one decimal
+  const a = assemble({ company: { stage: 'Seed' }, flags: [{ n: 4, level: 'red' }, { n: 107, level: 'red' }, { n: 125, level: 'yellow' }], strengths: [{ n: 37, what: 'x', where: 'Slide 2' }] }, null);
+  assert.equal(a.scores.dp, 1);
+  assert.ok(a.scores.deck >= 6 && a.scores.deck <= 7 && Math.round(a.scores.deck * 10) === a.scores.deck * 10);
+  assert.ok(a.scores.founders == null || Math.round(a.scores.founders * 10) === a.scores.founders * 10);
 });

@@ -15,6 +15,8 @@
   const usd = (n) => (n >= 1e9 ? '$' + (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B' : n >= 1e6 ? '$' + (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : '$' + Math.round(n / 1e3) + 'K');
   const COST = { report: 10, research: 15 };   // labels only; the database decides what is charged
   const READY = 8;                             // no Pitch button under this deck score (founder, 26 Nov)
+  // The deck score as shown: one decimal for reports scored that way ("7.0"), the whole number as given for reports from before.
+  function scoreText(r) { const s = r && r.scores; if (!s || s.deck == null) return ''; const n = Number(s.deck); return s.dp ? n.toFixed(1) : String(n); }
 
   // Icons from the designs: 18 x 18, drawn with a 1.7 stroke.
   const P = {
@@ -140,9 +142,12 @@
     const segc = deck == null ? '' : deck >= READY ? 'g' : deck >= 5 ? 'o' : 'r';
     const next = `<section id="next" aria-label="${t('menu.next')}" class="rr-next"><div class="rr-nextl"><h1 class="rr-display">${h1}</h1>`
       + `<div class="rr-counts">${reds.length ? `<span class="rr-small">${dot('r')}${t('next.reds', { n: reds.length })}</span>` : ''}${yel.length ? `<span class="rr-small">${dot('a')}${t('next.polish', { n: yel.length })}</span>` : ''}${good.length ? `<span class="rr-small">${dot('g')}${t('next.strengths', { n: good.length })}</span>` : ''}</div>${notes}</div>`
-      + (deck != null ? `<div class="rr-score"><div class="rr-scn"><span class="rr-display">${deck}</span><span class="rr-num">${t('next.score')}</span></div><div class="rr-bar rr-s${segc}" role="img" aria-label="${t('next.score_aria', { n: deck })}">${'<i class="on"></i>'.repeat(Math.max(0, Math.min(10, deck)))}${'<i></i>'.repeat(10 - Math.max(0, Math.min(10, deck)))}</div></div>` : '')
+      + (deck != null ? (() => {   // ten segments: whole ones for the whole part, the next one filled in part (round 4 frame)
+        const d = Math.max(0, Math.min(10, deck)), whole = Math.floor(d), frac = Math.round((d - whole) * 100);
+        return `<div class="rr-score"><div class="rr-scn"><span class="rr-display">${scoreText(r)}</span><span class="rr-num">${t('next.score')}</span></div><div class="rr-bar rr-s${segc}" role="img" aria-label="${t('next.score_aria', { n: scoreText(r) })}">`
+          + '<i class="on"></i>'.repeat(whole) + (frac ? `<i class="on rr-segp" style="--f:${frac}%"></i>` : '') + '<i></i>'.repeat(10 - whole - (frac ? 1 : 0)) + '</div></div>'; })() : '')
       + '</section>';
-    sections.push(['next', t('menu.next'), deck != null ? deck + '/10' : '']);
+    sections.push(['next', t('menu.next'), deck != null ? scoreText(r) + '/10' : '']);
 
     // What's exceptional about you: the 12/10 things and "Lead with this"
     const special = r.special || [], lead = r.lead;
@@ -400,7 +405,7 @@
     // The verdict and the score
     const reds = r.reds || [], yel = r.yellows || [], good = r.good || [], kind = r.next && r.next.kind;
     p('h2', kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : r.verdict || '');
-    p('p', [deck != null ? t(P + 'score', { n: deck }) + ' ' : '', [reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ') + '.']);
+    p('p', [deck != null ? t(P + 'score', { n: scoreText(r) }) + ' ' : '', [reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ') + '.']);
     if (kind === 'not_vc') p('p', t('next.not_vc_line'));
     // What's exceptional
     const special = r.special || [], lead = r.lead;
@@ -568,7 +573,7 @@
     };
   }
 
-  const API = { render, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, scoreText, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

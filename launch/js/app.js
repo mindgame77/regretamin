@@ -256,13 +256,13 @@
   }
   // My score: the account's "Am I ready to pitch?" reports (founder, 26 Nov: "separate page ... my score ... or you can download the PDF file").
   async function paintMyScore() {
-    const rep = await sb.from('ready_reports').select('id,created_at,deck_name,deck_path,verdict:result->>verdict,deck:result->scores->>deck').eq('status', 'done').order('created_at', { ascending: false }).limit(50);
+    const rep = await sb.from('ready_reports').select('id,created_at,deck_name,deck_path,verdict:result->>verdict,deck:result->scores->>deck,dp:result->scores->>dp').eq('status', 'done').order('created_at', { ascending: false }).limit(50);
     const list = (rep && rep.data) || [];
     const box = $('#myrepl');
     const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
     const draw = () => {
       box.hidden = !list.length; $('#msgo').hidden = !!list.length;
-      box.innerHTML = list.map(r => { const u = ROOT + 'ready/?report=' + encodeURIComponent(r.id); return '<div class="rpr" data-id="' + esc(r.id) + '"><a href="' + u + '"><span>' + esc(fmtDate(r.created_at)) + '</span><b>' + esc(r.deck_name || 'Deck') + '</b><span>' + esc(r.verdict || '') + '</span><span class="rps">' + (r.deck ? esc(r.deck) + '<i>/10</i>' : '') + '</span></a><a class="btn o" target="_blank" rel="noopener" href="' + u + '&pdf=1">Download PDF</a><button type="button" class="del">' + TRASH + 'Delete</button></div>'; }).join('');
+      box.innerHTML = list.map(r => { const u = ROOT + 'ready/?report=' + encodeURIComponent(r.id); return '<div class="rpr" data-id="' + esc(r.id) + '"><a href="' + u + '"><span>' + esc(fmtDate(r.created_at)) + '</span><b>' + esc(r.deck_name || 'Deck') + '</b><span>' + esc(r.verdict || '') + '</span><span class="rps">' + (r.deck ? esc(r.dp ? Number(r.deck).toFixed(1) : r.deck) + '<i>/10</i>' : '') + '</span></a><a class="btn o" target="_blank" rel="noopener" href="' + u + '&pdf=1">Download PDF</a><button type="button" class="del">' + TRASH + 'Delete</button></div>'; }).join('');
     };
     draw();
     // Delete a deck and its report (founder, 26 Nov: "Yes, you can add those buttons"): the file in private storage first, then the report row.

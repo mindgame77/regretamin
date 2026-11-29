@@ -60,7 +60,16 @@ function overall(items, stage, teamOnly) {
     const w = (AREA_WEIGHT[x.area] || [5, 5])[stage === 'Pre-seed' ? 0 : 1];
     sum += x.score * w; wsum += w;
   }
-  return wsum ? Math.max(1, Math.min(10, Math.round(sum / wsum))) : null;
+  return wsum ? Math.max(1, Math.min(10, sum / wsum)) : null;   // not rounded: deckScore() and the founders score round to one decimal
+}
+// The deck score to one decimal, so a founder who fixes things sees it move (founder, 29 Nov 2026; claude/plans/score-one-decimal.md).
+// No red flags: the average. With red flags: inside a one-point band under the ceiling, (C - 1) + average / 10, so removing red
+// flags lifts it a band and improving anything else moves it inside the band. With any red flag it stays at 7.0 or less.
+const oneDecimal = (v) => Math.round(v * 10) / 10;
+export function deckScore(avg, nReds) {
+  if (avg == null) return null;
+  const a = Math.max(0, Math.min(10, Number(avg)));
+  return oneDecimal(nReds > 0 ? redCeiling(nReds) - 1 + a / 10 : a);
 }
 
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
@@ -109,7 +118,9 @@ export function assemble(model, firms) {
     ...special.map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // the two overall scores still stop at 10
   const f = firms && typeof firms === 'object' ? firms : {};
   const avg = overall(judged, stage, false);
-  const scores = { deck: avg == null ? null : Math.min(avg, redCeiling(reds.length)), founders: overall(judged, stage, true) };
+  const fAvg = overall(judged, stage, true);
+  // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
+  const scores = { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
   const ready = scores.deck == null || scores.deck >= READY_SCORE;
   return {
     v: 2,
