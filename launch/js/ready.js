@@ -175,13 +175,14 @@
     NOTICE = j && j.error === 'out_of_credits' ? { kind: 'credits', left: typeof j.left === 'number' ? j.left : null, need: j.need || COST.research }
       : paid ? { kind: 'paid' } : { kind: 'failed', text: WHYR[j && j.error] || '' };
     if (paid) r.research_paid = r.research_paid || true;
-    redraw(r, '#offer');
+    redraw(r, '#part2');   // the notice sits at the top of Part 2 (round 4)
     if (NOTICE.kind === 'credits' && !DEMO) plans();
   }
-  // While the research runs, its seven steps take the offer block's place and the locked menu entries pulse (Round 3, 1a-1d).
+  // While the research runs, its seven steps take the offer block's place at the top of Part 2 and the menu entries being
+  // worked on pulse (Round 3, 1a-1d; round 4 step 3). Each redraw brings Part 2's band into view.
   let RUNSTOP = null;
   function researching(r) {
-    redraw(r, '#offer', { running: true });
+    redraw(r, '#part2', { running: true });
     RUNSTOP = runSteps(res.querySelector('#offer .rr-steps'), DEMO ? 1200 : STEP_MS.running);
   }
   function stopRunning() { if (RUNSTOP) RUNSTOP(); RUNSTOP = null; }
@@ -198,8 +199,8 @@
     } catch (e) { j = null; }
     if (!res2 || !res2.ok || !j || !j.research) return researchFailed(r, j);
     stopRunning();
-    if (j.report && j.report.v === 3) { redraw(j.report, '#comp'); return celebrate('research'); }   // the firms opened with the research
-    r.research = j.research; redraw(r, '#comp'); celebrate('research');
+    if (j.report && j.report.v === 3) { redraw(j.report, '#part2'); return celebrate('research'); }   // the firms opened with the research
+    r.research = j.research; redraw(r, '#part2'); celebrate('research');
   }
 
   // The report as plain text with an instruction on top, for the founder to hand to an AI together with the deck
@@ -441,7 +442,7 @@
     const a = DEMO && DEMO.after;
     if (a && a.error === 'running') return;   // this example keeps running: the last step pulses
     await new Promise((ok) => setTimeout(ok, a && a.report ? 9000 : 2500));
-    if (a && a.report) { stopRunning(); redraw(a.report, '#comp'); return celebrate('research'); }
+    if (a && a.report) { stopRunning(); redraw(a.report, '#part2'); return celebrate('research'); }
     researchFailed(r, a ? { error: a.error, paid: r.research_paid, need: COST.research, left: 4 } : null);
   }
   async function openDemo(name) {

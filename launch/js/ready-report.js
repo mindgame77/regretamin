@@ -362,7 +362,7 @@
 
     // Round 4: the page in four numbered parts, each opened by its dark band, white cards on the part's colour.
     // 1 Your deck · 2 Your landscape · 3 Your raise · 4 Your feedback. A part with nothing in it is left out.
-    const part = (n, key, items) => { const inner = items.filter(Boolean).join(''); return inner ? `<div class="rr-part rr-part${n}" data-part="${n}"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">${n}</span><h2 class="rr-display">${t('parts.' + key)}</h2></div><div class="rr-pbody">${inner}</div></div>` : ''; };
+    const part = (n, key, items) => { const inner = items.filter(Boolean).join(''); return inner ? `<div class="rr-part rr-part${n}" id="part${n}" data-part="${n}"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">${n}</span><h2 class="rr-display">${t('parts.' + key)}</h2></div><div class="rr-pbody">${inner}</div></div>` : ''; };
     const body = [part(1, 'deck', [read, next, exc, deckSec]), part(2, 'landscape', [offer, compSec, triedSec]),
       part(3, 'raise', [firmsSec, askSec, x ? doThis(firmTodo) : '']), part(4, 'feedback', [closing])].join('');
     return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}${mbar}${bsheet}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;

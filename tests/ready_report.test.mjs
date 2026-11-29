@@ -406,7 +406,7 @@ test('every word on the page is a word: no "[object Object]" where a string was 
 
 test('round 4 step 1: the page in four numbered parts, in order, each with its band', () => {
   const html = draw('finished-8');
-  const parts = [...html.matchAll(/<div class="rr-part rr-part(\d)" data-part="\d"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">(\d)<\/span><h2 class="rr-display">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2], m[3]]);
+  const parts = [...html.matchAll(/<div class="rr-part rr-part(\d)" id="part\d" data-part="\d"><div class="rr-bandp"><span class="rr-display rr-amb" aria-hidden="true">(\d)<\/span><h2 class="rr-display">([^<]+)<\/h2>/g)].map((m) => [m[1], m[2], m[3]]);
   assert.deepEqual(parts, [['1', '1', 'Your deck'], ['2', '2', 'Your landscape'], ['3', '3', 'Your raise'], ['4', '4', 'Your feedback']]);
   const at = (s2) => html.indexOf(s2), pos = (n) => at(`data-part="${n}"`);
   const inPart = (id, n) => at(`id="${id}"`) > pos(n) && (n === 4 || at(`id="${id}"`) < pos(n + 1));
@@ -452,4 +452,26 @@ test('round 4 step 2: the flat menu and the slide area as drawn', () => {
   assert.ok(one.includes(copy.deck.none) || R.slideMap(r).every((tl) => tl.red.length + tl.amber.length + tl.good.length), 'empty slides say nothing to change');
   const js = read('launch/js/ready.js');
   assert.ok(js.includes("res.querySelectorAll('[data-step]')") && js.includes('keepInView'), 'the side arrows pick the previous / next slide and keep it in view');
+});
+
+test('round 4 step 3: locked and running fitted into the parts; the menu lists only what is on the page', () => {
+  const part = (html, n) => { const i = html.indexOf(`id="part${n}"`); if (i < 0) return ''; const j = html.indexOf('class="rr-part ', i + 10); return html.slice(i, j < 0 ? undefined : j); };
+  const before = draw('before-research');
+  const p2 = part(before, 2), p3 = part(before, 3);
+  assert.ok(p2.indexOf('id="offer"') > 0 && p2.indexOf('id="offer"') < p2.indexOf('id="comp"'), 'the offer block at the top of Part 2');
+  assert.equal((before.match(/id="offer"/g) || []).length, 1, 'once');
+  assert.ok(/id="comp"[\s\S]*rr-lockc[\s\S]*id="tried"[\s\S]*rr-lockc/.test(p2), 'Part 2 locked, band shown');
+  assert.equal((p3.match(/class="rr-card rr-firm"/g) || []).length, 2, 'the two free firms');
+  assert.ok(/rr-firm[\s\S]*rr-lockc[\s\S]*id="ask"[\s\S]*rr-lockc/.test(p3), 'then the locked lines for the rest and for the ask');
+  assert.ok(!p3.includes('class="rr-do"'), 'no Do this next before the research');
+  const run = R.render(DEMOS['before-research'].report, { copy, running: true });
+  assert.ok(part(run, 2).indexOf('id="offer"') < part(run, 2).indexOf('id="comp"') && part(run, 2).includes('rr-steps'), 'the steps take the offer block\'s place');
+  assert.equal((run.match(/rr-mdot/g) || []).length * 1, 2 * 4, 'the four entries being worked on pulse, in the menu and the sheet');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes("redraw(r, '#part2', { running: true })") && !js.includes("'#comp'"), 'redraws bring Part 2 into view');
+  for (const name of Object.keys(DEMOS)) {
+    const html = draw(name);
+    for (const m of html.matchAll(/<a href="#([a-z]+)" class="rr-mi"/g)) assert.ok(html.includes(`id="${m[1]}"`), `${name}: menu entry ${m[1]} is on the page`);
+    for (const n of [1, 2, 3, 4]) { const p = part(html, n); if (p) assert.ok(/<section /.test(p), `${name}: part ${n} has something in it`); }
+  }
 });
