@@ -362,119 +362,213 @@
     return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}${mbar}${bsheet}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 
-  // ---- The PDF (step 5): "PDF 2 · By priority". Text only, one column, US Letter, full content. A document of its own, not
-  // the page printed: the deck feedback as a to-do (1 Fix first, 2 Then polish, 3 Keep), each item with its slide; then the
-  // research parts if bought, or one closing line about them if not (Round 3, 7). Nothing locked is in it: the research parts
-  // come only from r.research, which the report holds only once it is bought.
-  function renderPdf(r, o) {
+  // ---- The PDF: "PDF 2 · By priority". Text only, one column, US Letter, full content. A document of its own, not the page
+  // printed: the deck feedback as a to-do (1 Fix first, 2 Then polish, 3 Keep), each item with its slide; then the research
+  // parts if bought, or one closing line about them if not (Round 3, 7). Nothing locked is in it: the research parts come only
+  // from r.research, which the report holds only once it is bought.
+  // pdfBlocks() is the content, once. Two outputs read it: pdfDoc() is the definition pdfmake turns into the .pdf file (Download
+  // PDF), renderPdf() is the same content as an HTML page (the &pdf=show view on previews).
+  // A block: { k: 'label' | 'h1' | 'meta' | 'h2' | 'h3' | 'p' | 's' | 'todo' | 'list', tone, runs | items }. A run: a string,
+  // or { text, b (bold), m (mono, grey), k (mono label), g (grey small), link, tone }. A list item is an array of blocks kept on
+  // one page (an item never splits from its fix).
+  function pdfBlocks(r, o) {
     o = o || {};
-    const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? '' : x, v)); };
+    const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return fill(x == null ? '' : x, v); };
     const co = r.company || {}, rd = r.read || null, x = r.research || null, P = 'pdfdoc.';
     const deck = r.scores && r.scores.deck != null ? Number(r.scores.deck) : null, ready = deck == null || deck >= READY;
     const stageW = String((rd && rd.stage_read !== 'Idea' && rd.stage_read) || co.stage || '').toLowerCase();
-    const where = (w) => { const p = placeOf(w); return p.key === 'missing' ? t(P + 'missing') : p.n ? t(P + 'slide', { n: p.n }) : w ? esc(String(w).toLowerCase()) : t(P + 'whole'); };
-    const m = (parts) => `<span class="m">${parts.filter(Boolean).join(' · ')}</span>`;
-    const a = (u, label) => { const h = safeUrl(u); return h ? `<a href="${esc(h)}">${esc(label)}</a>` : esc(label); };
-    const out = [];
+    const where = (w) => { const p = placeOf(w); return p.key === 'missing' ? t(P + 'missing') : p.n ? t(P + 'slide', { n: p.n }) : w ? String(w).toLowerCase() : t(P + 'whole'); };
+    const meta = (parts) => ({ text: parts.filter(Boolean).join(' · '), m: 1 });
+    const link = (u, label) => { const h = safeUrl(u); return h ? { text: label, link: h } : label; };
+    const B = [], p = (k, runs, tone) => B.push({ k, runs: [].concat(runs).filter((x2) => x2 !== '' && x2 != null), tone });
+    const list = (ordered, items, tone) => { if (items.length) B.push({ k: 'list', ordered, items, tone }); };
+    const todo = (txt) => { if (txt) p('todo', [{ text: t('dothis'), k: 1 }, ' ' + txt]); };
     const cname = (() => { const c = String((rd && rd.country) || co.country || '').toUpperCase(); try { return c ? new Intl.DisplayNames(['en'], { type: 'region' }).of(c) : ''; } catch (e) { return c; } })();
-    const when = day(o.date || new Date().toISOString());
-    out.push(`<p class="m k">${t(P + 'label', { date: when })}</p><h1>${esc(co.name || t('title'))}</h1>`
-      + `<p class="m">${[co.stage, co.sector && co.sector !== 'Other' ? co.sector : '', co.based_in].filter(Boolean).map(esc).join(' · ')}</p>`);
+    p('label', t(P + 'label', { date: day(o.date || new Date().toISOString()) }));
+    p('h1', co.name || t('title'));
+    p('meta', [co.stage, co.sector && co.sector !== 'Other' ? co.sector : '', co.based_in].filter(Boolean).join(' · '));
     // How we read your deck
-    const story = rd ? rd.story : co.story || co.one_line, ask = rd ? rd.ask_usd : co.ask_usd;
+    const story = rd ? rd.story : co.story || co.one_line, ask = rd ? rd.ask_usd : co.ask_usd, stage = rd ? rd.stage_read || co.stage : co.stage;
     const sectors = rd && rd.sectors && rd.sectors.length ? rd.sectors.join(', ') : co.sector && co.sector !== 'Other' ? co.sector : '';
-    if (story || co.stage) out.push(`<h2>${t('read.label')}</h2>${story ? `<p>${esc(story)}</p>` : ''}<p class="s">${[
-      (rd ? rd.stage_read || co.stage : co.stage) ? t(P + 'kv', { k: T.read && T.read.stage, v: (rd ? rd.stage_read || co.stage : co.stage) }) : '',
-      rd || cname ? t(P + 'kv', { k: T.read && T.read.country, v: cname || (T.read && T.read.not_in) }) : '',
-      sectors ? t(P + 'kv', { k: T.read && T.read.sectors, v: sectors }) : '',
-      t(P + 'kv', { k: T.read && T.read.ask, v: ask ? usd(ask) : T.read && T.read.not_in })].filter(Boolean).join(' · ')}</p>${rd ? `<p class="s">${t('read.note')}</p>` : ''}`);
+    if (story || stage) {
+      p('h2', t('read.label'));
+      if (story) p('p', story);
+      p('s', [stage ? t(P + 'kv', { k: T.read && T.read.stage, v: stage }) : '', rd || cname ? t(P + 'kv', { k: T.read && T.read.country, v: cname || (T.read && T.read.not_in) }) : '',
+        sectors ? t(P + 'kv', { k: T.read && T.read.sectors, v: sectors }) : '', t(P + 'kv', { k: T.read && T.read.ask, v: ask ? usd(ask) : T.read && T.read.not_in })].filter(Boolean).join(' · '));
+      if (rd) p('s', t('read.note'));
+    }
     // The verdict and the score
-    const reds = r.reds || [], yel = r.yellows || [], good = r.good || [];
-    const kind = r.next && r.next.kind;
-    const h = kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : esc(r.verdict || '');
-    out.push(`<h2>${h}</h2><p>${deck != null ? t(P + 'score', { n: deck }) + ' ' : ''}${[reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ')}.</p>`
-      + (kind === 'not_vc' ? `<p>${t('next.not_vc_line')}</p>` : ''));
+    const reds = r.reds || [], yel = r.yellows || [], good = r.good || [], kind = r.next && r.next.kind;
+    p('h2', kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : r.verdict || '');
+    p('p', [deck != null ? t(P + 'score', { n: deck }) + ' ' : '', [reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ') + '.']);
+    if (kind === 'not_vc') p('p', t('next.not_vc_line'));
     // What's exceptional
     const special = r.special || [], lead = r.lead;
-    if (special.length || lead) out.push(`<h2 class="g">${t('exceptional.h')}</h2>` + (special.length ? `<ul>${special.map((sp) => `<li><strong>${esc(sp.what)}</strong> ${m(['12/10', esc(sp.kind), sp.where ? where(sp.where) : ''])}${sp.why ? `<br><span class="s">${esc(sp.why)}</span>` : ''}</li>`).join('')}</ul>` : '')
-      + (lead ? `<p class="lead"><span class="k g">${t(P + 'lead')}</span> ${m(['10/10', lead.where ? where(lead.where) : ''])}<br>${esc(lead.text)}${placeOf(lead.where).n && placeOf(lead.where).n !== 1 ? ' ' + t('exceptional.move') : ''}</p>` : ''));
+    if (special.length || lead) {
+      p('h2', t('exceptional.h'), 'g');
+      list(false, special.map((sp) => [{ k: 'p', runs: [{ text: sp.what, b: 1 }, ' ', meta(['12/10', sp.kind, sp.where ? where(sp.where) : ''])] }, sp.why ? { k: 's', runs: [sp.why] } : null].filter(Boolean)));
+      if (lead) { p('p', [{ text: t(P + 'lead'), k: 1, tone: 'g' }, ' ', meta(['10/10', lead.where ? where(lead.where) : ''])]); p('p', lead.text + (placeOf(lead.where).n && placeOf(lead.where).n !== 1 ? ' ' + t('exceptional.move') : '')); }
+    }
     // The deck feedback as a to-do
-    const item = (it) => `<li><strong>${esc(it.what)}</strong> ${m([it.score != null ? esc(it.score) + '/10' : '', it.by ? (it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')) : '', where(it.where)])}`
-      + `${it.fix ? `<br>${t(P + 'fix')} ${esc(it.fix)}` : ''}${it.why ? `<br><span class="s">${t(P + 'why')} ${esc(it.why)}</span>` : ''}</li>`;
-    if (reds.length) out.push(`<h2 class="r">${t(P + 'fix_h')}</h2><ol>${reds.map(item).join('')}</ol>`);
-    if (yel.length) out.push(`<h2 class="a">${t(P + 'polish_h')}</h2><ol>${yel.map(item).join('')}</ol>`);
-    if (good.length) out.push(`<h2 class="g">${t(P + 'keep_h')}</h2><ul>${good.map((g) => `<li><strong>${esc(g.what)}</strong> ${m([g.score != null ? esc(g.score) + '/10' : '', where(g.where)])}${g.why ? `<br><span class="s">${esc(g.why)}</span>` : ''}</li>`).join('')}</ul>`);
-    const todo = (txt) => (txt ? `<p class="todo"><span class="k">${t('dothis')}</span> ${esc(txt)}</p>` : '');
+    const item = (it) => [{ k: 'p', runs: [{ text: it.what, b: 1 }, ' ', meta([it.score != null ? it.score + '/10' : '', it.by ? (it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')) : '', where(it.where)])] },
+      it.fix ? { k: 'p', runs: [t(P + 'fix') + ' ' + it.fix] } : null, it.why ? { k: 's', runs: [t(P + 'why') + ' ' + it.why] } : null].filter(Boolean);
+    if (reds.length) { p('h2', t(P + 'fix_h'), 'r'); list(true, reds.map(item)); }
+    if (yel.length) { p('h2', t(P + 'polish_h'), 'a'); list(true, yel.map(item)); }
+    if (good.length) { p('h2', t(P + 'keep_h'), 'g'); list(false, good.map((g) => [{ k: 'p', runs: [{ text: g.what, b: 1 }, ' ', meta([g.score != null ? g.score + '/10' : '', where(g.where)])] }, g.why ? { k: 's', runs: [g.why] } : null].filter(Boolean))); }
     // Competitors
     if (x) {
       const comp = x.competitors || [];
-      out.push(`<h2>${t('comp.h')}</h2>` + (comp.length ? comp.map((c) => {
-        const has = [c.raised ? `${esc(c.raised.text)} (${t('comp.raised')}${c.raised.date ? ' · ' + esc(day(c.raised.date)) : ''})` : '', ...(c.facts || []).map((f) => esc(f.v) + (f.n ? ` (${esc(f.n)})` : '')), ...(c.strong || []).map((g) => esc(g.what))].filter(Boolean);
-        const news = (c.news || []).map((g) => esc(g.what));
-        const backers = c.backers && c.backers.list ? c.backers.list.map((b) => esc(b.name)) : [];
-        return `<h3>${esc(c.name)}</h3>${c.what ? `<p>${esc(c.what)}</p>` : ''}<p class="s">${[has.length ? t(P + 'has') + ' ' + has.join('; ') : '', news.length ? t(P + 'news') + ' ' + news.join('; ') : '', backers.length ? t(P + 'backed') + ' ' + backers.join(', ') : ''].filter(Boolean).join('<br>')}</p>`
-          + (c.move || c.you ? `<p>${t(P + 'answer')} <strong>${esc(c.move || c.you)}</strong></p>` : '');
-      }).join('') : `<p>${t('comp.none')} ${t('comp.none_line')}</p>`) + todo((x.todo && x.todo.competitors) || (comp.length ? '' : (T.comp && T.comp.none_todo))));
+      p('h2', t('comp.h'));
+      if (comp.length) comp.forEach((c) => {
+        const has = [c.raised ? `${c.raised.text} (${t('comp.raised')}${c.raised.date ? ' · ' + day(c.raised.date) : ''})` : '', ...(c.facts || []).map((f) => f.v + (f.n ? ` (${f.n})` : '')), ...(c.strong || []).map((g) => g.what)].filter(Boolean);
+        const news = (c.news || []).map((g) => g.what), backers = c.backers && c.backers.list ? c.backers.list.map((b) => b.name) : [];
+        B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [c.name] }, c.what ? { k: 'p', runs: [c.what] } : null,
+          has.length ? { k: 's', runs: [t(P + 'has') + ' ' + has.join('; ')] } : null, news.length ? { k: 's', runs: [t(P + 'news') + ' ' + news.join('; ')] } : null,
+          backers.length ? { k: 's', runs: [t(P + 'backed') + ' ' + backers.join(', ')] } : null,
+          c.move || c.you ? { k: 'p', runs: [t(P + 'answer') + ' ', { text: c.move || c.you, b: 1 }] } : null].filter(Boolean) });
+      });
+      else p('p', t('comp.none') + ' ' + t('comp.none_line'));
+      todo((x.todo && x.todo.competitors) || (comp.length ? '' : T.comp && T.comp.none_todo));
     }
     // Firms that fit: every firm the page shows, with the reasoning, then the skip list
     const firms = (x || r.v === 3 ? r.firms || [] : (r.firms || []).slice(0, 2)).filter((f) => f.tier !== 'held');
     const tipOf = new Map(((x && x.investors) || []).map((f) => [f.slug, f]));
     if (firms.length) {
       let n = 0;
-      out.push(`<h2>${t('firms.h')}</h2>` + firms.map((f) => {
-        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { rest: 1, feedback: 1, long: 1 }[f.tier];
+      p('h2', t('firms.h'));
+      firms.forEach((f) => {
+        const tip = tipOf.get(f.slug) || {}, two = f.n24_stage != null && f.n24 != null, light = { rest: 1, feedback: 1, long: 1 }[f.tier], full = ready && !light;
         const label = f.tier && f.tier !== 'aim' && T.firms && T.firms.groups && T.firms.groups[f.tier] ? String(T.firms.groups[f.tier]).toLowerCase() : '';
         const facts = [Number(two ? f.n24_fit : f.fit) ? t('firms.fit_n', { n: two ? f.n24_fit : f.fit, stage: stageW }) + ' (' + (two ? t('firms.in2y') : t('firms.in12m')) + ')' : '',
           two ? t('firms.deals', { n: f.n24 }) + (f.last_deal ? ' (' + t('firms.last', { date: day(f.last_deal) }) + ')' : '') : f.n12 != null ? t('firms.deals12', { n: f.n12 }) : '',
           two && Number(f.n24) ? t('firms.of_stage', { a: f.n24_stage, n: f.n24, stage: stageW }) : f.stage_pct != null ? t('firms.stage_pct', { n: f.stage_pct }) : '',
-          ...(f.reasons || []).filter((q) => ['model', 'region', 'feedback'].includes(q.k)).map((q) => esc(q.text))].filter(Boolean);
-        const way = [...(tip.badges || []).map((b) => esc(b.v) + (b.n ? ` (${esc(b.n)})` : '')), f.rounds && f.rounds.n >= 5 ? t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) }) : ''].filter(Boolean);
-        const full = ready && !light;   // under 8: no summary and no "what to say", as on the page
-        return `<h3>${light ? '' : ++n + '. '}${esc(f.name)}${label ? ' · ' + esc(label) : ''} ${m([esc([f.city, f.country].filter(Boolean).join(', '))])}</h3>`
-          + `${(f.marks || []).length ? `<p class="s">${f.marks.map(esc).join(', ')}</p>` : ''}${full && f.summary && f.summary.text ? `<p class="s">${esc(f.summary.text)}</p>` : ''}`
-          + `<p class="s">${facts.length ? t(P + 'suggest') + ' ' + facts.join('; ') : ''}${way.length ? `<br>${t(P + 'way')} ${way.join('; ')}` : ''}${ready && !light && (f.apply || tip.apply) && safeUrl(f.apply || tip.apply) ? `<br>${t(P + 'apply')} ${a(f.apply || tip.apply, safeUrl(f.apply || tip.apply))}` : ''}</p>`
-          + (full && f.say && f.tier !== 'long' ? `<p>${t(P + 'say')} <strong>${esc(f.say)}</strong></p>` : '');
-      }).join(''));
+          ...(f.reasons || []).filter((q) => ['model', 'region', 'feedback'].includes(q.k)).map((q) => q.text)].filter(Boolean);
+        const way = [...(tip.badges || []).map((b) => b.v + (b.n ? ` (${b.n})` : '')), f.rounds && f.rounds.n >= 5 ? t('firms.rounds', { lo: usd(f.rounds.lo), hi: usd(f.rounds.hi) }) : ''].filter(Boolean);
+        const apply = full ? safeUrl(f.apply) || safeUrl(tip.apply) : '';
+        B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
+          (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null, full && f.summary && f.summary.text ? { k: 's', runs: [f.summary.text] } : null,
+          facts.length ? { k: 's', runs: [t(P + 'suggest') + ' ' + facts.join('; ')] } : null, way.length ? { k: 's', runs: [t(P + 'way') + ' ' + way.join('; ')] } : null,
+          apply ? { k: 's', runs: [t(P + 'apply') + ' ', { text: apply, link: apply }] } : null,
+          full && f.say && f.tier !== 'long' ? { k: 'p', runs: [t(P + 'say') + ' ', { text: f.say, b: 1 }] } : null].filter(Boolean) });
+      });
       const skip = new Map();
       ((x && x.skip) || []).forEach((f) => skip.set(f.slug || f.name, { name: f.name, backed: [...(f.backed || [])] }));
       (r.firms || []).filter((f) => f.tier === 'held').forEach((f) => { const e = skip.get(f.slug) || { name: f.name, backed: [] }; (f.holds || []).forEach((c) => { if (!e.backed.includes(c)) e.backed.push(c); }); skip.set(f.slug, e); });
-      if (skip.size) out.push(`<h3 class="r">${t('firms.skip_h')}</h3><p class="s">${Array.from(skip.values()).map((f) => `${esc(f.name)}${f.backed.length ? ' (' + esc(f.backed.join(', ')) + ')' : ''}`).join('; ')}.</p>`);
-      if (x) out.push(todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms));
+      if (skip.size) B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [t('firms.skip_h')], tone: 'r' }, { k: 's', runs: [Array.from(skip.values()).map((f) => f.name + (f.backed.length ? ' (' + f.backed.join(', ') + ')' : '')).join('; ') + '.'] }] });
+      if (x) todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms);
     }
     // Your ask
     const rr = x && x.rounds;
     if (rr) {
       const what = [rr.sector || '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
-      out.push(`<h2>${t('ask.h')}</h2>${rr.ask ? (rr.line ? `<p><strong>${esc(rr.line)}</strong></p>` : '') : `<p><strong>${t('ask.none')}</strong></p>`}`
-        + `<p>${rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what }) + ' ' : ''}${t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) })}</p>`
-        + (rr.peers && rr.ask ? `<p class="s">${t('ask.peers_h', { ask: usd(rr.ask) })}: ${[t('ask.peers_uni', { n: rr.peers.uni }), t('ask.peers_co', { n: rr.peers.co }), t('ask.peers_built', { n: rr.peers.built })].join('; ')}.</p>`
-          + (rr.peers.line ? `<p><span class="k">${t('ask.todo')}</span> ${esc(rr.peers.line)}</p>` : '') : ''));
+      p('h2', t('ask.h'));
+      if (rr.ask) { if (rr.line) p('p', { text: rr.line, b: 1 }); } else p('p', { text: t('ask.none'), b: 1 });
+      p('p', (rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what }) + ' ' : '') + t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) }));
+      if (rr.peers && rr.ask) {
+        p('s', t('ask.peers_h', { ask: usd(rr.ask) }) + ': ' + [t('ask.peers_uni', { n: rr.peers.uni }), t('ask.peers_co', { n: rr.peers.co }), t('ask.peers_built', { n: rr.peers.built })].join('; ') + '.');
+        if (rr.peers.line) p('p', [{ text: t('ask.todo'), k: 1 }, ' ' + rr.peers.line]);
+      }
     }
-    // Who tried this before
+    // Who tried this before, or (report only) one closing line about the full research. No blurred blocks.
     if (x) {
       const tried = x.tried || [];
-      out.push(`<h2>${t('tried.h')}</h2>` + (tried.length ? tried.map((tt) => `<h3>${esc(tt.name)} ${m([esc(tt.outcome || ''), esc(tt.years || '')])}</h3>${tt.happened ? `<p>${esc(tt.happened)}</p>` : ''}`
-        + `<p class="s">${[tt.src ? a(tt.src, (T.tried && T.tried.read) || '') : '', ...(tt.founders || []).map((f) => a('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill((T.tried && T.tried.linkedin) || '{name}', { name: f })))].filter(Boolean).join(' · ')}</p>`).join('')
-        + `<h3>${t('tried.ask_h')}</h3><ol>${((T.tried && T.tried.q) || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ol>`
-        : `<p>${t('tried.none')} ${t('tried.none_line')}</p>`) + todo(x.todo && x.todo.tried));
+      p('h2', t('tried.h'));
+      if (tried.length) {
+        tried.forEach((tt) => B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [tt.name, ' ', meta([tt.outcome, tt.years])] }, tt.happened ? { k: 'p', runs: [tt.happened] } : null,
+          { k: 's', runs: [tt.src ? link(tt.src, (T.tried && T.tried.read) || '') : '', ...(tt.founders || []).map((f) => link('https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(f + ' ' + tt.name), fill((T.tried && T.tried.linkedin) || '{name}', { name: f })))]
+            .filter(Boolean).reduce((acc, run, i) => (i ? acc.concat([' · ', run]) : [run]), []) }].filter(Boolean) }));
+        p('h3', t('tried.ask_h'));
+        list(true, ((T.tried && T.tried.q) || []).map((q) => [{ k: 'p', runs: [q] }]));
+      } else p('p', t('tried.none') + ' ' + t('tried.none_line'));
+      todo(x.todo && x.todo.tried);
     } else {
-      out.push(`<h2>${t(P + 'research_h')}</h2><p>${t(P + 'research_line')}</p>`);   // report only: one closing line, no blurred blocks
+      p('h2', t(P + 'research_h'));
+      p('p', t(P + 'research_line'));
     }
     // The note
     const cl = T.closing || {};
-    out.push(`<h2>${t(P + 'note_h')}</h2><p>${esc(cl.note || '')}</p><p class="s">${esc(cl.sign || '')}</p><p>${t(P + 'feedback')}</p>`);
-    const title = t(P + 'file', { name: co.name || '' });
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><style>${PDF_CSS}</style></head><body><main>${out.join('')}</main></body></html>`;
+    p('h2', t(P + 'note_h'));
+    p('p', cl.note || ''); p('s', cl.sign || ''); p('p', t(P + 'feedback'));
+    return { title: t(P + 'file', { name: co.name || '' }), blocks: B };
+  }
+
+  // The file name: regretamin-<company>-<date>.pdf, lower case, letters, digits and hyphens only (PM, 29 Nov).
+  function pdfName(r, date) {
+    const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+    const d = new Date(date || Date.now()); const iso = isNaN(d) ? '' : d.toISOString().slice(0, 10);
+    return ['regretamin', slug((r.company || {}).name) || 'report', iso].filter(Boolean).join('-') + '.pdf';
+  }
+
+  // The HTML view of the PDF (previews: &pdf=show).
+  function renderPdf(r, o) {
+    const { title, blocks } = pdfBlocks(r, o);
+    const run = (x2) => { if (typeof x2 === 'string') return esc(x2); const tx = x2.k ? esc(x2.text).toUpperCase() : esc(x2.text);
+      const cls = [x2.m ? 'm' : '', x2.k ? 'k' : '', x2.g ? 's' : '', x2.tone ? x2.tone : ''].filter(Boolean).join(' ');
+      const inner = x2.b ? `<strong>${tx}</strong>` : tx; const span = cls ? `<span class="${cls}">${inner}</span>` : inner;
+      return x2.link ? `<a href="${esc(x2.link)}">${span}</a>` : span; };
+    const runs = (rs) => (rs || []).map(run).join('');
+    const one = (b) => {
+      if (b.k === 'list') return `<${b.ordered ? 'ol' : 'ul'}>${b.items.map((it) => `<li>${it.map(one).join('')}</li>`).join('')}</${b.ordered ? 'ol' : 'ul'}>`;
+      if (b.k === 'keep') return `<div class="keep">${b.blocks.map(one).join('')}</div>`;
+      const tag = { label: 'p class="m k"', h1: 'h1', meta: 'p class="m"', h2: 'h2', h3: 'h3', p: 'p', s: 'p class="s"', todo: 'p class="todo"' }[b.k] || 'p';
+      const name = tag.split(' ')[0], cls = b.tone ? (tag.includes('class') ? tag.replace('class="', `class="${b.tone} `) : `${tag} class="${b.tone}"`) : tag;
+      return `<${cls}>${runs(b.runs)}</${name}>`;
+    };
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><style>${PDF_CSS}</style></head><body><main>${blocks.map(one).join('')}</main></body></html>`;
   }
   const PDF_CSS = '@page{size:letter;margin:0.75in}html,body{margin:0;background:#fff}body{color:#10201C;font-family:Geist,Inter,system-ui,sans-serif;font-size:11pt;line-height:1.5}'
     + 'main{max-width:7in;margin:0 auto}h1,h2,h3,p,ul,ol{margin:0}h1{font-size:24pt;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin-top:6px}'
     + 'h2{font-size:15pt;line-height:1.25;font-weight:600;padding-top:18px;margin:22px 0 8px;border-top:1px solid #10201C;break-after:avoid}h2.g{border-top-color:#0A6B43}h2.r{border-top-color:#B42318}h2.a{border-top-color:#8A4B00}'
-    + 'h3{font-size:11pt;line-height:1.4;font-weight:600;margin-top:12px;break-after:avoid}h3.r{color:#B42318}p{margin-top:4px}'
+    + 'h3{font-size:11pt;line-height:1.4;font-weight:600;margin-top:12px;break-after:avoid}h3.r{color:#B42318}p{margin-top:4px}.keep{break-inside:avoid}'
     + '.m{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-size:9pt;letter-spacing:.04em;color:#5F6F6A;font-weight:400}.k{font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-size:9pt;letter-spacing:.06em;text-transform:uppercase}'
-    + '.k.g{color:#0A6B43}.s{font-size:10pt;line-height:1.5;color:#44544F}ol,ul{padding-left:20px;margin-top:6px}li{margin:6px 0;break-inside:avoid}.lead{margin-top:10px}.todo{margin-top:10px}a{color:#10201C}'
+    + '.g{color:#0A6B43}.s{font-size:10pt;line-height:1.5;color:#44544F}ol,ul{padding-left:20px;margin-top:6px}li{margin:6px 0;break-inside:avoid}.todo{margin-top:10px}a{color:#10201C}'
     + '@media screen{body{background:#EDF1EF}main{background:#fff;padding:0.75in;margin:24px auto;box-shadow:0 1px 4px rgba(0,0,0,.1)}}';
 
-  const API = { render, renderPdf, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  // The .pdf file (Download PDF): a pdfmake document definition from the same blocks. US Letter, one column, real text,
+  // Geist and Geist Mono embedded (subset by pdfmake); an item, a firm or a competitor is kept on one page, and a heading is
+  // never left alone at the foot of a page. Links stay links.
+  const INK = '#10201C', TONE = { g: '#0A6B43', r: '#B42318', a: '#8A4B00' };
+  function pdfDoc(r, o) {
+    o = o || {};
+    const { title, blocks } = pdfBlocks(r, o);
+    const font = o.font || 'Geist', mono = o.mono || 'GeistMono';
+    const run = (x2) => {
+      if (typeof x2 === 'string') return { text: x2 };
+      const n = { text: x2.k ? String(x2.text).toUpperCase() : String(x2.text) };
+      if (x2.b) n.bold = true;
+      if (x2.m || x2.k) { n.font = mono; n.fontSize = 8.5; n.color = x2.tone ? TONE[x2.tone] : '#5F6F6A'; n.characterSpacing = x2.k ? 0.6 : 0.3; }
+      if (x2.tone && !x2.m && !x2.k) n.color = TONE[x2.tone];
+      if (x2.link) { n.link = x2.link; n.decoration = 'underline'; n.decorationColor = '#B9C6C1'; }
+      return n;
+    };
+    const runs = (rs) => (rs || []).map(run);
+    const rule = (tone) => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 468, y2: 0, lineWidth: 1, lineColor: TONE[tone] || INK }], margin: [0, 18, 0, 12] });
+    const one = (b) => {
+      switch (b.k) {
+        case 'label': return { text: runs(b.runs).map((n) => ({ ...n, text: n.text.toUpperCase() })), font: mono, fontSize: 8.5, color: '#5F6F6A', characterSpacing: 0.6 };
+        case 'h1': return { text: runs(b.runs), fontSize: 24, bold: true, margin: [0, 4, 0, 2] };
+        case 'meta': return { text: runs(b.runs), font: mono, fontSize: 8.5, color: '#5F6F6A', characterSpacing: 0.3 };
+        case 'h2': return { stack: [rule(b.tone), { text: runs(b.runs), fontSize: 15, bold: true, margin: [0, 0, 0, 6] }], headlineLevel: 1 };
+        case 'h3': return { text: runs(b.runs), bold: true, color: b.tone ? TONE[b.tone] : INK, margin: [0, 10, 0, 2], headlineLevel: 2 };
+        case 's': return { text: runs(b.runs), fontSize: 9.5, color: '#44544F', margin: [0, 2, 0, 0] };
+        case 'todo': return { text: runs(b.runs), margin: [0, 10, 0, 0] };
+        case 'keep': return { stack: b.blocks.map(one), unbreakable: true };
+        case 'list': { const items = b.items.map((it) => ({ stack: it.map(one), unbreakable: true, margin: [0, 3, 0, 3] }));
+          return b.ordered ? { ol: items, margin: [0, 4, 0, 0] } : { ul: items, margin: [0, 4, 0, 0] }; }
+        default: return { text: runs(b.runs), margin: [0, 3, 0, 0] };
+      }
+    };
+    return {
+      pageSize: 'LETTER', pageMargins: [72, 72, 72, 72],
+      info: { title, author: 'Regretamin', creator: 'regretamin.com' },
+      defaultStyle: { font, fontSize: 10.5, lineHeight: 1.25, color: INK },
+      content: blocks.map(one),
+      // a heading never ends a page: if nothing of its section follows it on the page, it moves to the next one
+      pageBreakBefore: (node, following) => (node.headlineLevel === 1 || node.headlineLevel === 2) && following.length === 0,
+    };
+  }
+
+  const API = { render, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
