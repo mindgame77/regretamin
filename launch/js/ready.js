@@ -271,6 +271,31 @@
     links.forEach((a, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
   }
 
+  // The bottom-sheet menu on a phone (Round 3, 6e): opens from "Sections", closes on a choice, the close button, Escape or a tap
+  // outside; focus goes into the sheet, stays there, and returns to the button.
+  function bindSheet() {
+    const btn = $('rd-sections'), bg = $('rd-bsheet');
+    if (!btn || !bg) return;
+    const sheet = bg.querySelector('.rr-bsheet');
+    const focusables = () => Array.from(sheet.querySelectorAll('a[href],button:not([disabled])'));
+    const close = (back) => { bg.classList.remove('rr-on'); bg.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', key, true); if (back) btn.focus({ preventScroll: true }); };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+      if (e.key !== 'Tab') return;
+      const f = focusables(), i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    };
+    btn.addEventListener('click', () => {
+      bg.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => bg.classList.add('rr-on'));
+      const f = focusables(); (f[1] || f[0]).focus({ preventScroll: true });
+      document.addEventListener('keydown', key, true);
+    });
+    $('rd-bsheetx').addEventListener('click', () => close(true));
+    bg.addEventListener('click', (e) => { if (e.target === bg) close(true); });
+    sheet.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', () => close(false)));
+  }
+
   let SAME = false;
   function redraw(r, to, extra) { const y = window.scrollY; draw(r, SAME, true, extra); if (to && $(to.slice(1))) $(to.slice(1)).scrollIntoView({ block: 'start' }); else window.scrollTo(0, y); }
   function draw(r, same, keep, extra) {
@@ -281,7 +306,7 @@
     res.innerHTML = '<p class="rd-made"><img src="/logo.svg" alt="">Made with Regretamin · regretamin.com</p>'   // shown only in the PDF (founder, 26 Nov)
       + R.render(r, { copy: T, same: same ? 'You already sent us this deck. Here is the result.' : '', where: whereBox(r), canResearch: !!REPORT || DEMO, paidMsg: PAID_MSG, photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt, notice: NOTICE, ...(extra || {}) });
     if (!keep) show(res); else { for (const s of [up, wait]) s.hidden = true; res.hidden = false; }
-    bindDeck(); bindMenu();
+    bindDeck(); bindMenu(); bindSheet();
     $('rd-pdf').addEventListener('click', () => window.print());
     $('rd-ai').addEventListener('click', async () => { const b = $('rd-ai'); try { await navigator.clipboard.writeText(forAI(r)); b.textContent = T.ai_done; } catch (e) { b.textContent = T.ai_fail; } setTimeout(() => { b.textContent = T.ai; }, 1800); });
     if ($('rd-ctygo')) $('rd-ctygo').addEventListener('click', () => setCountry(r));

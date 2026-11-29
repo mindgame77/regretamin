@@ -1572,7 +1572,9 @@
    "feedback": "Give us feedback",
    "free": "{n} free",
    "locked": "Locked",
-   "unlock": "Unlock · {n} credits"
+   "unlock": "Unlock · {n} credits",
+   "sections": "Sections",
+   "close": "Close"
   },
   "read": {
    "label": "How we read your deck",

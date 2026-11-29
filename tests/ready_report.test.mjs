@@ -304,3 +304,19 @@ test('step 3: problem states as notice bars, empty sections', () => {
   assert.ok(few.includes('Only 2 firms fit right now.') && few.includes('href="/investors/"'));
   assert.ok(!draw('finished-8').includes('fit right now'));
 });
+
+test('step 4: on a phone the menu is a "Sections" button and a bottom sheet with the same entries', () => {
+  const html = draw('before-research');
+  assert.ok(html.includes('id="rd-sections" aria-haspopup="dialog" aria-controls="rd-bsheet" aria-expanded="false"'));
+  const sheet = html.slice(html.indexOf('id="rd-bsheet"'), html.indexOf('<div class="rr-main">'));
+  assert.ok(sheet.includes('role="dialog" aria-modal="true"') && sheet.includes('aria-label="Close"'), 'a dialog with a labelled close button');
+  const ids = (h, cls) => [...h.matchAll(new RegExp('<a href="#([a-z]+)" class="' + cls, 'g'))].map((m) => m[1]);
+  const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+  assert.deepEqual(ids(sheet, 'rr-bmi'), ids(aside, 'rr-mi'), 'the same entries in the same order');
+  assert.ok(sheet.includes('Unlock · 15 credits'), 'the Unlock button too');
+  const css = read('launch/style.css');
+  assert.ok(css.includes('@media (max-width:1000px){.rr-main{grid-template-columns:minmax(0,1fr);gap:24px}.rr-aside{display:none}}'));
+  assert.ok(css.includes('.rr-mbar{display:none}') && css.includes('.rr-mbar{display:flex;'));
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes('function bindSheet()') && js.includes("e.key === 'Escape'") && js.includes("btn.focus({ preventScroll: true })"), 'Escape closes, focus returns to the button');
+});

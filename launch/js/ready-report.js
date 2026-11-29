@@ -37,6 +37,7 @@
     shut: '<circle cx="9" cy="9" r="7"/><path d="M6.5 6.5l5 5M11.5 6.5l-5 5"/>',
     lock: '<rect x="3.5" y="8" width="11" height="8" rx="2"/><path d="M6 8V5.5a3 3 0 0 1 6 0V8"/>',
     talk: '<path d="M3 3.5h12v8.5H8l-4 3v-3H3z"/>',
+    list: '<rect x="2.5" y="3" width="13" height="12" rx="2"/><path d="M5.5 6.5h7M5.5 9.5h7M5.5 12.5h4"/>',
     bolt: '<path d="M10 1.5 3.5 10H9l-1 6.5L14.5 8H9z"/>',
     close: '<path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/>',
     coin: '<circle cx="9" cy="9" r="7"/><path d="M11 6.5H8.3a1.5 1.5 0 0 0 0 3h1.4a1.5 1.5 0 0 1 0 3H7M9 5v1.5M9 12.5V14"/>',
@@ -347,11 +348,18 @@
       + `<div class="rr-fb" id="rd-fb"><label for="rd-fbt" class="rr-h3">${t('closing.label')}</label><textarea id="rd-fbt" rows="4" maxlength="4000"></textarea><button type="button" class="rr-btn" id="rd-fbgo">${t('closing.send')}</button><p class="rr-small" id="rd-fbmsg" aria-live="polite"></p></div></section>`;
     sections.push(['feedback', t('menu.feedback'), '']);
 
-    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="rr-mi${locked ? ' rr-ml' : ''}"${id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('')}`
-      + (x || o.running ? '' : `<li class="rr-mu"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`) + '</ol></nav></aside>';
+    // The menu: a sticky list on the left on a wide screen; on a phone (and up to 1000 px) a "Sections" button that opens it
+    // as a bottom sheet (Round 3, 6e). The same entries in both.
+    const entries = (cls) => sections.map(([id, label, n, locked]) => `<li><a href="#${id}" class="${cls}${locked ? ' rr-ml' : ''}"${cls === 'rr-mi' && id === 'read' ? ' aria-current="true"' : ''}><span>${label}</span><span class="rr-mn">${n ? `<span class="rr-num">${esc(n)}</span>` : ''}${locked ? (o.running ? `<span class="rr-pulse rr-mdot" role="img" aria-label="${t('running.menu')}"></span>` : ico('lock', 14)) : ''}</span></a></li>`).join('');
+    const unlock = (cls) => (x || o.running ? '' : `<li class="${cls}"><a href="#offer" class="rr-btn">${paid ? t('offer.finish') : t('menu.unlock', { n: COST.research })}</a></li>`);
+    const menu = `<aside class="rr-aside" aria-label="${t('menu.label')}"><nav><ol class="rr-menu">${entries('rr-mi')}${unlock('rr-mu')}</ol></nav></aside>`;
+    const mbar = `<div class="rr-mbar"><button type="button" class="rr-btn rr-btn2" id="rd-sections" aria-haspopup="dialog" aria-controls="rd-bsheet" aria-expanded="false">${ico('list', 16)}${t('menu.sections')}</button></div>`;
+    const bsheet = `<div class="rr-bsheetbg" id="rd-bsheet" hidden><div class="rr-bsheet" role="dialog" aria-modal="true" aria-labelledby="rd-bsheeth"><div class="rr-handle" aria-hidden="true"></div>`
+      + `<div class="rr-row1"><h2 class="rr-h3" id="rd-bsheeth">${t('menu.sections')}</h2><button type="button" class="rr-btn rr-btn2 rr-btni" id="rd-bsheetx" aria-label="${t('menu.close')}">${ico('shut', 16)}</button></div>`
+      + `<nav aria-label="${t('menu.label')}"><ol class="rr-bmenu">${entries('rr-bmi')}${unlock('rr-bmu')}</ol></nav></div></div>`;
 
     const body = [read, next, exc, deckSec, offer, compSec, firmsSec, askSec, triedSec, closing].filter(Boolean).join('');
-    return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
+    return `<div class="rr-page">${header}${o.same ? `<p class="rr-small rr-same">${esc(o.same)}</p>` : ''}${mbar}${bsheet}<div class="rr-main">${menu}<div class="rr-content">${body}</div></div></div>`;
   }
 
   const API = { render, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
