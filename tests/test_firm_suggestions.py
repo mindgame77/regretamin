@@ -16,6 +16,7 @@ FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm
 RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
 SPEED = os.path.join(ROOT, 'supabase', 'migrations', '20261129125927_ready_picker_speed.sql')
 RECOVER = os.path.join(ROOT, 'supabase', 'migrations', '20261129125939_ready_research_recover.sql')
+WEIGHTS = os.path.join(ROOT, 'supabase', 'migrations', '20261129140000_ready_picker_weights.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
@@ -73,7 +74,7 @@ def db():
     drop()
 
 
-def _fresh(speed):
+def _fresh(speed, weights=True):
     if not DSN:
         pytest.skip('PICKER_PG_DSN is not set (a throwaway local Postgres)')
     psycopg = pytest.importorskip('psycopg')
@@ -96,6 +97,9 @@ def _fresh(speed):
         conn.execute(open(SPEED).read())    # applying twice is harmless
         conn.execute(open(RECOVER).read())
         conn.execute(open(RECOVER).read())
+        if weights:
+            conn.execute(open(WEIGHTS).read())
+            conn.execute(open(WEIGHTS).read())
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
 
@@ -305,7 +309,7 @@ SPEED_INPUTS = [
 
 def test_speed_gives_the_same_answer_for_every_input():
     before, drop_b = _fresh(speed=False)
-    after, drop_a = _fresh(speed=True)
+    after, drop_a = _fresh(speed=True, weights=False)
     try:
         for kw in SPEED_INPUTS:
             assert pick(before, **kw) == pick(after, **kw), kw
@@ -395,3 +399,61 @@ def test_a_failing_key_trigger_never_stops_an_import(db):
     assert db.execute("select nm from ready_startup_keys where startup_id = 950").fetchone()[0] == 'bulk one'
     db.execute("delete from v2_startups where startup_id = 950")
     assert _keys_are_current(db)
+
+
+# --- ranking weights (PM, PR 575, 29 Nov) --------------------------------------------------------------------------------
+import math
+
+
+def _weights_db():
+    conn, drop = _fresh(speed=True)
+    # four firms with the same deals in the deck's sector and stage; they differ only in how many startups they backed in the
+    # founder's country (BR here, so no firm is based there): 1, 2, 22 and 40
+    conn.execute("insert into firm_summary (firm_id, slug, display_name, hq_country, region) values "
+                 "(31,'c1','C1','GB','europe'),(32,'c2','C2','GB','europe'),(33,'c22','C22','GB','europe'),(34,'c40','C40','GB','europe')")
+    conn.execute("insert into v2_startups (startup_id, startup_name, st_country) select 3000 + g, 'BR' || g, 'BR' from generate_series(1, 40) g")
+    for firm, n in ((31, 1), (32, 2), (33, 22), (34, 40)):
+        conn.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) select %s, 3000 + g, 'Seed', current_date - 400 from generate_series(1, %s) g", (firm, n))
+        conn.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) values (%s, 12, 'Seed', current_date - 30)", (firm,))
+    return conn, drop
+
+
+def _pts(out):
+    return {f['slug']: f for f in out['firms']}
+
+
+def test_country_points_grow_with_startups_and_stop_at_the_cap():
+    db, drop = _weights_db()
+    try:
+        # 43 BR startups in our data: a country we hold under 200 startups for, so the cap is 5
+        by = _pts(pick(db, p_country='BR', p_competitors=None))
+        g = {s: by[s]['geo_pts'] for s in ('c1', 'c2', 'c22', 'c40')}
+        assert g['c1'] == round(20 * math.log(2) / math.log(6), 2) and g['c2'] == round(20 * math.log(3) / math.log(6), 2)
+        assert g['c22'] == g['c40'] == 20
+        # a country we hold many startups for: the cap is 20 startups, so 2 is far from 22
+        db.execute("insert into v2_startups (startup_id, startup_name, st_country) select 5000 + g, 'Filler' || g, 'BR' from generate_series(1, 200) g")
+        by = _pts(pick(db, p_country='BR', p_competitors=None))
+        g = {s: by[s]['geo_pts'] for s in ('c1', 'c2', 'c22', 'c40')}
+        assert g['c1'] < g['c2'] < g['c22'] == g['c40'] == 20
+        assert g['c2'] == round(20 * math.log(3) / math.log(21), 2) and g['c2'] < 0.4 * g['c22']   # 2 does not score like 22
+    finally:
+        drop()
+
+
+def test_a_firm_based_in_the_country_counts_two_more_and_region_is_the_floor(db):
+    by = _pts(pick(db, p_country='US', p_competitors=None))
+    # US: 13 US startups in the fixture, so the cap is 5. beta is based in the US and backed 2 US startups (12, 13): n = 4
+    assert by['beta']['geo_pts'] == round(20 * math.log(5) / math.log(6), 2)
+    # delta is based in Germany and backed none in the US: no country points; a German founder gets the region floor or more
+    assert by['delta']['geo_pts'] == 0
+    de = _pts(pick(db, p_country='DE', p_competitors=None))
+    assert de['delta']['geo_pts'] >= 7
+    # no country known: no country points for anyone
+    assert all(f['geo_pts'] == 0 for f in pick(db, p_country=None, p_competitors=None)['firms'])
+
+
+def test_the_stage_share_weighs_as_much_as_the_sector_share():
+    sql = open(WEIGHTS).read()
+    assert '40.0 as w_sector' in sql and '40.0 as w_stage' in sql and '20.0 as w_country' in sql
+    body = '\n'.join(l for l in sql.lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'drop ' not in body and 'grant ' not in body and 'revoke ' not in body and 'ready_startup_keys k' in body
