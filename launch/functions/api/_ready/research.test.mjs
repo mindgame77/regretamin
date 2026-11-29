@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markLastText, researchPrompt, researchAsk, normUrl, domainOf, pagesSeen, checkSource, answerText, vetted, buildResearch, askLine, investorTips, tooOld, peersOf } from './research.js';
 import { onRequestPost } from '../research.js';
+import { competitorsToCheck } from './recheck.js';
 
 const CONTENT = [
   { type: 'text', text: 'I will search.' },
@@ -203,7 +204,7 @@ test('what founders who raised as much had: shares of the rounds we know, and on
 
 test('new-picker reports: the research is charged, then the stored firms open and all of them get their tips', async () => {
   const order = [];
-  let saved = null, savedPicks = null;
+  let saved = null, savedPicks = null, draft = null;
   const report = { v: 3, company: { name: 'HEFT', stage: 'Pre-seed', sector: 'Hardware' }, facts: [], reds: [], scores: { deck: 9 },
     firms: [{ slug: 'true-ventures', name: 'True Ventures' }], firms_more: 1 };
   const picks = { firms: [{ slug: 'true-ventures', name: 'True Ventures' }, { slug: 'hidden-fund', name: 'Hidden Fund' }], wider: false, outstanding: null };
@@ -213,8 +214,9 @@ test('new-picker reports: the research is charged, then the stored firms open an
     const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return ok({ id: 'u1' });
     if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
-    if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; return new Response(null, { status: 204 }); }
+    if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { saved = JSON.parse(opt.body).result; order.push(saved.research ? 'done' : 'draft'); if (!saved.research) draft = saved; return new Response(null, { status: 204 }); }
     if (u.includes('api.anthropic.com')) return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } });
+    if (u.includes('/rpc/ready_research_charged')) return ok(false);
     if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 15, left: 30 });
     if (u.includes('/rpc/ready_charge')) { order.push('charge'); return ok({ status: 'ok' }); }
     if (u.includes('/rpc/v2_ready_firms_v3')) { order.push('recheck'); const b = JSON.parse(opt.body); assert.deepEqual(b.p_competitors.slice(0, 2), ['Halter', 'Nofence']); assert.deepEqual(b.p_competitor_sites.slice(0, 2), ['halterhq.com', 'nofence.no']);
@@ -230,7 +232,11 @@ test('new-picker reports: the research is charged, then the stored firms open an
   try {
     const r = await (await onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' },
       request: new Request('https://site.example/api/research', { method: 'POST', headers: { authorization: 'Bearer good', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) })).json();
-    assert.deepEqual(order, ['recheck', 'charge', 'save', 'open', 'tips']);            // re-checked (slow), then charged, saved, opened, then the tips
+    // re-checked (slow), then charged, the work saved at once (draft), the picks saved and opened, the tips, the finished report
+    assert.deepEqual(order, ['recheck', 'charge', 'draft', 'save', 'open', 'tips', 'done']);
+    assert.ok(draft.research_paid && draft.research_draft.rows.competitors.length === 2 && draft.research_draft.picks.firms.length >= 1);
+    assert.equal(draft.research_draft.recheck.done, true);
+    assert.ok(!('research_draft' in saved) && !('research_paid' in saved));             // the finished report carries no draft
     assert.deepEqual(r.report.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
     assert.equal(r.report.firms_more, undefined);
     assert.deepEqual(saved.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
@@ -243,4 +249,108 @@ test('the cache mark goes on a copy of the last text block only', () => {
   const m = markLastText(c, { type: 'ephemeral' });
   assert.deepEqual(m[1].cache_control, { type: 'ephemeral' }); assert.equal(m[2].cache_control, undefined);
   assert.equal(c[1].cache_control, undefined);   // the kept turns are not changed
+});
+
+// 29 Nov (PR 574 follow-up): a research that was charged but not saved is finished without a second charge.
+function recoverStub(report, { charged = true, onCharge } = {}) {
+  const st = { order: [], saved: null };
+  st.fetch = async (url, opt = {}) => {
+    const u = String(url);
+    const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (u.includes('/auth/v1/user')) return ok({ id: 'u1' });
+    if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([{ id: 'x', status: 'done', result: report }]);
+    if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { st.saved = JSON.parse(opt.body).result; st.order.push(st.saved.research ? 'done' : 'draft'); return new Response(null, { status: 204 }); }
+    if (u.includes('/rpc/ready_research_charged')) return ok(charged);
+    if (u.includes('/rpc/ready_credits_ok')) { st.order.push('gate'); return ok({ status: 'out', need: 15, left: 0 }); }   // the balance is empty now
+    if (u.includes('api.anthropic.com')) { st.order.push('search'); return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 1, output_tokens: 1 } }); }
+    if (u.includes('/rpc/ready_charge')) { st.order.push('charge'); return ok(onCharge || { status: 'ok', cost: 0, already: true }); }
+    if (u.includes('/rpc/v2_ready_firms_v3')) { st.order.push('recheck'); return ok({ firms: [], conflicts: {}, latest: [] }); }
+    if (u.includes('/rpc/ready_picks_save')) { st.order.push('save'); return ok({ status: 'opened' }); }
+    if (u.includes('/rpc/ready_picks_open')) { st.order.push('open'); return ok({ firms: [{ slug: 'true-ventures', name: 'True Ventures' }, { slug: 'hidden-fund', name: 'Hidden Fund' }], wider: false, outstanding: null }); }
+    if (u.includes('/rpc/v2_ready_firm_tips')) { st.order.push('tips'); return ok([]); }
+    if (u.includes('/rpc/v2_firm_signals_for')) return ok({ signals: [] });
+    if (u.includes('/rpc/v2_ready_research')) return ok({ competitors: [], skip: [], rounds: null, stage: 'Pre-seed', sector_known: true });
+    if (u.includes('/rpc/v2_ready_ask_peers')) return ok(null);
+    throw new Error('unexpected ' + u);
+  };
+  return st;
+}
+const askResearch = () => onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' },
+  request: new Request('https://site.example/api/research', { method: 'POST', headers: { authorization: 'Bearer good', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) });
+
+test('charged and saved as a draft: pressing again finishes from the draft, with no credit check, no search, no charge', async () => {
+  const rows = { competitors: [{ name: 'Halter', site: 'halterhq.com', what: 'x', raised: '', backers: [], move: '', src: 'https://halterhq.com' }], tried: [] };
+  const report = { v: 3, company: { name: 'HEFT', stage: 'Pre-seed', sector: 'Hardware' }, facts: [], reds: [], scores: { deck: 9 },
+    firms: [{ slug: 'true-ventures', name: 'True Ventures' }], firms_more: 1, research_paid: '2026-11-29T06:25:02Z',
+    research_draft: { rows, meta: { searches: 7, model: 'claude-opus-5-5', tokens_in: 9, tokens_out: 9, tokens_cache_read: 3, tokens_cache_write: 1 },
+      recheck: { done: true, tries: 1 }, picks: { firms: [{ slug: 'true-ventures' }, { slug: 'hidden-fund' }] } } };
+  const st = recoverStub(report);
+  const real = globalThis.fetch; globalThis.fetch = st.fetch;
+  try {
+    const res = await askResearch(), j = await res.json();
+    assert.equal(res.status, 200);
+    assert.deepEqual(st.order, ['save', 'open', 'tips', 'done']);
+    assert.deepEqual(j.research.competitors.map((c) => c.name), ['Halter']);
+    assert.equal(j.research.searches, 7); assert.equal(j.research.finished_later, true);
+    assert.deepEqual(j.report.firms.map((f) => f.slug), ['true-ventures', 'hidden-fund']);
+    assert.ok(!('research_draft' in st.saved) && !('research_paid' in st.saved));
+  } finally { globalThis.fetch = real; }
+});
+
+test('charged before the draft existed (the run of 29 Nov 06:25): the research runs again, the charge costs nothing', async () => {
+  const report = { v: 3, company: { name: 'HEFT', stage: 'Pre-seed', sector: 'Hardware' }, facts: [], reds: [], scores: { deck: 9 },
+    firms: [{ slug: 'true-ventures', name: 'True Ventures' }], firms_more: 1 };
+  const st = recoverStub(report);
+  const real = globalThis.fetch; globalThis.fetch = st.fetch;
+  try {
+    const res = await askResearch(), j = await res.json();
+    assert.equal(res.status, 200);
+    assert.ok(!st.order.includes('gate'));                                   // the empty balance is not asked: it was paid
+    assert.deepEqual(st.order.slice(0, 4), ['search', 'recheck', 'charge', 'draft']);
+    assert.ok(j.research && st.saved.research);
+  } finally { globalThis.fetch = real; }
+});
+
+test('not charged yet: the credit check still stops an empty balance before any search', async () => {
+  const report = { v: 3, company: { name: 'HEFT' }, facts: [], reds: [], firms: [] };
+  const st = recoverStub(report, { charged: false });
+  const real = globalThis.fetch; globalThis.fetch = st.fetch;
+  try {
+    const res = await askResearch();
+    assert.equal(res.status, 402);
+    assert.deepEqual(st.order, ['gate']);
+  } finally { globalThis.fetch = real; }
+});
+
+test('5 to 7 competitors are listed (founder, 28 Nov 21:36): most direct first, then by funding, never padded', async () => {
+  const { strongest, moneyOf, SHOWN } = await import('./research.js');
+  assert.deepEqual(SHOWN, { min: 5, max: 7 });
+  assert.equal(moneyOf('$12M Series A, 2025'), 12e6); assert.equal(moneyOf('raised $850K seed'), 850e3); assert.equal(moneyOf('$1.2B total'), 1.2e9);
+  assert.equal(moneyOf('Series A, amount not disclosed'), 0);
+  const c = (name, direct, funding) => ({ name, direct, funding });
+  // 10 found, 3 of them direct: the 3 direct first (by funding), then the best of the rest fill to 5
+  const ten = [c('a', 1, 5e6), c('b', 2, 1e6), c('c', 0, 9e9), c('d', 2, 20e6), c('e', 1, 0), c('f', 1, 30e6), c('g', 2, 3e6), c('h', 0, 1e6), c('i', 1, 2e6), c('j', 0, 0)];
+  let out = strongest(ten);
+  assert.deepEqual(out.shown.map((x) => x.name), ['d', 'g', 'b', 'f', 'a']); assert.equal(out.more, 5);
+  // 9 direct: never more than 7
+  out = strongest(Array.from({ length: 9 }, (_, i) => c('x' + i, 2, i)));
+  assert.equal(out.shown.length, 7); assert.equal(out.shown[0].name, 'x8'); assert.equal(out.more, 2);
+  // 6 direct of 8: all 6 direct listed, the others left off
+  out = strongest([...Array.from({ length: 6 }, (_, i) => c('d' + i, 2, 0)), c('o1', 1, 9e9), c('o2', 0, 9e9)]);
+  assert.equal(out.shown.length, 6); assert.ok(out.shown.every((x) => x.direct === 2));
+  // only 3 real ones: 3, no padding
+  out = strongest([c('a', 0, 0), c('b', 1, 0), c('c', 2, 0)]);
+  assert.deepEqual(out.shown.map((x) => x.name), ['c', 'b', 'a']); assert.equal(out.more, 0);
+  assert.ok(/"direct"/.test(researchPrompt()) && /same buyer AND the same problem/.test(researchPrompt()));
+});
+
+test('all the competitors found still exclude firms; only the strongest are listed', () => {
+  const seen = new Map(Array.from({ length: 10 }, (_, i) => ['site.example/c' + i, { url: 'https://site.example/c' + i, title: 'C' + i }]));
+  const rows = vetted({ competitors: Array.from({ length: 10 }, (_, i) => ({ name: 'C' + i, website: 'c' + i + '.com', direct: i < 2 ? 2 : 0, source: 'https://site.example/c' + i })) }, seen);
+  assert.equal(rows.competitors.length, 10);
+  const r = buildResearch(rows, { competitors: [], skip: [{ slug: 'f', name: 'F', backed: ['C9'] }] }, { company: {} }, {});
+  assert.equal(r.competitors.length, 5); assert.equal(r.competitors_more, 5);
+  assert.deepEqual(r.competitors.slice(0, 2).map((x) => x.name), ['C0', 'C1']);
+  assert.deepEqual(r.skip[0].backed, ['C9']);                     // a firm holding an unlisted competitor is still named, with it
+  assert.equal(competitorsToCheck(rows, { competitors_named: [] }).names.length, 10);   // and the re-check uses all ten
 });

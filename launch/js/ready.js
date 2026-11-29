@@ -275,7 +275,9 @@
     }
     return parts.map((p, n) => part(letters[n] || '', p[0], p[1], p[2], p[3], p[4])).join('');
   }
-  const LOCK = (on) => `<div class="rd-lock"><div class="rd-blur">${'<div class="rd-row"><i class="rd-dot"></i><b>Company name, city</b><span class="rd-wh">Series A</span><span></span><span>$00M · backed by Firm name, Firm name</span><span>2026</span></div>'.repeat(3)}</div><div class="rd-offer"><div><b>Full research</b><p id="rd-rmsg">Your competitors and who funded them. Who tried this before, and the founders to ask. The firms to skip.</p></div><span class="rd-pr">${COST.research} credits</span><button type="button" class="rd-buy" id="rd-buy"${on ? '' : ' disabled'}>Get the full research</button></div></div>`;
+  // A research that was charged but stopped before it was saved (r.research_paid) is finished by the same button, free.
+  const PAID_MSG = `Your ${COST.research} credits for this research are already taken. Press to finish it: you will not be charged again.`;
+  const LOCK = (on, paid) => `<div class="rd-lock"><div class="rd-blur">${'<div class="rd-row"><i class="rd-dot"></i><b>Company name, city</b><span class="rd-wh">Series A</span><span></span><span>$00M · backed by Firm name, Firm name</span><span>2026</span></div>'.repeat(3)}</div><div class="rd-offer"><div><b>Full research</b><p id="rd-rmsg">${paid ? PAID_MSG : 'Your competitors and who funded them. Who tried this before, and the founders to ask. The firms to skip.'}</p></div><span class="rd-pr">${paid ? 'Paid' : COST.research + ' credits'}</span><button type="button" class="rd-buy" id="rd-buy"${on ? '' : ' disabled'}>${paid ? 'Finish the research' : 'Get the full research'}</button></div></div>`;
   const WHYR = { no_key: 'The model key is not set on this address yet.', model_no_credit: 'The model account has no credit. Try again later.', sign_in: 'Please sign in again.', daily_limit: 'That is the limit for 24 hours. Nothing was charged. Try again tomorrow.', credits_unavailable: 'Credits cannot be checked right now. Nothing was charged. Try again in a minute.' };
   async function research(r) {
     const b = $('rd-buy'), msg = $('rd-rmsg');
@@ -289,8 +291,11 @@
       j = await res2.json();
     } catch (e) { j = null; }
     if (!res2 || !res2.ok || !j || !j.research) {
-      b.disabled = false; b.textContent = 'Get the full research';
-      msg.textContent = j && j.error === 'out_of_credits' ? needMsg(j, 'research') : WHYR[j && j.error] || 'The research did not go through. Nothing was charged. Try again.';
+      const paid = (j && j.paid) || r.research_paid;
+      b.disabled = false; b.textContent = paid ? 'Finish the research' : 'Get the full research';
+      msg.textContent = j && j.error === 'out_of_credits' ? needMsg(j, 'research')
+        : paid ? 'The research stopped before it was saved. ' + PAID_MSG
+        : WHYR[j && j.error] || 'The research did not go through. Nothing was charged. Try again.';
       if (j && j.error === 'out_of_credits') { seePlans(msg); plans(); }
       return;
     }
@@ -431,11 +436,11 @@
       + step(2, `<h2>Improve these <small>${yel.length ? yel.length + ' · not deal-breakers, but investors will notice' : 'nothing stood out'}</small></h2>${yel.length ? head('How to improve it') + rows(yel, 'rd-yel') : ''}`)
       + (v3
         ? (r.research ? step(3, `${PAID_H}<div id="rd-s3">${researchHtml(r.research, r)}</div>`, false, 'rd-st3', 'rd-paid')
-                      : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT)}</div>`, false, 'rd-st3'))
+                      : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT, !!r.research_paid)}</div>`, false, 'rd-st3'))
           + step(4, `<h2>${(r.scores && r.scores.deck != null && r.scores.deck < 8) ? 'Who to aim at once this is fixed' : 'Pitch these firms, in this order'}</h2>${whereBox(r)}${picksHtml(r)}`, true, 'rd-st4')
         : r.research
         ? step(3, `${PAID_H}<div id="rd-s3">${researchHtml(r.research, r)}</div>`, true, 'rd-st3', 'rd-paid')
-        : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT)}</div>`, false, 'rd-st3')
+        : step(3, `<h2>Know your competitors</h2><div id="rd-s3">${LOCK(!!REPORT, !!r.research_paid)}</div>`, false, 'rd-st3')
           + step(4, `<h2>Pitch these firms, in this order</h2>${firms.length ? `<div class="rd-sub"><span class="rd-tag">Start here</span><span>They fit your stage and field and are writing cheques now.</span></div>${whereBox(r)}${firms.slice(0, FREE_FIRMS).map(firmRow).join('')}<div id="rd-f4">${moreFirms(r)}</div>` : '<p class="rd-none">We found no firm with a recent deal at your stage in your field.</p>'}`, true, 'rd-st4'));
     res.insertAdjacentHTML('beforeend', FEEDBACK + `<p class="rd-aip"><b>Hand this to your AI, with your deck:</b> ${esc(AI_ASK)}</p>`);
     renumber();

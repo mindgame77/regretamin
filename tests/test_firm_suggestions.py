@@ -14,6 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG = os.path.join(ROOT, 'supabase', 'migrations', '20261129030512_ready_firm_picker_v3.sql')
 FOLLOW = os.path.join(ROOT, 'supabase', 'migrations', '20261129051108_ready_firm_picker_followup.sql')
 RECHECK = os.path.join(ROOT, 'supabase', 'migrations', '20261129052720_ready_firm_picker_recheck.sql')
+SPEED = os.path.join(ROOT, 'supabase', 'migrations', '20261129125927_ready_picker_speed.sql')
+RECOVER = os.path.join(ROOT, 'supabase', 'migrations', '20261129125939_ready_research_recover.sql')
 STUB = os.path.join(ROOT, 'tests', 'sql', 'ready_picker_stub.sql')
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
 
@@ -66,6 +68,12 @@ insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amoun
 
 @pytest.fixture(scope='module')
 def db():
+    conn, drop = _fresh(speed=True)
+    yield conn
+    drop()
+
+
+def _fresh(speed):
     if not DSN:
         pytest.skip('PICKER_PG_DSN is not set (a throwaway local Postgres)')
     psycopg = pytest.importorskip('psycopg')
@@ -83,12 +91,19 @@ def db():
     conn.execute(open(RECHECK).read())
     conn.execute(open(RECHECK).read())
     conn.execute(FIXTURE)
+    if speed:
+        conn.execute(open(SPEED).read())
+        conn.execute(open(SPEED).read())    # applying twice is harmless
+        conn.execute(open(RECOVER).read())
+        conn.execute(open(RECOVER).read())
     conn.execute('select v2_signals_recalc(null)')
     conn.execute('delete from v2_signal_queue')
-    yield conn
-    conn.close()
-    with psycopg.connect(DSN, autocommit=True) as c:
-        c.execute(f'drop database {name} with (force)')
+
+    def drop():
+        conn.close()
+        with psycopg.connect(DSN, autocommit=True) as c:
+            c.execute(f'drop database {name} with (force)')
+    return conn, drop
 
 
 def pick(db, **kw):
@@ -271,3 +286,112 @@ def test_conflicts_name_the_competitor_and_twenty_are_checked(db):
     assert 'alpha' in out['conflicts'] and 'alpha' not in [f['slug'] for f in out['firms']]
     body = '\n'.join(l for l in open(RECHECK).read().lower().splitlines() if not l.lstrip().startswith('--'))
     assert 'drop function' not in body and 'grant ' not in body and 'revoke ' not in body   # replaced in place, grants kept
+
+
+# --- speed (PM, 28 Nov 21:34): the same answers, looked up instead of cleaned on every call ---------------------------
+SPEED_INPUTS = [
+    dict(),
+    dict(p_country=None),
+    dict(p_stage='Pre-seed'),
+    dict(p_competitors=['Stripe, Inc.']),
+    dict(p_competitors=['Totally Different Name'], p_competitor_sites=['https://www.rivalbr.com/about']),
+    dict(p_competitors=['Ada']),
+    dict(p_competitors=['Ada'], p_competitor_sites=['ada-de.example']),
+    dict(p_competitors=['Filler %d' % i for i in range(12)] + ['RivalUS']),
+    dict(p_competitors=['RIVALUS LLC', 'rival-br', 'Ada GmbH', 'x', ''], p_competitor_sites=[None, 'http://rivalbr.com', None, 'ada-de.example?q=1', None]),
+    dict(p_competitors=None, p_sectors=['Payments'], p_ask=2000000),
+]
+
+
+def test_speed_gives_the_same_answer_for_every_input():
+    before, drop_b = _fresh(speed=False)
+    after, drop_a = _fresh(speed=True)
+    try:
+        for kw in SPEED_INPUTS:
+            assert pick(before, **kw) == pick(after, **kw), kw
+    finally:
+        drop_b(); drop_a()
+
+
+def _keys_are_current(db):
+    return db.execute("""select count(*) from (
+        (select startup_id, _ready_norm_name(startup_name), _ready_norm_domain(domain) from v2_startups
+         except select startup_id, nm, dom from ready_startup_keys)
+        union all
+        (select startup_id, nm, dom from ready_startup_keys
+         except select startup_id, _ready_norm_name(startup_name), _ready_norm_domain(domain) from v2_startups)) d""").fetchone()[0] == 0
+
+
+def test_startup_keys_follow_inserts_updates_and_deletes(db):
+    assert _keys_are_current(db)
+    db.execute("insert into v2_startups (startup_id, startup_name, domain, st_country) values (900, 'Newco Ltd', 'www.newco.example', 'US'), (901, 'Gone', null, 'US')")
+    assert _keys_are_current(db)
+    db.execute("insert into v2_deals (firm_id, startup_id, round, deal_date) values (2, 900, 'Seed', current_date - 20)")
+    assert 'beta' in pick(db, p_competitors=['newco'])['conflicts']                # found by its new cleaned name
+    db.execute("update v2_startups set startup_name = 'Renamed Co' where startup_id = 900")
+    assert _keys_are_current(db)
+    assert 'beta' not in pick(db, p_competitors=['newco'])['conflicts']
+    assert 'beta' in pick(db, p_competitors=['x'], p_competitor_sites=['newco.example'])['conflicts']   # the website still matches
+    db.execute("update v2_startups set domain = 'other.example' where startup_id = 900")
+    assert _keys_are_current(db)
+    assert 'beta' not in pick(db, p_competitors=['x'], p_competitor_sites=['newco.example'])['conflicts']
+    db.execute("delete from v2_deals where startup_id = 900")
+    db.execute("delete from v2_startups where startup_id in (900, 901)")
+    assert _keys_are_current(db)
+    assert db.execute('select count(*) from ready_startup_keys where startup_id in (900, 901)').fetchone()[0] == 0
+
+
+def test_startup_keys_are_not_readable_by_visitors(db):
+    for role in ('authenticated', 'anon'):
+        db.execute(f'set role {role}')
+        try:
+            with pytest.raises(Exception):
+                db.execute('select * from ready_startup_keys')
+        finally:
+            db.execute('rollback') if db.info.transaction_status else None
+            db.execute('reset role')
+
+
+def test_speed_migration_drops_nothing_and_grants_nothing():
+    body = '\n'.join(l for l in open(SPEED).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'drop ' not in body and 'grant ' not in body and 'delete from public.v2' not in body and 'update public.v2' not in body
+    assert 'ready_startup_keys k' in body and '_ready_norm_name(s.startup_name) as nm' not in body
+
+
+def test_a_charged_research_is_known_to_its_owner_only(db):
+    me, other = uuid.uuid4(), uuid.uuid4()
+    rep = uuid.uuid4()
+    db.execute('insert into ready_reports (id, user_id, status) values (%s, %s, %s)', (rep, me, 'done'))
+    q = 'select ready_research_charged(%s)'
+    assert call(db, me, q, (rep,)) is False
+    _charge(db, me, rep, 'report')
+    assert call(db, me, q, (rep,)) is False          # the 10-credit report is not the research
+    _charge(db, me, rep, 'research')
+    assert call(db, me, q, (rep,)) is True
+    assert call(db, other, q, (rep,)) is False       # someone else's report: nothing to finish
+    assert call(db, None, q, (rep,)) is False        # not signed in
+    db.execute('set role anon')
+    try:
+        with pytest.raises(Exception):
+            db.execute(q, (rep,))
+    finally:
+        db.execute('rollback') if db.info.transaction_status else None
+        db.execute('reset role')
+    body = '\n'.join(l for l in open(RECOVER).read().lower().splitlines() if not l.lstrip().startswith('--'))
+    assert 'credit_log' not in body and 'check_balances' not in body and 'update ' not in body   # reads through _ready_charged only
+
+
+def test_a_failing_key_trigger_never_stops_an_import(db):
+    # PM review (29 Nov): other bots import startups in bulk; the keys may miss a row, the import must not fail
+    db.execute('alter table ready_startup_keys rename to ready_startup_keys_away')
+    try:
+        db.execute("insert into v2_startups (startup_id, startup_name, st_country) values (950, 'Bulk One', 'US'), (951, 'Bulk Two', 'US')")
+        db.execute("update v2_startups set startup_name = 'Bulk Uno' where startup_id = 950")
+        db.execute("delete from v2_startups where startup_id = 951")
+        assert db.execute('select count(*) from v2_startups where startup_id = 950').fetchone()[0] == 1
+    finally:
+        db.execute('alter table ready_startup_keys_away rename to ready_startup_keys')
+    db.execute("update v2_startups set startup_name = 'Bulk One' where startup_id = 950")   # the next change fills the key in
+    assert db.execute("select nm from ready_startup_keys where startup_id = 950").fetchone()[0] == 'bulk one'
+    db.execute("delete from v2_startups where startup_id = 950")
+    assert _keys_are_current(db)
