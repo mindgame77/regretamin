@@ -117,7 +117,8 @@ export function assemble(model, firms) {
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
       story: clip(co.story, 260), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
-    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : 'Ready to send.',
+    // no red flags but under 8 (founder, 29 Nov 15:24): "Almost ready." The page sets it by the same rule for older reports.
+    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
@@ -247,7 +248,7 @@ export function withPicks(report, answer, sc) {
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
   const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
-  const next = nextStep(deck, sc, ask);
+  const next = nextStep(deck, sc, ask, (r.reds || []).length);
   const out = { ...r, v: 3,
     read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
       country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },

@@ -302,7 +302,7 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   // One thing to do per part (founder, 26 Nov: "make it useful for someone who's reading and actionable"). Fixed wording, by rule.
   const todo = {
     competitors: competitors.length ? 'Put these on your competition slide. Have your answer ready for each one.' : '',
-    firms: !ready && nf ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
+    firms: !ready && nf ? ((report.reds || []).length ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : 'Polish the yellow items to reach 8. Then pitch.') : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
     tried: rows.tried.length ? 'Message one of these founders this week. Ask the three questions.' : '',
     ask: r ? (ask ? 'Be ready to defend your number against these rounds.' : 'Add your ask to the deck: the amount and what it pays for.') : '',
   };

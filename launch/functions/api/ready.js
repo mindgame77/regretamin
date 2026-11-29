@@ -83,7 +83,11 @@ export async function onRequestPost(ctx) {
     await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify({ result: report }) }).catch(() => {});
     return json({ report: forPage(report), id });
   }
-  if (row.status === 'done' && row.result) return json({ report: forPage(row.result), id });
+  if (row.status === 'done' && row.result) {   // a saved report: the right "N more firms that fit" (see ready-view.js)
+    const r = row.result;
+    const more = r.v === 3 && !r.research && r.firms_more != null ? await callRpc('ready_picks_more', { p_report: id }) : null;
+    return json({ report: forPage(r, Number.isInteger(more) ? more : null), id });
+  }
   if (!String(row.deck_path || '').startsWith(`${user.id}/`)) return json({ error: 'not_found' }, 404);
 
   // 10 credits for a report (the database decides the amount). Enough credits are checked before the model is asked; they are taken after.

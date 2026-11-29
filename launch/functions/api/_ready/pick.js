@@ -81,11 +81,14 @@ export function isOutstanding(deck, traction, special) {
 export const NEXT = {
   pitch: 'Next step: pitch now. Start with the first firm below.',
   fix: 'Next step: fix these first. Then pitch the firms below.',
+  // no red flags and under 8 (founder, 29 Nov 15:24)
+  polish: 'Polish the yellow items to reach 8. Then pitch.',
   not_vc: 'Next step: a VC is not your next step yet. Build the product or win first users, then come back.',
 };
-export function nextStep(deck, sc, ask) {
+export function nextStep(deck, sc, ask, nReds) {
   if (sc && sc.reads === 'Idea') return { kind: 'not_vc', text: NEXT.not_vc };
   const ready = deck == null || Number(deck) >= READY_AT;
+  if (!ready && nReds === 0) return { kind: 'fix', text: NEXT.polish };
   if (!ready || (ask && ask.verdict !== 'ok') || (sc && sc.differs)) return { kind: 'fix', text: NEXT.fix };
   return { kind: 'pitch', text: NEXT.pitch };
 }
@@ -195,7 +198,8 @@ export function splitPicks(full) {
   const firms = Array.isArray(r.firms) ? r.firms : [];
   const { outstanding, ...rest } = r;
   return {
-    report: { ...rest, firms: firms.slice(0, FREE_FIRMS), firms_more: Math.max(0, firms.length - FREE_FIRMS), wider: !!r.wider && firms.slice(0, FREE_FIRMS).some((f) => f.match === 'wider') },
+    // firms_more: the firms the research adds that the page can show (29 Nov 15:24): not the hidden groups, not competitor holders
+    report: { ...rest, firms: firms.slice(0, FREE_FIRMS), firms_more: firms.slice(FREE_FIRMS).filter((f) => f && !HIDDEN_TIERS.includes(f.tier) && f.tier !== 'held').length, wider: !!r.wider && firms.slice(0, FREE_FIRMS).some((f) => f.match === 'wider') },
     picks: { firms, outstanding: outstanding || null, wider: !!r.wider },
   };
 }
@@ -208,9 +212,12 @@ export function openPicks(report, picks) {
 
 // What the report page is sent (founder, 29 Nov 15:04): the "knows your sector, not buying now" and "long shots" groups are not
 // shown and not sent to the page. Display only: the picking, the stored report and the logs keep them as they are.
+// more: the right "N more firms that fit" for a saved report, when the database has answered it (ready_picks_more); reports
+// saved before 29 Nov 15:24 counted the hidden groups in firms_more. No firms left to add: the count goes, and with it the line.
 export const HIDDEN_TIERS = ['feedback', 'long'];
-export function forPage(report) {
+export function forPage(report, more) {
   if (!report || typeof report !== 'object' || !Array.isArray(report.firms)) return report;
+  if (Number.isInteger(more) && more >= 0 && report.firms_more != null && !report.research) report = { ...report, firms_more: more };
   const hide = (f) => f && HIDDEN_TIERS.includes(f.tier);
   if (!report.firms.some(hide)) return report;
   const gone = new Set(report.firms.filter(hide).map((f) => f.slug));

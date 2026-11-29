@@ -1592,6 +1592,7 @@
   },
   "next": {
    "pitch": "Ready to pitch.",
+   "almost": "Almost ready.",
    "not_vc": "A VC is not your next step yet.",
    "not_vc_line": "Build the product or win first users, then come back.",
    "reds": [
@@ -1678,6 +1679,7 @@
    "skip_h": "Skip these firms: each holds a competitor",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
+   "polish_first": "Polish the yellow items to reach 8. Then pitch.",
    "outstanding": "You can approach any active firm.",
    "outstanding_link": "Investors in your field, active now",
    "outstanding_latest": "Latest to invest",

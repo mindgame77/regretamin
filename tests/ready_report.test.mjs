@@ -150,7 +150,7 @@ test('phone: nothing scrolls sideways but the strip (CSS rules)', () => {
 
 test('founder notes 29 Nov: no subtitles, count sentences or header line anywhere', () => {
   for (const name of Object.keys(DEMOS)) {
-    const rep = DEMOS[name].report, html = draw(name), flat = text(html).replace(/\s+/g, ' ');
+    const rep = DEMOS[name].report, html = draw(name), flat = text(html).replace(/\s+/g, ' ').replace(copy.firms.polish_first, '');   // the polish bar says "Then pitch." on purpose (29 Nov 15:24)
     for (const line of Object.values((rep.research && rep.research.now) || {})) assert.ok(!flat.includes(line), name + ': subtitle from the research: ' + line);
     for (const gone of ['Then pitch.', 'Who to aim at once this is fixed', 'Firms picked for your stage and field', 'Fewer than five firms match', 'companies an investor will compare you with', 'startups tried this before']) assert.ok(!flat.includes(gone), name + ': ' + gone);
     const co = rep.company || {};
@@ -584,4 +584,45 @@ test('firm groups and "What to say" from a score of 7; under 7 one plain list (2
   assert.ok(read('launch/functions/api/_ready/rules.js').includes('groups: deck == null || deck >= GROUPS_AT') && read('launch/functions/api/_ready/recheck.js').includes('groups = deck == null || deck >= GROUPS_AT'));
   const pdf = R.renderPdf(DEMOS['finished-7'].report, { copy });
   assert.ok(pdf.includes('What to say:') && !pdf.includes('Apply:'), 'the PDF: what to say from 7, the apply link from 8');
+});
+
+test('"N more firms that fit" counts only firms the page can show; none left: no line (29 Nov 15:24)', async () => {
+  const { splitPicks, forPage } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  const tiers = ['best', 'strong', 'strong', 'strong', 'rest', 'feedback', 'long', 'long'];
+  const { report } = splitPicks({ firms: tiers.map((t, i) => ({ slug: 's' + i, tier: t })) });
+  assert.equal(report.firms_more, 3, 'new reports save the right count: 2 shown, 3 more that fit, the hidden groups left out');
+  // a saved report: the database's answer replaces the old count; before the research only
+  const saved = { ...DEMOS['before-research'].report, v: 3, firms_more: 6 };
+  assert.equal(forPage(saved, 2).firms_more, 2);
+  assert.equal(forPage(saved, null).firms_more, 6, 'no answer from the database: the saved number stays');
+  assert.equal(forPage({ ...saved, research: {} }, 2).firms_more, 6, 'after the research the count is not used');
+  const none = R.render(forPage(saved, 0), { copy });
+  assert.ok(!none.includes('more firms that fits') && !/rr-lockc[^>]*>\s*<p class="rr-h3">\d+ more firm/.test(none) && !none.includes('>0 more'), 'nothing left to count: no line');
+  const two = R.render(forPage(saved, 2), { copy });
+  assert.ok(two.includes('2 more firms that fit'), 'the locked line with the right number');
+  for (const f of ['ready.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('ready_picks_more'), f + ' asks the database for the right number');
+  assert.ok(fs.existsSync(new URL('supabase/migrations/20261129233000_ready_picks_more.sql', root)));
+});
+
+test('a deck with no red flags under 8 reads "Almost ready." and "Polish the yellow items to reach 8. Then pitch." (29 Nov 15:24)', async () => {
+  const seven = draw('finished-7'), flat = text(seven).replace(/\s+/g, ' ');
+  assert.ok(seven.includes('<h1 class="rr-display">Almost ready.</h1>'), 'the headline, also for a report saved with "Ready to send."');
+  assert.ok(flat.includes('Do this next Polish the yellow items to reach 8. Then pitch.') && !flat.includes('Fix the red flags first'), 'the firms\' Do this next');
+  const pdf = R.renderPdf(DEMOS['finished-7'].report, { copy });
+  assert.ok(pdf.includes('Almost ready.') && pdf.includes('Polish the yellow items to reach 8. Then pitch.') && !pdf.includes('Ready to send.'), 'the PDF');
+  assert.equal(R.verdictOf(DEMOS['finished-7'].report, copy), 'Almost ready.');
+  assert.equal(R.nextTextOf({ ...DEMOS['finished-7'].report, v: 3, next: { kind: 'fix', text: 'Next step: fix these first. Then pitch the firms below.' } }, copy), 'Polish the yellow items to reach 8. Then pitch.');
+  const js = read('launch/js/ready.js');
+  assert.ok(js.includes('VERDICT: ${window.RegretReport.verdictOf(r, T)}') && js.includes('L.push(window.RegretReport.nextTextOf(r, T))'), 'Copy for AI');
+  // red flags, and 8 and up: as before
+  assert.ok(draw('finished-below-8').includes('<h1 class="rr-display">Fix 3 things first.</h1>') && text(draw('finished-below-8')).includes('Fix the red flags first. Then press Pitch.'));
+  assert.ok(draw('finished-8').includes('<h1 class="rr-display">Ready to pitch.</h1>'));
+  // when the report is made
+  const { nextStep, NEXT } = await import(new URL('launch/functions/api/_ready/pick.js', root).href);
+  assert.equal(nextStep(7.4, null, { verdict: 'ok' }, 0).text, NEXT.polish);
+  assert.equal(nextStep(6.6, null, { verdict: 'ok' }, 1).text, NEXT.fix);
+  assert.equal(nextStep(8.2, null, { verdict: 'ok' }, 0).kind, 'pitch');
+  const { assemble } = await import(new URL('launch/functions/api/_ready/rules.js', root).href);
+  const a = assemble({ company: { stage: 'Seed' }, flags: [{ n: 125, level: 'yellow' }], strengths: [{ n: 37, what: 'x', where: 'Slide 2' }] }, null);
+  assert.ok(a.reds.length === 0 && a.scores.deck < 8 ? a.verdict === 'Almost ready.' : a.verdict === 'Ready to send.', 'the verdict set by rule: ' + a.verdict + ' ' + a.scores.deck);
 });

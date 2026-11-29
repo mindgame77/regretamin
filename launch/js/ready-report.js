@@ -109,6 +109,11 @@
   }
 
   // ---- the page -------------------------------------------------------------------------------------------------------------
+  // A deck with no red flags that scores under 8 (founder, 29 Nov 15:24): "Almost ready." and "Polish the yellow items to reach 8.
+  // Then pitch." Set by rule when the page is drawn, so reports made before read right too. Red flags or 8 and up: as before.
+  const almost = (r) => { const d = r && r.scores && r.scores.deck != null ? Number(r.scores.deck) : null; return d != null && d < READY && !((r.reds || []).length); };
+  function verdictOf(r, T) { return almost(r) ? ((T && T.next && T.next.almost) || 'Almost ready.') : (r && r.verdict) || ''; }
+  function nextTextOf(r, T) { return almost(r) ? ((T && T.firms && T.firms.polish_first) || 'Polish the yellow items to reach 8. Then pitch.') : (r && r.next && r.next.text) || ''; }
   function render(r, o) {
     o = o || {}; r = pageCopy(r);
     const T = o.copy || {}, t = (path, v) => { let x = T; for (const k of path.split('.')) x = x && x[k]; if (Array.isArray(x) && v && 'n' in v) x = x[Number(v.n) === 1 ? 0 : 1]; return esc(fill(x == null ? path : x, v)); };
@@ -150,7 +155,7 @@
 
     // Your next step and the score
     const kind = r.next && r.next.kind, reds = r.reds || [], yel = r.yellows || [], good = r.good || [];
-    const h1 = kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : esc(r.verdict || '');
+    const h1 = kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : esc(verdictOf(r, T));
     const c = r.checks || {};
     const notes = [kind === 'not_vc' ? `<p class="rr-body">${t('next.not_vc_line')}</p>` : '',
       c.stage ? `<p class="rr-small">${t('next.stage_check', { claimed: String(c.stage.claimed).toLowerCase(), reads: c.stage.reads === 'Idea' ? 'an idea' : String(c.stage.reads).toLowerCase(), why: c.stage.why || '' })}${c.stage.reads !== 'Idea' ? ' ' + t('next.stage_firms', { reads: String(c.stage.reads).toLowerCase() }) : ''}</p>` : '',
@@ -334,7 +339,7 @@
     const firmsLocked = !x && more ? lockCard(t('locked.firms', { n: more })) : '';
     const nReal = shown.filter((f) => f.tier !== 'held').length;
     const few = x && nReal < 3 ? `<div class="rr-notice rr-nn">${ico('warn', 18)}<p class="rr-body rr-ntxt">${nReal ? t('firms.few', { n: nReal }) : t('firms.none')}</p><a class="rr-link" href="/investors/" target="_blank" rel="noopener">${t('firms.browse')}</a></div>` : '';
-    const firmTodo = !ready && shown.length && x ? t('firms.fix_first') : nowLine('firms');
+    const firmTodo = !ready && shown.length && x ? (almost(r) ? t('firms.polish_first') : t('firms.fix_first')) : nowLine('firms');
     // No heading line here: the frame opens Part 3 straight with the firm groups (round 4, 29 Nov 14:30). The section keeps its
     // name for the menu and for screen readers.
     const firmsSec = `<section id="firms" aria-label="${t('firms.h')}" class="rr-sec">${o.where || ''}`
@@ -463,7 +468,7 @@
     }
     // The verdict and the score
     const reds = r.reds || [], yel = r.yellows || [], good = r.good || [], kind = r.next && r.next.kind;
-    p('h2', kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : r.verdict || '');
+    p('h2', kind === 'pitch' ? t('next.pitch') : kind === 'not_vc' ? t('next.not_vc') : verdictOf(r, T));
     p('p', [deck != null ? t(P + 'score', { n: deck }) + ' ' : '', [reds.length ? t('next.reds', { n: reds.length }) : '', yel.length ? t('next.polish', { n: yel.length }) : '', good.length ? t('next.strengths', { n: good.length }) : ''].filter(Boolean).join(', ') + '.']);
     if (kind === 'not_vc') p('p', t('next.not_vc_line'));
     // What's exceptional
@@ -551,7 +556,7 @@
       }
     }
     // The firms' Do this next ends Part 3, after the ask (round 4)
-    if (x && firms.length) todo(!ready ? T.firms && T.firms.fix_first : x.todo && x.todo.firms);
+    if (x && firms.length) todo(!ready ? T.firms && (almost(r) ? T.firms.polish_first : T.firms.fix_first) : x.todo && x.todo.firms);
     // Report only: one closing line about the full research. No blurred blocks.
     if (!x) {
       p('h2', t(P + 'research_h'));
@@ -640,7 +645,7 @@
     };
   }
 
-  const API = { render, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

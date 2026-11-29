@@ -20,5 +20,14 @@ export async function onRequestPost(ctx) {
   const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=status,result`, { headers: mine }).catch(() => null);
   const row = rr && rr.ok ? (await rr.json())[0] : null;
   if (!row || row.status !== 'done' || !row.result) return json({ error: 'not_found' }, 404);
-  return json({ report: forPage(row.result), id });
+  // a report saved before 29 Nov 15:24 counted the hidden groups in "N more firms that fit": the database answers the right number
+  // (ready_picks_more; until it exists, the saved number stays)
+  const r = row.result;
+  let more = null;
+  if (r.v === 3 && !r.research && r.firms_more != null) {
+    const q = await fetch(`${SB}/rest/v1/rpc/ready_picks_more`, { method: 'POST', headers: { ...mine, 'content-type': 'application/json' }, body: JSON.stringify({ p_report: id }) }).catch(() => null);
+    const n = q && q.ok ? await q.json().catch(() => null) : null;
+    if (Number.isInteger(n)) more = n;
+  }
+  return json({ report: forPage(r, more), id });
 }
