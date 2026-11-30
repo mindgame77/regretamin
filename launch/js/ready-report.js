@@ -76,6 +76,14 @@
   }
   // A sector inside a sentence: "consumer pre-seed rounds", but "AI agents" and "SaaS" keep their capitals (29 Nov).
   const sectorWord = (x) => { const v = String(x || ''); return /^[A-Z][a-z]+(\b|$)/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v; };
+  // Under "They want": who said it, but not the firm's own name, which is already at the top of the card (founder, 29 Nov).
+  // "LongJump", "Saama Capital", "The Partners at Accel" go; a person's name and the year stay.
+  function whoOf(w, f) {
+    const who = String((w && w.who) || '').trim(), firm = String((f && f.name) || '').trim().toLowerCase();
+    if (!who || (w && w.title === 'Firm')) return '';
+    const a = who.toLowerCase(), first = firm.split(/\s+/)[0];
+    return firm && (a.includes(first) || firm.includes(a)) ? '' : who;
+  }
   function blurbText(r) {
     const rd = r.read || null, co = r.company || {};
     const b = (rd && rd.blurb) || co.blurb;
@@ -218,11 +226,13 @@
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
     // Under the strip: one card with the chosen slide's items only. No preview, no buttons, no heading (round 4, frame B).
+    // An empty slide: one of five short lines (founder, 29 Nov), the same one for the same slide every time it opens.
+    const noneLine = (tl) => { const L = Array.isArray(T.deck && T.deck.none) ? T.deck.none : [T.deck && T.deck.none].filter(Boolean); return esc(L.length ? L[(Number(tl.n) || 0) % L.length] : ''); };
     const panel = (tl) => {
       const empty = !tl.red.length && !tl.amber.length && !tl.good.length;
       return `<div class="rr-card rr-panel${empty ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
         + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red')).join('')}${tl.amber.map((it) => card(it, 'amber')).join('')}</ul>` : '')
-        + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div>';
+        + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${noneLine(tl)}</p>` : '') + '</div>';
     };
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
       + `<div class="rr-stripw"><button type="button" class="rr-btn rr-btn2 rr-btni" data-step="-1" aria-label="${t('deck.prev')}"${tiles[0] === firstOpen ? ' disabled' : ''}>${ico('back', 16)}</button>`
@@ -270,7 +280,7 @@
       const pair = (w) => { const src = safeUrl(w.src);
         return `<div class="rr-want"><div class="rr-wrow"><span class="rr-wi" aria-hidden="true">${ico('target', 14)}</span><div class="rr-wt"><span class="rr-num">${t('firms.want')}</span>`
           + `<p class="rr-body">${esc(w.text)}${src ? ` <a class="rr-link rr-src" target="_blank" rel="noopener nofollow" href="${esc(src)}">${t('comp.source')}</a>` : ''}</p>`
-          + `${w.who || w.year ? `<p class="rr-num">${esc([w.who || w.title, w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
+          + `${whoOf(w, f) || w.year ? `<p class="rr-num">${esc([whoOf(w, f), w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
           + (w.have ? `<div class="rr-wrow rr-whave"><span class="rr-wc" aria-hidden="true">${ico('check', 14, '#FFFFFF')}</span><div class="rr-wt"><span class="rr-num rr-grn">${t('firms.have')}</span><p class="rr-body rr-b6">${esc(w.have)}</p></div></div>` : '')
           + '</div>'; };
       const look = wants.length === 1 ? col(t('firms.look'), pair(wants[0])) : '';
@@ -558,7 +568,7 @@
         B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
           (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null,
           ...(tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [
-            { k: 's', runs: [t(P + 'want') + ' ' + w.text, w.who || w.year ? ' ' : '', w.who || w.year ? meta([w.who, w.year]) : ''] },
+            { k: 's', runs: [t(P + 'want') + ' ' + w.text, whoOf(w, f) || w.year ? ' ' : '', whoOf(w, f) || w.year ? meta([whoOf(w, f), w.year]) : ''] },
             w.have ? { k: 's', runs: [t(P + 'have') + ' ', { text: w.have, b: 1 }] } : null]).filter(Boolean),
           facts.length ? { k: 's', runs: [t(P + 'suggest') + ' ' + facts.join('; ')] } : null, way.length ? { k: 's', runs: [t(P + 'way') + ' ' + way.join('; ')] } : null,
           apply ? { k: 's', runs: [t(P + 'apply') + ' ', { text: apply, link: apply }] } : null,
