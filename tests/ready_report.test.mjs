@@ -709,3 +709,17 @@ test('29 Nov evening: an old report gets what firms look for and the dot chart w
   assert.equal(await fillOld(DEMOS['before-research'].report, rpc), DEMOS['before-research'].report, 'no research: nothing to fill');
   for (const f of ['ready.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('fillOld('), f);
 });
+
+test('29 Nov evening: our own one-sentence blurb in "How we read your deck"; old stories end at a full sentence', async () => {
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.read.blurb = 'Hayloft is an AI agent that books farm equipment repairs for dealers, paid per booking.';
+  const html = R.render(r, { copy });
+  assert.ok(html.includes('<p class="rr-body">Hayloft is an AI agent that books farm equipment repairs for dealers, paid per booking.</p>'));
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  old.read.story = 'KIITE says groups fail communities. Its agent reads applications. The founder built the…';
+  assert.equal(R.blurbText(old), 'KIITE says groups fail communities. Its agent reads applications.', 'no "…" mid-sentence');
+  const { systemPrompt, assemble } = await import(new URL('launch/functions/api/_ready/rules.js', root).href);
+  assert.ok(systemPrompt().includes('write "blurb": our own one-sentence description'));
+  assert.equal(assemble({ company: { stage: 'Seed', blurb: 'x'.repeat(301) }, flags: [] }, null).company.blurb, '', 'too long: dropped, never cut');
+  assert.ok(read('launch/js/ready.js').includes('HOW YOU READ MY DECK: ${window.RegretReport.blurbText(r)}'), 'Copy for AI');
+});

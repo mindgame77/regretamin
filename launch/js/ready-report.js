@@ -76,6 +76,15 @@
   }
   // A sector inside a sentence: "consumer pre-seed rounds", but "AI agents" and "SaaS" keep their capitals (29 Nov).
   const sectorWord = (x) => { const v = String(x || ''); return /^[A-Z][a-z]+(\b|$)/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v; };
+  function blurbText(r) {
+    const rd = r.read || null, co = r.company || {};
+    const b = (rd && rd.blurb) || co.blurb;
+    if (b) return String(b);
+    const s = String((rd ? rd.story : co.story || co.one_line) || '');
+    if (!/…$/.test(s)) return s;
+    const cut = s.slice(0, -1), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    return end > 0 ? cut.slice(0, end + 1) : s;
+  }
   function slideMap(r) {
     const tiles = new Map();
     const tile = (key, n) => { if (!tiles.has(key)) tiles.set(key, { key, n, red: [], amber: [], good: [], exc: 0 }); return tiles.get(key); };
@@ -150,7 +159,8 @@
 
     // How we read your deck (reports from 28 Nov on; older reports show what their company line holds)
     const rd = r.read || null;
-    const story = rd ? rd.story : co.story || co.one_line;
+    // Our blurb first (29 Nov); older reports: their story, ended at the last full sentence, never on "…" mid-sentence
+    const story = blurbText(r);
     const stage = rd ? (rd.stage_read || co.stage) : co.stage;
     const claimed = rd && rd.stage_claimed && rd.stage_read && rd.stage_claimed !== rd.stage_read ? ' <span class="rr-small">' + t('read.claimed', { stage: String(rd.stage_claimed).toLowerCase() }) + '</span>' : '';
     let cname = country; try { if (country) cname = new Intl.DisplayNames(['en'], { type: 'region' }).of(country); } catch (e) { cname = country; }
@@ -475,7 +485,7 @@
     p('h1', co.name || t('title'));
     p('meta', [co.stage, co.sector && co.sector !== 'Other' ? co.sector : '', co.based_in].filter(Boolean).join(' · '));
     // How we read your deck
-    const story = rd ? rd.story : co.story || co.one_line, ask = rd ? rd.ask_usd : co.ask_usd, stage = rd ? rd.stage_read || co.stage : co.stage;
+    const story = blurbText(r), ask = rd ? rd.ask_usd : co.ask_usd, stage = rd ? rd.stage_read || co.stage : co.stage;
     const sectors = rd && rd.sectors && rd.sectors.length ? rd.sectors.join(', ') : co.sector && co.sector !== 'Other' ? co.sector : '';
     if (story || stage) {
       p('h2', t('read.label'));
@@ -663,7 +673,7 @@
     };
   }
 
-  const API = { render, scoreText, askCountText, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, blurbText, scoreText, askCountText, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
