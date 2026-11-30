@@ -19,32 +19,38 @@
 do $wrapci$
 begin
   if to_regclass('public.v2_deals') is null or to_regclass('public.firm_summary') is null or to_regclass('public.ready_reports') is null
+     or to_regclass('public.v2_funds') is null or to_regclass('public.firm_fund_announcements') is null
      or to_regclass('public.ready_startup_keys') is null or to_regprocedure('public._ready_charged(uuid, text)') is null
      or to_regprocedure('public.api_activity_label(integer, date[], integer, boolean)') is null then
     raise notice 'my investors engine: a table or function it reads is not present, skipping';
     return;
   end if;
 
-  -- The four lights. One place: change a rule here and nothing else moves. The rules are in claude/my-investors-rules.md.
-  --   red    the firm backs a competitor (the picker's same-market rule, decided by the caller)
-  --   green  a deal at the startup's stage in one of its sectors in the last 2 years
-  --   blue   a deal at the startup's stage in one of its sectors 2 to 5 years ago, and the firm is still investing
-  --          (the live activity label is Active or Low activity), and not green
-  --   q      the firm says it invests at this stage and in this sector, with no such deal on record
+  -- The lights. One place: change a rule here and nothing else moves. The rules are in claude/my-investors-rules.md (founder approved 30 Nov).
+  -- Each firm gets one light, the highest it qualifies for. "Matching deal" = a deal at the startup's stage in one of its sectors.
+  -- p_label is the live activity label (api_activity_label): 'Active' = 3 or more deals this year, 'Low activity' = 1 or 2.
+  --   red    the firm backs a competitor (the picker's same-market rule, decided by the caller); wins over the others
+  --   gold   matching deal in the last 2 years, Active, and a new fund (closed or announced) in the last 2 years
+  --   green  matching deal in the last 2 years, Active
+  --   blue   matching deal in the last 2 years with Low activity, or a matching deal 2 to 5 years ago and Active or Low activity
+  --   q      the firm says it invests at this stage and in this sector, is Active or Low activity, and has no matching deal on record
+  --   none   anything else, for example a matching deal in the last 2 years and no deal this year: not on the list
   execute $fn$
-create or replace function public._mi_light(p_red boolean, p_fit2 integer, p_fit_old integer, p_active boolean, p_says boolean, p_any_fit boolean)
+create or replace function public._mi_light(p_red boolean, p_fit2 integer, p_fit_old integer, p_label text, p_new_fund boolean, p_says boolean, p_any_fit boolean)
 returns text
 language sql immutable
 set search_path to 'pg_temp'
 as $body$
   select case
     when coalesce(p_red, false) then 'red'
-    when coalesce(p_fit2, 0) > 0 then 'green'
-    when coalesce(p_fit_old, 0) > 0 and coalesce(p_active, false) then 'blue'
-    when coalesce(p_says, false) and not coalesce(p_any_fit, false) then 'q'
+    when coalesce(p_fit2, 0) > 0 and p_label = 'Active' and coalesce(p_new_fund, false) then 'gold'
+    when coalesce(p_fit2, 0) > 0 and p_label = 'Active' then 'green'
+    when (coalesce(p_fit2, 0) > 0 and p_label = 'Low activity')
+      or (coalesce(p_fit_old, 0) > 0 and p_label in ('Active', 'Low activity')) then 'blue'
+    when coalesce(p_says, false) and not coalesce(p_any_fit, false) and p_label in ('Active', 'Low activity') then 'q'
   end
 $body$$fn$;
-  execute 'revoke all on function public._mi_light(boolean, integer, integer, boolean, boolean, boolean) from public, anon, authenticated';
+  execute 'revoke all on function public._mi_light(boolean, integer, integer, text, boolean, boolean, boolean) from public, anon, authenticated';
 
   -- Geo (founder, 30 Nov). p_geo is the startup's country; p_country is where a firm or a startup sits.
   --   founder in Europe: any European country (the same list the live Region filter calls Europe: firm_summary_region = 'europe')
@@ -151,6 +157,14 @@ says as (
     from prm join v2_firm_stages st on st.is_current and not coalesce(st.archived, false) and lower(st.stage) = lower(prm.stage)
     join v2_firm_industries i on i.firm_id = st.firm_id and i.is_current and not coalesce(i.archived, false) and i.industry_text in (select n from nar)
    group by 1),
+-- a new fund: a fund closed or a fund announced in the last 2 years (current records only). The live "fund" signal is narrower
+-- (closed funds, last 365 days); the rules file asks for closed or announced in 2 years, so this is the rules file's.
+nf as (
+  select firm_id from v2_funds
+   where is_current and not coalesce(archived, false) and not coalesce(nothing_found, false) and closed_on > current_date - 730 and closed_on <= current_date
+  union
+  select firm_id from firm_fund_announcements
+   where is_current and not coalesce(archived, false) and announced_on > current_date - 730 and announced_on <= current_date),
 rw as (
   select fs.slug, fs.display_name, fs.hq_city, fs.hq_state, fs.hq_country, fs.firm_id,
          api_activity_label(fs.deals, fs.dated_dates, fs.investments, fs.researched) as activity,
@@ -158,12 +172,13 @@ rw as (
          coalesce(f.stage2, 0) as stage2, coalesce(f.stage5, 0) as stage5, coalesce(f.sector5, 0) as sector5, coalesce(f.geo5, 0) as geo5,
          (prm.c is not null and (coalesce(f.geo5, 0) > 0 or _mi_in_geo(prm.c, fs.hq_country))) as tied,
          _mi_light(h.firm_id is not null, f.fit2::integer, f.fit_old::integer,
-                   api_activity_label(fs.deals, fs.dated_dates, fs.investments, fs.researched) in ('Active', 'Low activity'), s.firm_id is not null, f.any_fit) as light,
+                   api_activity_label(fs.deals, fs.dated_dates, fs.investments, fs.researched), nf.firm_id is not null, s.firm_id is not null, f.any_fit) as light,
          s.url
     from firm_summary fs cross join prm
     left join f on f.firm_id = fs.firm_id
     left join says s on s.firm_id = fs.firm_id
     left join held h on h.firm_id = fs.firm_id
+    left join (select distinct firm_id from nf) nf on nf.firm_id = fs.firm_id
     left join v2_firm_signals sg on sg.firm_id = fs.firm_id
    where fs.listed and (p_slug is null or fs.slug = p_slug)),
 res as (select rw.*, case when rw.tied then rw.light end as lit from rw)
@@ -178,7 +193,7 @@ select jsonb_build_object(
       'stage2', o.stage2, 'stage5', o.stage5, 'sector5', o.sector5, 'geo5', o.geo5,
       'says_url', case when o.lit = 'q' then o.url end,
       'activity', o.activity, 'signals', to_jsonb(o.signals))
-      order by case o.lit when 'green' then 1 when 'blue' then 2 when 'q' then 3 when 'red' then 4 else 5 end, o.stage2 desc, o.display_name, o.firm_id)
+      order by case o.lit when 'gold' then 1 when 'green' then 2 when 'blue' then 3 when 'q' then 4 when 'red' then 5 else 6 end, o.stage2 desc, o.display_name, o.firm_id)
     from res o where p_slug is not null or o.lit is not null), '[]'::jsonb))
 $body$$fn$;
   execute 'revoke all on function public._mi_rows(jsonb, text) from public, anon, authenticated';
@@ -208,7 +223,7 @@ as $body$
 $body$$fn$;
   execute 'revoke all on function public.mi_list(uuid) from public, anon';
   execute 'grant execute on function public.mi_list(uuid) to authenticated, service_role';
-  execute 'comment on function public.mi_list(uuid) is ''My investors: the startup''''s full list of firms with the light (green, blue, q, red) and the numbers. The owner of a report whose research is paid only; null otherwise. Read-only.''';
+  execute 'comment on function public.mi_list(uuid) is ''My investors: the startup''''s full list of firms with the light (gold, green, blue, q, red) and the numbers. The owner of a report whose research is paid only; null otherwise. Read-only.''';
 
   execute $fn$
 create or replace function public.mi_firm(p_report uuid, p_slug text)
