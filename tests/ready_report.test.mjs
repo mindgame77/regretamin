@@ -665,3 +665,47 @@ test('Your ask: the last 5 years when the last 2 are thin; the sentence names th
   const sql = read('supabase/migrations/20261129223100_v2_ready_research_amounts.sql');
   assert.ok(/count\(amt24\) >= 10 then 24 else 60/.test(sql) && sql.includes("interval '60 months'") && sql.includes("'months', (select months from win)"), 'the migration: 24 months, or 60 under 10 rounds');
 });
+
+test('29 Nov evening: Whole deck always first; sector words in a sentence; words kept whole; logos on a tile', () => {
+  // a deck with no notes about the deck as a whole: the Whole deck tile gathers every slide's items, each with its slide
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-below-8'].report));
+  r.reds = r.reds.map((x) => ({ ...x, where: 'Slide 3' })); r.yellows = r.yellows.map((x) => ({ ...x, where: 'Slide 4' }));
+  const html = R.render(r, { copy });
+  assert.ok(/data-tile="whole" aria-pressed="true"/.test(html), 'opens on Whole deck');
+  const panel = html.slice(html.indexOf('data-panel="whole"'), html.indexOf('data-panel="s1"'));
+  assert.equal((panel.match(/class="rr-card rr-item"/g) || []).length, r.reds.length + r.yellows.length, 'every red flag and polish item');
+  assert.ok(panel.includes('>Slide 3<') && panel.includes('>Slide 4<'), 'each with its slide');
+  assert.ok(!R.render({ ...r, reds: [], yellows: [] }, { copy }).includes('data-tile="whole"'), 'nothing to gather: no tile');
+  // "36 consumer pre-seed rounds", "AI agents" kept
+  const c = JSON.parse(JSON.stringify(DEMOS['finished-8'].report)); c.research.rounds.sector = 'Consumer';
+  assert.ok(R.render(c, { copy }).includes('36 consumer pre-seed rounds'));
+  assert.ok(draw('finished-8').includes('36 AI agents pre-seed rounds'));
+  const css = read('launch/style.css');
+  assert.ok(css.includes('overflow-wrap:break-word;hyphens:auto}') && !/\.rr-sheet th,\.rr-sheet td\{[^}]*anywhere/.test(css), 'Backed by keeps words whole');
+  assert.ok(css.includes('.rr-av:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}'), 'logos on a white tile');
+});
+
+test('29 Nov evening: an old report gets what firms look for and the dot chart when opened, read-only', async () => {
+  const { fillOld } = await import(new URL('launch/functions/api/_ready/fill.js', root).href);
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  old.research.investors = old.research.investors.map(({ wants, ...i }) => i);
+  const { amounts, months, ...rounds } = old.research.rounds; old.research.rounds = rounds;
+  const calls = [];
+  const rpc = async (fn, args) => { calls.push(fn);
+    if (fn === 'v2_ready_firm_tips') return [{ slug: 'demo-northfield', wants: [{ id: 1, text: 'Operators who did the job.', who: 'P', year: 2025, src: 'https://example.com/a' }] }];
+    if (fn === 'v2_ready_research') return { rounds: { n: 8, p25: 600000, p50: 1000000, p75: 1750000, p90: 3000000, amounts: [4e5, 6e5, 7.5e5, 1e6, 1e6, 1.5e6, 2e6, 3e6], months: 60 } };
+    return null; };
+  const got = await fillOld(old, rpc);
+  assert.deepEqual(calls, ['v2_ready_firm_tips', 'v2_ready_research'], 'read-only database calls; no model');
+  assert.equal(got.research.investors.find((i) => i.slug === 'demo-northfield').wants[0].src, 'https://example.com/a');
+  assert.ok(!JSON.stringify(got.research.investors).includes('"have"'), 'no "You have" made here');
+  assert.equal(got.research.rounds.amounts.length, 8); assert.equal(got.research.rounds.months, 60);
+  assert.equal(got.research.rounds.ask, rounds.ask, 'the founder\'s ask stays');
+  const html = R.render(got, { copy });
+  assert.ok(html.includes('class="rr-dots"') && html.includes('in the last 5 years') && html.includes('Operators who did the job.'));
+  // a report that already has them: nothing asked, the same report
+  calls.length = 0;
+  assert.equal(await fillOld(DEMOS['finished-8'].report, rpc), DEMOS['finished-8'].report); assert.equal(calls.length, 0);
+  assert.equal(await fillOld(DEMOS['before-research'].report, rpc), DEMOS['before-research'].report, 'no research: nothing to fill');
+  for (const f of ['ready.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('fillOld('), f);
+});

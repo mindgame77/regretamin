@@ -3,6 +3,7 @@
 // show ("knows your sector, not buying now" and "long shots"; founder, 29 Nov 15:04) are not sent to it (forPage). Read-only:
 // it never starts a reading or a research, never charges, and returns nothing for a report that is not finished.
 import { forPage } from './_ready/pick.js';
+import { fillOld } from './_ready/fill.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -29,5 +30,7 @@ export async function onRequestPost(ctx) {
     const n = q && q.ok ? await q.json().catch(() => null) : null;
     if (Number.isInteger(n)) more = n;
   }
-  return json({ report: forPage(r, more), id });
+  // reports researched before 29 Nov get what each firm looks for and the round amounts, for the page only (_ready/fill.js)
+  const rpc = async (fn, args) => { try { const q = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...mine, 'content-type': 'application/json' }, body: JSON.stringify(args) }); return q.ok ? await q.json() : null; } catch (e) { return null; } };
+  return json({ report: await fillOld(forPage(r, more), rpc), id });
 }
