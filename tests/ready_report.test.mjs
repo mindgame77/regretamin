@@ -481,7 +481,7 @@ test('round 4 step 2: the flat menu and the slide area as drawn', () => {
   // an empty slide
   const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
   const one = R.render(r, { copy });
-  assert.ok(one.includes(copy.deck.none) || R.slideMap(r).every((tl) => tl.red.length + tl.amber.length + tl.good.length), 'empty slides say nothing to change');
+  assert.ok(copy.deck.none.some((l) => one.includes(l)) || R.slideMap(r).every((tl) => tl.red.length + tl.amber.length + tl.good.length), 'empty slides say nothing to change');
   const js = read('launch/js/ready.js');
   assert.ok(js.includes("res.querySelectorAll('[data-step]')") && js.includes('keepInView'), 'the side arrows pick the previous / next slide and keep it in view');
 });
@@ -756,4 +756,15 @@ test('29 Nov: no firm name under "They want" (it is at the top of the card); a p
   const gb = draw('finished-8'), j = gb.indexOf('>Grainbelt Ventures<'), gcard = gb.slice(gb.lastIndexOf('<article', j), gb.indexOf('</article>', j));
   assert.ok(!gcard.includes('Grainbelt Ventures, 2025') && gcard.includes('<p class="rr-num">2025</p>'), 'a statement by the firm itself: the year only');
   assert.ok(!R.renderPdf(r, { copy }).includes('Northfield, 2024'), 'the PDF too');
+});
+
+test('29 Nov: an empty slide gets one of five short lines, the same one for the same slide', () => {
+  assert.equal(copy.deck.none.length, 5);
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report)); r.company.slides = 14;
+  const html = R.render(r, { copy });
+  const empty = R.slideMap(r).filter((tl) => tl.n && !tl.red.length && !tl.amber.length && !tl.good.length);
+  assert.ok(empty.length >= 2);
+  for (const tl of empty) { const p = html.slice(html.indexOf(`data-panel="${tl.key}"`)); assert.ok(p.slice(0, p.indexOf('</div>')).includes(copy.deck.none[tl.n % 5]), tl.key); }
+  assert.equal(R.render(r, { copy }), html, 'the same every time');
+  assert.ok(!html.includes('Nothing to change on this slide.'));
 });

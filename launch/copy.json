@@ -1629,7 +1629,13 @@
    "earn": "Earn it",
    "rewrite": "Rewrite",
    "score_aria": "{n} out of 10",
-   "none": "Nothing to change on this slide."
+   "none": [
+    "This one looks good. No notes.",
+    "Looks solid. Nothing to add.",
+    "No comments on this one.",
+    "This slide can stay as it is.",
+    "Looks good. Moving on."
+   ]
   },
   "comp": {
    "h": "Competitors",
