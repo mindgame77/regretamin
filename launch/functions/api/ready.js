@@ -14,6 +14,7 @@ import { splitPicks, forPage } from './_ready/pick.js';
 import { fillOld } from './_ready/fill.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
+import { keepOpen } from './_ready/keep_open.js';
 
 // The main reading also writes the deck's full record (28 Nov 20:50), so it gets twice the room it had (16,000 before).
 const MAIN_TOKENS = 32000;
@@ -103,6 +104,8 @@ export async function onRequestPost(ctx) {
 
   const save = (patch) => fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify(patch) }).catch(() => {});
   const fail = async (error, status = 502) => { await save({ status: 'failed', error: String(error).slice(0, 1200), finished_at: new Date().toISOString() }); return json({ error: String(error).split(':')[0] }, status); };
+  // The slow part answers through keepOpen: Cloudflare cuts a request that sends nothing for ~100 seconds (30 Nov).
+  return keepOpen(async () => {
   await save({ status: 'working', error: null });
 
   const path = String(row.deck_path).split('/').map(encodeURIComponent).join('/');
@@ -150,6 +153,7 @@ export async function onRequestPost(ctx) {
   if (report.v === 3) report = await keepPicks(report);   // after the charge: ready_picks_save needs it
   await save({ status: 'done', result: report, model, tokens_in: usage.in || null, tokens_out: usage.out || null, finished_at: new Date().toISOString(), error: null });
   return json({ report: forPage(report), id });
+  }, (e) => fail(`server_error: ${String((e && e.message) || e).slice(0, 300)}`));
 }
 
 // The model is one replaceable part: each maker's call takes the deck's link and the question, and gives back the text.
