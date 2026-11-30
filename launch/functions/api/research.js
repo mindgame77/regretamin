@@ -16,6 +16,7 @@ import { callPicker } from './_ready/picker_call.js';
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { markLastText, matchAsk, applyMatches } from './_ready/research.js';
 import { matchCall } from './_ready/match_call.js';
+import { keepOpen } from './_ready/keep_open.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -57,6 +58,8 @@ export async function onRequestPost(ctx) {
   // A failed research leaves the report as it is; the reason is kept on the row so it can be read later.
   const fail = async (error, status = 502) => { await save({ error: `research: ${String(error).slice(0, 1100)}` }); return json({ error: String(error).split(':')[0] }, status); };
   const rpc = rpcw;
+  // The slow part answers through keepOpen: Cloudflare cuts a request that sends nothing for ~100 seconds (30 Nov).
+  return keepOpen(async () => {
   const { research_draft: draft0, research_paid: _p, ...clean } = row.result;   // never carried into the finished report
 
   // The slow part: the model's web search and, for reports from the new picker (v: 3), the firm re-check. A research that was
@@ -132,6 +135,7 @@ export async function onRequestPost(ctx) {
     await save({ error: `research: after the charge: ${String(e && e.message || e).slice(0, 600)}` });
     return json({ error: 'unfinished', paid: true }, 502);   // charged and saved as a draft: pressing again finishes it
   }
+  }, (e) => fail(`server_error: ${String((e && e.message) || e).slice(0, 300)}`));
 }
 
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.
