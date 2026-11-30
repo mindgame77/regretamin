@@ -1,4 +1,4 @@
-// Slide pictures and the 30-day removal of original decks (claude/plans/slide-pictures.md). Invented data only.
+// Slide pictures and the 3-day removal of original decks (claude/plans/slide-pictures.md). Invented data only.
 // node --test tests/slide_pictures.test.mjs
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -87,10 +87,10 @@ test('removal job, list-only mode: writes the list, removes nothing', async () =
   const due = [{ report_id: 'r1', deck_path: 'u/a.pdf' }, { report_id: 'r2', deck_path: 'u/b.pdf' }];
   const deps = { rpc: async (n, a) => { calls.push([n, a]); return n === 'deck_retention_mode' ? 'list' : n === 'deck_retention_due' ? due : null; }, removeFiles: async (p) => { removed.push(...p); return { removed: p }; } };
   const out = await runRetention(deps);
-  assert.equal(DAYS, 30);
+  assert.equal(DAYS, 3);
   assert.deepEqual(removed, [], 'nothing removed');
-  assert.deepEqual(out, { mode: 'list', days: 30, looked: 2, would_delete: 2, deleted: 0, already_gone: 0, errors: 0 });
-  assert.deepEqual(calls.find((c) => c[0] === 'deck_retention_due')[1], { p_days: 30, p_limit: 200 });
+  assert.deepEqual(out, { mode: 'list', days: 3, looked: 2, would_delete: 2, deleted: 0, already_gone: 0, errors: 0 });
+  assert.deepEqual(calls.find((c) => c[0] === 'deck_retention_due')[1], { p_days: 3, p_limit: 200 });
   assert.deepEqual(calls.filter((c) => c[0] === 'deck_retention_record').map((c) => c[1]), [
     { p_report: 'r1', p_mode: 'list', p_action: 'would_delete' }, { p_report: 'r2', p_mode: 'list', p_action: 'would_delete' }]);
 });
@@ -131,5 +131,5 @@ test('the job and the migration: storage API only, list-only at the start, one c
   for (const op of ['insert', 'select', 'delete']) assert.ok(mig.includes(`create policy deck_slides_owner_${op} on storage.objects`) , op);
   assert.equal((mig.match(/\(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/g) || []).length, 3, 'owner-only, like decks');
   assert.ok(!/bucket_id = 'decks'/.test(mig), 'the decks bucket is not touched');
-  assert.equal((read('supabase/functions/_shared/deck_retention.mjs').match(/= 30\b/g) || []).length, 1, 'the 30 lives in one place');
+  assert.equal((read('supabase/functions/_shared/deck_retention.mjs').match(/DAYS = 3\b/g) || []).length, 1, 'the 3 days live in one place');
 });

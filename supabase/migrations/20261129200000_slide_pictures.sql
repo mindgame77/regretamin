@@ -1,11 +1,11 @@
--- Slide pictures in the report, and removing the original deck 30 days after the report (claude/plans/slide-pictures.md,
+-- Slide pictures in the report, and removing the original deck 3 days after the report (claude/plans/slide-pictures.md,
 -- founder 29 Nov 2026). Additive only: two columns on ready_reports, a private bucket for the pictures, a log table, four
 -- functions for the daily job, and its schedule. Nothing existing is changed or deleted. The `decks` bucket is not touched.
 --
 -- The job starts in list-only mode (app_settings 'deck_retention_mode' = 'list'): it writes what it would remove to
 -- deck_retention_log and removes nothing. After the founder's yes the PM switches it on with
 --   update public.app_settings set value = 'delete' where key = 'deck_retention_mode';
--- The 30 days are one constant, DAYS in supabase/functions/deck-retention/index.ts.
+-- The 3 days (founder, 30 Nov; was 30) are one constant, DAYS in supabase/functions/deck-retention/index.ts.
 do $wrapci$
 begin
   if to_regclass('public.ready_reports') is null then
@@ -84,7 +84,7 @@ language sql stable security definer set search_path = public as $body$
          floor(extract(epoch from (now() - coalesce(r.finished_at, r.created_at))) / 86400)::integer
   from ready_reports r
   where r.deck_removed_at is null and r.deck_path is not null and r.deck_path <> ''
-    and coalesce(r.finished_at, r.created_at) < now() - make_interval(days => greatest(coalesce(p_days, 30), 1))
+    and coalesce(r.finished_at, r.created_at) < now() - make_interval(days => greatest(coalesce(p_days, 3), 1))
   order by coalesce(r.finished_at, r.created_at)
   limit greatest(1, least(coalesce(p_limit, 200), 1000))
 $body$

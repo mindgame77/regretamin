@@ -1,5 +1,5 @@
 // deck-retention: once a day (pg_cron -> public.deck_retention_tick -> pg_net), removes the original PDF of every report
-// finished more than 30 days ago, and of every report that failed or never finished 30 days after it was made.
+// finished more than 3 days ago, and of every report that failed or never finished 3 days after it was made (founder, 30 Nov: 3 days, was 30).
 // claude/plans/slide-pictures.md, part 2. Starts in list-only mode: it writes what it would remove to deck_retention_log and
 // removes nothing until the PM sets app_settings 'deck_retention_mode' to 'delete' (after the founder's yes).
 // Files are removed through the Storage API, never by deleting rows in SQL. The report and its slide pictures stay.

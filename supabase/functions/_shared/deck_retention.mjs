@@ -2,7 +2,7 @@
 // claude/plans/slide-pictures.md, part 2. One run: ask the database which decks are due, then either write the list
 // (mode 'list', the start) or remove the files through the Storage API (mode 'delete', after the founder's yes) and record each.
 // Never SQL on storage rows; never a report row deleted. The pictures (bucket deck-slides) and the report stay.
-export const DAYS = 30;   // the one constant: days after the report before its original PDF is removed
+export const DAYS = 3;    // the one constant: days after the report before its original PDF is removed
 export const BATCH = 100; // files per Storage API call
 
 // deps: { rpc(name, args) -> data, removeFiles(paths) -> { removed: string[] } | throws }
