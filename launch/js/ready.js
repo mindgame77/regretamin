@@ -176,7 +176,10 @@
     try { buf = await file.arrayBuffer(); } catch (e) { buf = null; }
     if (!buf) { go.disabled = false; return say('We could not read that file. Save it to your device, then add it again.'); }
     const mark = await fingerprint(buf);
-    if (mark) {   // the same deck again: no second reading, the saved report is shown
+    // Switched off (founder, 30 Nov: "it gives me the same result I already had without checking ... remove that feature for now"):
+    // every upload is read fresh. Set SAME_DECK to true to bring the shortcut back.
+    const SAME_DECK = false;
+    if (SAME_DECK && mark) {   // the same deck again: no second reading, the saved report is shown
       const old = await sb.from('ready_reports').select('id,slides').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
       const hit0 = old.data && old.data[0], seen = hit0 ? await viewReport(hit0.id, session.access_token) : null;
       const hit = seen ? { id: hit0.id, result: seen, slides: hit0.slides } : null;

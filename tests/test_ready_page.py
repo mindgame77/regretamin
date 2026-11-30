@@ -67,6 +67,7 @@ def test_the_same_deck_sent_again_shows_the_saved_report():
     assert "crypto.subtle.digest('SHA-256'" in js                      # the file's fingerprint
     assert ".like('deck_path', session.user.id + '/' + mark + '-%')" in js   # looked up among the founder's own reports only
     assert js.index("const mark = await fingerprint(buf)") < js.index("sb.storage.from('decks').upload")   # before any upload or model call
+    assert "const SAME_DECK = false;" in js and "if (SAME_DECK && mark) {" in js   # switched off for now (founder, 30 Nov): every upload is read fresh
 
 
 def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
