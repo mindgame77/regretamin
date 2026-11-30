@@ -25,14 +25,14 @@ begin
     return;
   end if;
 
-  -- The four lights. One place: change a rule here and nothing else moves.
+  -- The four lights. One place: change a rule here and nothing else moves. The rules are in claude/my-investors-rules.md.
   --   red    the firm backs a competitor (the picker's same-market rule, decided by the caller)
   --   green  a deal at the startup's stage in one of its sectors in the last 2 years
-  --   blue   PROVISIONAL (founder, 30 Nov: "the firm invests in the startup's industry and is investing in it now"): deals in the
-  --          startup's sectors in the last 5 years, at least one in the current activity year, and not green
+  --   blue   a deal at the startup's stage in one of its sectors 2 to 5 years ago, and the firm is still investing
+  --          (the live activity label is Active or Low activity), and not green
   --   q      the firm says it invests at this stage and in this sector, with no such deal on record
   execute $fn$
-create or replace function public._mi_light(p_red boolean, p_fit2 integer, p_sector5 integer, p_sector_now integer, p_says boolean, p_any_fit boolean)
+create or replace function public._mi_light(p_red boolean, p_fit2 integer, p_fit_old integer, p_active boolean, p_says boolean, p_any_fit boolean)
 returns text
 language sql immutable
 set search_path to 'pg_temp'
@@ -40,11 +40,11 @@ as $body$
   select case
     when coalesce(p_red, false) then 'red'
     when coalesce(p_fit2, 0) > 0 then 'green'
-    when coalesce(p_sector5, 0) > 0 and coalesce(p_sector_now, 0) > 0 then 'blue'
+    when coalesce(p_fit_old, 0) > 0 and coalesce(p_active, false) then 'blue'
     when coalesce(p_says, false) and not coalesce(p_any_fit, false) then 'q'
   end
 $body$$fn$;
-  execute 'revoke all on function public._mi_light(boolean, integer, integer, integer, boolean, boolean) from public, anon, authenticated';
+  execute 'revoke all on function public._mi_light(boolean, integer, integer, boolean, boolean, boolean) from public, anon, authenticated';
 
   -- Geo (founder, 30 Nov). p_geo is the startup's country; p_country is where a firm or a startup sits.
   --   founder in Europe: any European country (the same list the live Region filter calls Europe: firm_summary_region = 'europe')
@@ -96,9 +96,7 @@ with
 prm as (
   select case when lower(coalesce(p_cfg->>'stage', '')) like 'pre%' or lower(coalesce(p_cfg->>'stage', '')) = 'idea' then 'Pre-seed' else 'Seed' end as stage,
          array(select x from jsonb_array_elements_text(case when jsonb_typeof(p_cfg->'sectors') = 'array' then p_cfg->'sectors' else '[]'::jsonb end) with ordinality t(x, i) where i <= 5) as secs,
-         nullif(upper(btrim(coalesce(p_cfg->>'country', ''))), '') as c,
-         -- the window api_activity_label calls "this year" (the year before it until June)
-         date_trunc('year', current_date - case when extract(month from current_date) < 6 then interval '1 year' else interval '0 year' end)::date as act_from),
+         nullif(upper(btrim(coalesce(p_cfg->>'country', ''))), '') as c),
 myreg as (select case when c is null then null else nullif(firm_summary_region(c), 'unknown') end as r from prm),
 nar as (select distinct ss.industry_name as n from v2_startup_sectors ss, prm where ss.is_current and ss.industry_name = any(prm.secs)),
 sec as (select distinct ss.startup_id from v2_startup_sectors ss where ss.is_current and ss.industry_name in (select n from nar)),
@@ -143,7 +141,7 @@ f as (
          count(*) filter (where d.is_stage and d.deal_date >= current_date - 730) as stage2,
          count(*) filter (where d.is_stage and d.deal_date >= current_date - 1826) as stage5,
          count(*) filter (where d.is_sec and d.deal_date >= current_date - 1826) as sector5,
-         count(*) filter (where d.is_sec and d.deal_date >= prm.act_from) as sector_now,
+         count(*) filter (where d.is_stage and d.is_sec and d.deal_date < current_date - 730 and d.deal_date >= current_date - 1826) as fit_old,
          count(*) filter (where d.is_stage and d.is_sec and d.deal_date >= current_date - 730) as fit2,
          count(*) filter (where d.is_cty and d.deal_date >= current_date - 1826) as geo5,
          bool_or(d.is_stage and d.is_sec) as any_fit
@@ -159,7 +157,8 @@ rw as (
          coalesce(sg.signals, '{}') as signals,
          coalesce(f.stage2, 0) as stage2, coalesce(f.stage5, 0) as stage5, coalesce(f.sector5, 0) as sector5, coalesce(f.geo5, 0) as geo5,
          (prm.c is not null and (coalesce(f.geo5, 0) > 0 or _mi_in_geo(prm.c, fs.hq_country))) as tied,
-         _mi_light(h.firm_id is not null, f.fit2::integer, f.sector5::integer, f.sector_now::integer, s.firm_id is not null, f.any_fit) as light,
+         _mi_light(h.firm_id is not null, f.fit2::integer, f.fit_old::integer,
+                   api_activity_label(fs.deals, fs.dated_dates, fs.investments, fs.researched) in ('Active', 'Low activity'), s.firm_id is not null, f.any_fit) as light,
          s.url
     from firm_summary fs cross join prm
     left join f on f.firm_id = fs.firm_id
