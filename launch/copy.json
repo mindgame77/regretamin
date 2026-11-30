@@ -1676,7 +1676,7 @@
    "in_field": "{n} of them in your field",
    "rounds": "Usually joins rounds of {lo} to {hi}",
    "rounds_n": "the middle half of its {n} {stage} rounds in the last 3 years",
-   "skip_h": "Skip these firms: each holds a competitor",
+   "skip_h": "Investors in your competitors",
    "backed": "backed {names}",
    "fix_first": "Fix the red flags first. Then press Pitch.",
    "polish_first": "Polish the yellow items to reach 8. Then pitch.",

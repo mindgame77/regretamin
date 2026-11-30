@@ -74,6 +74,17 @@
     if (nums.length === 1 && !/…|\.\.\./.test(w)) return { key: 's' + nums[0], n: nums[0] };
     return { key: 'whole', n: null, where: w };
   }
+  // A sector inside a sentence: "consumer pre-seed rounds", but "AI agents" and "SaaS" keep their capitals (29 Nov).
+  const sectorWord = (x) => { const v = String(x || ''); return /^[A-Z][a-z]+(\b|$)/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v; };
+  function blurbText(r) {
+    const rd = r.read || null, co = r.company || {};
+    const b = (rd && rd.blurb) || co.blurb;
+    if (b) return String(b);
+    const s = String((rd ? rd.story : co.story || co.one_line) || '');
+    if (!/…$/.test(s)) return s;
+    const cut = s.slice(0, -1), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    return end > 0 ? cut.slice(0, end + 1) : s;
+  }
   function slideMap(r) {
     const tiles = new Map();
     const tile = (key, n) => { if (!tiles.has(key)) tiles.set(key, { key, n, red: [], amber: [], good: [], exc: 0 }); return tiles.get(key); };
@@ -120,7 +131,7 @@
   // without it reads as 24 months. Copy for AI uses the same sentence.
   function askCountText(r, T) {
     const rr = r && r.research && r.research.rounds; if (!rr || !rr.n) return '';
-    const A = (T && T.ask) || {}, what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+    const A = (T && T.ask) || {}, what = [rr.sector ? sectorWord(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
     return fill(A.count || '', { n: Number(rr.n).toLocaleString('en-US'), what, when: Number(rr.months) === 60 ? A.when_60 : A.when_24 });
   }
   function render(r, o) {
@@ -148,7 +159,8 @@
 
     // How we read your deck (reports from 28 Nov on; older reports show what their company line holds)
     const rd = r.read || null;
-    const story = rd ? rd.story : co.story || co.one_line;
+    // Our blurb first (29 Nov); older reports: their story, ended at the last full sentence, never on "…" mid-sentence
+    const story = blurbText(r);
     const stage = rd ? (rd.stage_read || co.stage) : co.stage;
     const claimed = rd && rd.stage_claimed && rd.stage_read && rd.stage_claimed !== rd.stage_read ? ' <span class="rr-small">' + t('read.claimed', { stage: String(rd.stage_claimed).toLowerCase() }) + '</span>' : '';
     let cname = country; try { if (country) cname = new Intl.DisplayNames(['en'], { type: 'region' }).of(country); } catch (e) { cname = country; }
@@ -192,22 +204,26 @@
 
     // The deck, slide by slide
     const tiles = slideMap(r);
+    // The first tile is always "Whole deck" (29 Nov): with no notes about the deck as a whole, it gathers every slide's red flags
+    // and polish items in one place, each with its slide.
+    if (tiles.length && tiles[0].key !== 'whole' && ((r.reds || []).length || (r.yellows || []).length))
+      tiles.unshift({ key: 'whole', n: null, red: r.reds || [], amber: r.yellows || [], good: [], exc: 0, overview: true });
     const tileName = (tl) => (tl.key === 'whole' ? t('deck.whole') : tl.key === 'missing' ? t('deck.missing') : String(tl.n));
     const worst = (tl) => (tl.red.length ? 'r' : tl.amber.length ? 'a' : tl.good.length ? 'g' : 'n');
     const counts = (tl) => [['r', tl.red.length], ['a', tl.amber.length], ['g', tl.good.length]].filter((p) => p[1]).map((p) => `<span class="rr-num rr-cnt">${dot(p[0])}${p[1]}</span>`).join('');
     const firstOpen = tiles.find((tl) => tl.key === 'whole') || tiles[0];   // the page opens on "Whole deck" (round 4, answer 5)
-    const card = (it, kind) => `<li class="rr-card rr-item"><div class="rr-row1 rr-wrap"><p class="rr-h3 rr-what">${dot(kind === 'red' ? 'r' : 'a')}${esc(it.what)}</p>`
+    const card = (it, kind, all) => `<li class="rr-card rr-item"><div class="rr-row1 rr-wrap"><p class="rr-h3 rr-what">${dot(kind === 'red' ? 'r' : 'a')}${esc(it.what)}</p>`
       + (it.by ? `<span class="rr-tag${it.by === 'proof' ? ' rr-tink' : ''}">${ico(it.by === 'proof' ? 'hammer' : 'pencil', 13)}${it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')}</span>` : '') + '</div>'
       + (it.fix ? `<p class="rr-body rr-fix">${ico('arrow', 16)}<span>${esc(it.fix)}</span></p>` : '')
       + `<div class="rr-row1 rr-wrap">${it.why ? `<p class="rr-small">${esc(it.why)}</p>` : '<span></span>'}${it.score != null ? meter(it.score, kind) : ''}</div>`
-      + (placeOf(it.where).key === 'whole' && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
+      + ((all || placeOf(it.where).key === 'whole') && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
     // Under the strip: one card with the chosen slide's items only. No preview, no buttons, no heading (round 4, frame B).
     const panel = (tl) => {
       const empty = !tl.red.length && !tl.amber.length && !tl.good.length;
       return `<div class="rr-card rr-panel${empty ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
-        + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red')).join('')}${tl.amber.map((it) => card(it, 'amber')).join('')}</ul>` : '')
+        + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red', tl.overview)).join('')}${tl.amber.map((it) => card(it, 'amber', tl.overview)).join('')}</ul>` : '')
         + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div>';
     };
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
@@ -307,7 +323,7 @@
         + `<div class="rr-daxis">${ask ? `<span class="rr-dyou" aria-hidden="true" style="left:${at(ask).toFixed(1)}%"></span>` : ''}</div><div class="rr-dticks">${ticks}</div></div>`;
     };
     const askBody = rr && Array.isArray(rr.amounts) && rr.amounts.length >= 5 ? (() => {
-      const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+      const what = [rr.sector ? sectorWord(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
       const pe = rr.peers && rr.ask ? rr.peers : null;
       return `<div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('coin', 16)}</span><h3 class="rr-h3">${t('ask.title')}</h3></div>`
         + (rr.n ? `<p class="rr-small">${t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what, when: t(Number(rr.months) === 60 ? 'ask.when_60' : 'ask.when_24') })}</p>` : '')
@@ -318,7 +334,7 @@
     })() : rr ? (() => {   // a report from before the round amounts were kept: today's content
       const top = Math.max(rr.p90 * 1.12, (rr.ask || 0) * 1.12), at = (v) => Math.max(0, Math.min(100, (100 * v) / top));
       const mark = (v, low) => `<div class="rr-am${low ? ' rr-am2' : ''}" style="left:${at(v).toFixed(1)}%"><span class="rr-h3">${esc(usd(v))}</span></div>`;   // on a phone every other amount sits a line lower
-      const what = [rr.sector ? String(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');   // the sector keeps its capitals ("AI agents")
+      const what = [rr.sector ? sectorWord(rr.sector) : '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
       const pe = rr.peers && rr.ask ? rr.peers : null;
       return `<div class="rr-sh rr-sh3"><span class="rr-ibox">${ico('coin', 16)}</span><h3 class="rr-h3">${t('ask.title')}</h3></div>`
         + (rr.ask ? (rr.line ? `<p class="rr-h3">${esc(rr.line)}</p>` : '') : `<p class="rr-h3 rr-red rr-warn">${ico('warn', 16)}${t('ask.none')}</p>`)
@@ -377,8 +393,8 @@
         + `<td data-label="${t('comp.backed')}" class="rr-small">${backers}</td><td data-label="${t('comp.answer')}" class="rr-body rr-b5 rr-ans">${esc(cpt.move || cpt.you || '')}</td></tr>`;
     };
     const compSec = x ? `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'))}`
-      + (comp.length ? `<div class="rr-card rr-tablec"><table class="rr-sheet"><thead><tr><th scope="col" class="rr-label" style="width:22%">${t('comp.company')}</th><th scope="col" class="rr-label" style="width:26%">${t('comp.have')}</th>`
-        + `<th scope="col" class="rr-label" style="width:18%">${t('comp.news')}</th><th scope="col" class="rr-label" style="width:14%">${t('comp.backed')}</th><th scope="col" class="rr-label" style="width:20%">${t('comp.answer')}</th></tr></thead><tbody>${comp.map(compRow).join('')}</tbody></table></div>`
+      + (comp.length ? `<div class="rr-card rr-tablec"><table class="rr-sheet"><thead><tr><th scope="col" class="rr-label" style="width:22%">${t('comp.company')}</th><th scope="col" class="rr-label" style="width:25%">${t('comp.have')}</th>`
+        + `<th scope="col" class="rr-label" style="width:17%">${t('comp.news')}</th><th scope="col" class="rr-label" style="width:16%">${t('comp.backed')}</th><th scope="col" class="rr-label" style="width:20%">${t('comp.answer')}</th></tr></thead><tbody>${comp.map(compRow).join('')}</tbody></table></div>`
         : `<div class="rr-card rr-empty">${ico('people', 20)}<p class="rr-h3">${t('comp.none')}</p><p class="rr-small">${t('comp.none_line')}</p></div>`) + doThis(nowLine('competitors') || (comp.length ? '' : t('comp.none_todo'))) + '</section>'
       : `<section id="comp" aria-label="${t('comp.h')}" class="rr-sec">${head('people', t('comp.h'), { locked: true })}${lockCard(t('locked.comp'))}</section>`;
     sections.splice(sections.findIndex((s) => s[0] === 'firms'), 0, ['comp', t('menu.comp'), '', !x]);
@@ -469,7 +485,7 @@
     p('h1', co.name || t('title'));
     p('meta', [co.stage, co.sector && co.sector !== 'Other' ? co.sector : '', co.based_in].filter(Boolean).join(' · '));
     // How we read your deck
-    const story = rd ? rd.story : co.story || co.one_line, ask = rd ? rd.ask_usd : co.ask_usd, stage = rd ? rd.stage_read || co.stage : co.stage;
+    const story = blurbText(r), ask = rd ? rd.ask_usd : co.ask_usd, stage = rd ? rd.stage_read || co.stage : co.stage;
     const sectors = rd && rd.sectors && rd.sectors.length ? rd.sectors.join(', ') : co.sector && co.sector !== 'Other' ? co.sector : '';
     if (story || stage) {
       p('h2', t('read.label'));
@@ -558,7 +574,7 @@
     // Your ask
     const rr = x && x.rounds;
     if (rr) {
-      const what = [rr.sector || '', String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
+      const what = [sectorWord(rr.sector), String(rr.stage || '').toLowerCase()].filter(Boolean).join(' ');
       p('h2', t('ask.title'));
       if (rr.ask) { if (rr.line) p('p', { text: rr.line, b: 1 }); } else p('p', { text: t('ask.none'), b: 1 });
       p('p', (rr.n ? t('ask.count', { n: Number(rr.n).toLocaleString('en-US'), what, when: t(Number(rr.months) === 60 ? 'ask.when_60' : 'ask.when_24') }) + ' ' : '') + t('ask.aria', { p25: usd(rr.p25), p50: usd(rr.p50), p75: usd(rr.p75), p90: usd(rr.p90) }));
@@ -657,7 +673,7 @@
     };
   }
 
-  const API = { render, scoreText, askCountText, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
+  const API = { render, blurbText, scoreText, askCountText, verdictOf, nextTextOf, renderPdf, pdfBlocks, pdfDoc, pdfName, stepsCard, slideMap, placeOf, groupsOf, GROUPS, READY, COST };
   root.RegretReport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

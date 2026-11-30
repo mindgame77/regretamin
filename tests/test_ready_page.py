@@ -99,7 +99,7 @@ def test_the_full_research():
     rep = read('launch', 'js', 'ready-report.js')
     words = json.loads(read('launch', 'copy.json'))['ready_report']
     assert "fetch('/api/research'" in js and "redraw(j.report, '#part2')" in js and "r.research = j.research; redraw(r, '#part2')" in js   # saved research reopens with the report
-    assert words['comp']['h'] == 'Competitors' and words['firms']['skip_h'].startswith('Skip these firms') and words['tried']['h'] == 'Who tried this before'
+    assert words['comp']['h'] == 'Competitors' and words['firms']['skip_h'] == 'Investors in your competitors' and words['tried']['h'] == 'Who tried this before'
     assert words['dothis'] == 'Do this next' and words['tried']['read'] == 'Read what happened'
     for k in ('have', 'news', 'backed', 'answer'):
         assert "t('comp." + k + "')" in rep

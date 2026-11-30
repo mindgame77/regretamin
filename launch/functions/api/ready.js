@@ -11,6 +11,7 @@
 // Neon"). READY_MODEL may name another model of the same maker.
 import { systemPrompt, parseModelJson, assemble, reFirm, pickArgs, withPicks } from './_ready/rules.js';
 import { splitPicks, forPage } from './_ready/pick.js';
+import { fillOld } from './_ready/fill.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
 
@@ -86,7 +87,7 @@ export async function onRequestPost(ctx) {
   if (row.status === 'done' && row.result) {   // a saved report: the right "N more firms that fit" (see ready-view.js)
     const r = row.result;
     const more = r.v === 3 && !r.research && r.firms_more != null ? await callRpc('ready_picks_more', { p_report: id }) : null;
-    return json({ report: forPage(r, Number.isInteger(more) ? more : null), id });
+    return json({ report: await fillOld(forPage(r, Number.isInteger(more) ? more : null), callRpc), id });
   }
   if (!String(row.deck_path || '').startsWith(`${user.id}/`)) return json({ error: 'not_found' }, 404);
 

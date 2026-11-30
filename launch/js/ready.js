@@ -212,7 +212,7 @@
     const tag = (f) => (f.by === 'proof' ? 'EARN IT' : 'REWRITE');
     const flags = (title, list) => { if (!list.length) return; L.push('', title); list.forEach((f, i) => L.push(`${i + 1}. [${tag(f)}] ${f.what}${f.where ? ' (' + f.where + ')' : ''}. Why it matters: ${f.why} Fix: ${f.fix}`)); };
     if (r.v === 3 && r.next) L.push(window.RegretReport.nextTextOf(r, T));
-    if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${r.read.story || ''} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
+    if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${window.RegretReport.blurbText(r)} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
     if (r.v === 3 && r.checks && r.checks.ask && r.checks.ask.text) L.push(`MY ASK: ${r.checks.ask.text}`);
     if (r.v === 3 && r.checks && r.checks.stage) L.push(`MY STAGE: investors will read it as ${r.checks.stage.reads}. ${r.checks.stage.why || ''}`);
     if (r.lead) L.push('', `LEAD WITH THIS: ${r.lead.text}${r.lead.where ? ' (' + r.lead.where + ')' : ''}`);

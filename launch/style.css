@@ -2179,7 +2179,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-do .rr-b5{flex:1 1 240px}
 .rr-tablec{padding:0;overflow:hidden}
 .rr-sheet{width:100%;border-collapse:collapse;table-layout:fixed}
-.rr-sheet th,.rr-sheet td{text-align:left;vertical-align:top;padding:16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.rr-sheet th,.rr-sheet td{text-align:left;vertical-align:top;padding:16px;border-top:1px solid var(--line);overflow-wrap:break-word;hyphens:auto}
 .rr-sheet thead th{border-top:0;background:var(--surf);padding:10px 16px}
 .rr-sheet td ul{display:flex;flex-direction:column;gap:6px}
 .rr-sheet a.rr-link{font-weight:400}
@@ -2348,3 +2348,5 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
    turn them into Geist), and the page sits in the frame's 1240 px with 32 px sides. */
 .rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}
 @media (min-width:1001px){.rr-page{box-sizing:border-box;padding:0 32px}}
+/* 29 Nov: a logo sits on a white tile with a thin line, so a see-through logo does not float; initials stay ink. */
+.rr-av:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}.rr-av img{object-fit:contain;background:transparent}

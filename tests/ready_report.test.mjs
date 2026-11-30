@@ -50,7 +50,7 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Investors in your competitors'].map((h) => html.indexOf('>' + h + '<'));
   assert.ok(order.every((i) => i > 0), 'three groups and the skip box: ' + order);
   assert.ok(!html.includes('Knows your sector, not buying now') && !html.includes('>Long shots<'), 'two groups no longer shown (29 Nov 15:04)');
   assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
@@ -342,7 +342,7 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
     assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
   }
   const f = pdf('finished-8');
-  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Skip these firms', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Investors in your competitors', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
@@ -664,4 +664,84 @@ test('Your ask: the last 5 years when the last 2 are thin; the sentence names th
   assert.equal(rb({ ...rounds(60), n: 4 }).rounds, null, 'the floor of 5 rounds stays');
   const sql = read('supabase/migrations/20261129223100_v2_ready_research_amounts.sql');
   assert.ok(/count\(amt24\) >= 10 then 24 else 60/.test(sql) && sql.includes("interval '60 months'") && sql.includes("'months', (select months from win)"), 'the migration: 24 months, or 60 under 10 rounds');
+});
+
+test('29 Nov evening: Whole deck always first; sector words in a sentence; words kept whole; logos on a tile', () => {
+  // a deck with no notes about the deck as a whole: the Whole deck tile gathers every slide's items, each with its slide
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-below-8'].report));
+  r.reds = r.reds.map((x) => ({ ...x, where: 'Slide 3' })); r.yellows = r.yellows.map((x) => ({ ...x, where: 'Slide 4' }));
+  const html = R.render(r, { copy });
+  assert.ok(/data-tile="whole" aria-pressed="true"/.test(html), 'opens on Whole deck');
+  const panel = html.slice(html.indexOf('data-panel="whole"'), html.indexOf('data-panel="s1"'));
+  assert.equal((panel.match(/class="rr-card rr-item"/g) || []).length, r.reds.length + r.yellows.length, 'every red flag and polish item');
+  assert.ok(panel.includes('>Slide 3<') && panel.includes('>Slide 4<'), 'each with its slide');
+  assert.ok(!R.render({ ...r, reds: [], yellows: [] }, { copy }).includes('data-tile="whole"'), 'nothing to gather: no tile');
+  // "36 consumer pre-seed rounds", "AI agents" kept
+  const c = JSON.parse(JSON.stringify(DEMOS['finished-8'].report)); c.research.rounds.sector = 'Consumer';
+  assert.ok(R.render(c, { copy }).includes('36 consumer pre-seed rounds'));
+  assert.ok(draw('finished-8').includes('36 AI agents pre-seed rounds'));
+  const css = read('launch/style.css');
+  assert.ok(css.includes('overflow-wrap:break-word;hyphens:auto}') && !/\.rr-sheet th,\.rr-sheet td\{[^}]*anywhere/.test(css), 'Backed by keeps words whole');
+  assert.ok(css.includes('.rr-av:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}'), 'logos on a white tile');
+});
+
+test('29 Nov evening: an old report gets what firms look for and the dot chart when opened, read-only', async () => {
+  const { fillOld } = await import(new URL('launch/functions/api/_ready/fill.js', root).href);
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  old.research.investors = old.research.investors.map(({ wants, ...i }) => i);
+  const { amounts, months, ...rounds } = old.research.rounds; old.research.rounds = rounds;
+  const calls = [];
+  const rpc = async (fn, args) => { calls.push(fn);
+    if (fn === 'v2_ready_firm_tips') return [{ slug: 'demo-northfield', wants: [{ id: 1, text: 'Operators who did the job.', who: 'P', year: 2025, src: 'https://example.com/a' }] }];
+    if (fn === 'v2_ready_research') return { rounds: { n: 8, p25: 600000, p50: 1000000, p75: 1750000, p90: 3000000, amounts: [4e5, 6e5, 7.5e5, 1e6, 1e6, 1.5e6, 2e6, 3e6], months: 60 } };
+    return null; };
+  const got = await fillOld(old, rpc);
+  assert.deepEqual(calls, ['v2_ready_firm_tips', 'v2_ready_research'], 'read-only database calls; no model');
+  assert.equal(got.research.investors.find((i) => i.slug === 'demo-northfield').wants[0].src, 'https://example.com/a');
+  assert.ok(!JSON.stringify(got.research.investors).includes('"have"'), 'no "You have" made here');
+  assert.equal(got.research.rounds.amounts.length, 8); assert.equal(got.research.rounds.months, 60);
+  assert.equal(got.research.rounds.ask, rounds.ask, 'the founder\'s ask stays');
+  const html = R.render(got, { copy });
+  assert.ok(html.includes('class="rr-dots"') && html.includes('in the last 5 years') && html.includes('Operators who did the job.'));
+  // a report that already has them: nothing asked, the same report
+  calls.length = 0;
+  assert.equal(await fillOld(DEMOS['finished-8'].report, rpc), DEMOS['finished-8'].report); assert.equal(calls.length, 0);
+  assert.equal(await fillOld(DEMOS['before-research'].report, rpc), DEMOS['before-research'].report, 'no research: nothing to fill');
+  for (const f of ['ready.js', 'ready-view.js']) assert.ok(read('launch/functions/api/' + f).includes('fillOld('), f);
+});
+
+test('29 Nov evening: our own one-sentence blurb in "How we read your deck"; old stories end at a full sentence', async () => {
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.read.blurb = 'Hayloft is an AI agent that books farm equipment repairs for dealers, paid per booking.';
+  const html = R.render(r, { copy });
+  assert.ok(html.includes('<p class="rr-body">Hayloft is an AI agent that books farm equipment repairs for dealers, paid per booking.</p>'));
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  old.read.story = 'KIITE says groups fail communities. Its agent reads applications. The founder built the…';
+  assert.equal(R.blurbText(old), 'KIITE says groups fail communities. Its agent reads applications.', 'no "…" mid-sentence');
+  const { systemPrompt, assemble } = await import(new URL('launch/functions/api/_ready/rules.js', root).href);
+  assert.ok(systemPrompt().includes('write "blurb": our own one-sentence description'));
+  assert.equal(assemble({ company: { stage: 'Seed', blurb: 'x'.repeat(301) }, flags: [] }, null).company.blurb, '', 'too long: dropped, never cut');
+  assert.ok(read('launch/js/ready.js').includes('HOW YOU READ MY DECK: ${window.RegretReport.blurbText(r)}'), 'Copy for AI');
+});
+
+test('29 Nov evening: an old report gets its "You have" lines once, on first open; only lines its deck really says', async () => {
+  const { addHaves } = await import(new URL('launch/functions/api/_ready/fill.js', root).href);
+  const stored = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  stored.record = 'Founder ran a dealer service desk for nine years and booked 30,000 repair calls by hand.';
+  stored.research.investors = stored.research.investors.map(({ wants, ...i }) => i); delete stored.research.match;
+  const shown = JSON.parse(JSON.stringify(stored));
+  shown.research.investors[0].wants = [{ id: '9', text: 'Operators who did the job.' }, { id: '10', text: 'Technical founders.' }];
+  const call = async () => ({ model: 'm', in: 10, out: 5, text: JSON.stringify({ matches: [
+    { id: 'demo-northfield:9', have: 'You ran a dealer service desk for nine years.', quote: 'ran a dealer service desk for nine years' },
+    { id: 'demo-northfield:10', have: 'You have a CTO.', quote: 'our CTO built it' }] }) });
+  const next = await addHaves(stored, shown, call);
+  const w = next.research.investors.find((i) => i.slug === 'demo-northfield').wants;
+  assert.equal(w[0].have, 'You ran a dealer service desk for nine years.');
+  assert.equal(w[1].have, undefined, 'not in the deck: no line');
+  assert.ok(next.research.match.ok && next.research.match.on_open, 'marked, so it never runs twice');
+  assert.equal(await addHaves(next, shown, call), null, 'second open: nothing');
+  assert.equal(await addHaves({ ...stored, record: '' }, shown, call), null, 'no deck record: nothing');
+  const failed = await addHaves(stored, shown, async () => ({ model: 'm', error: 'timeout' }));
+  assert.ok(failed.research.match.ok === false && !JSON.stringify(failed.research.investors).includes('"have"'), 'a failed call: They want alone, recorded once');
+  assert.ok(read('launch/functions/api/ready-view.js').includes('ctx.waitUntil'), 'in the background: the page does not wait');
 });
