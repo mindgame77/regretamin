@@ -76,6 +76,14 @@
   }
   // A sector inside a sentence: "consumer pre-seed rounds", but "AI agents" and "SaaS" keep their capitals (29 Nov).
   const sectorWord = (x) => { const v = String(x || ''); return /^[A-Z][a-z]+(\b|$)/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v; };
+  // Under "They want": who said it, but not the firm's own name, which is already at the top of the card (founder, 29 Nov).
+  // "LongJump", "Saama Capital", "The Partners at Accel" go; a person's name and the year stay.
+  function whoOf(w, f) {
+    const who = String((w && w.who) || '').trim(), firm = String((f && f.name) || '').trim().toLowerCase();
+    if (!who || (w && w.title === 'Firm')) return '';
+    const a = who.toLowerCase(), first = firm.split(/\s+/)[0];
+    return firm && (a.includes(first) || firm.includes(a)) ? '' : who;
+  }
   function blurbText(r) {
     const rd = r.read || null, co = r.company || {};
     const b = (rd && rd.blurb) || co.blurb;
@@ -270,7 +278,7 @@
       const pair = (w) => { const src = safeUrl(w.src);
         return `<div class="rr-want"><div class="rr-wrow"><span class="rr-wi" aria-hidden="true">${ico('target', 14)}</span><div class="rr-wt"><span class="rr-num">${t('firms.want')}</span>`
           + `<p class="rr-body">${esc(w.text)}${src ? ` <a class="rr-link rr-src" target="_blank" rel="noopener nofollow" href="${esc(src)}">${t('comp.source')}</a>` : ''}</p>`
-          + `${w.who || w.year ? `<p class="rr-num">${esc([w.who || w.title, w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
+          + `${whoOf(w, f) || w.year ? `<p class="rr-num">${esc([whoOf(w, f), w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
           + (w.have ? `<div class="rr-wrow rr-whave"><span class="rr-wc" aria-hidden="true">${ico('check', 14, '#FFFFFF')}</span><div class="rr-wt"><span class="rr-num rr-grn">${t('firms.have')}</span><p class="rr-body rr-b6">${esc(w.have)}</p></div></div>` : '')
           + '</div>'; };
       const look = wants.length === 1 ? col(t('firms.look'), pair(wants[0])) : '';
@@ -558,7 +566,7 @@
         B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
           (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null,
           ...(tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [
-            { k: 's', runs: [t(P + 'want') + ' ' + w.text, w.who || w.year ? ' ' : '', w.who || w.year ? meta([w.who, w.year]) : ''] },
+            { k: 's', runs: [t(P + 'want') + ' ' + w.text, whoOf(w, f) || w.year ? ' ' : '', whoOf(w, f) || w.year ? meta([whoOf(w, f), w.year]) : ''] },
             w.have ? { k: 's', runs: [t(P + 'have') + ' ', { text: w.have, b: 1 }] } : null]).filter(Boolean),
           facts.length ? { k: 's', runs: [t(P + 'suggest') + ' ' + facts.join('; ')] } : null, way.length ? { k: 's', runs: [t(P + 'way') + ' ' + way.join('; ')] } : null,
           apply ? { k: 's', runs: [t(P + 'apply') + ' ', { text: apply, link: apply }] } : null,

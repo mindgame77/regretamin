@@ -744,3 +744,16 @@ test('29 Nov evening: an old report gets its "You have" lines once, on first ope
   assert.ok(failed.research.match.ok === false && !JSON.stringify(failed.research.investors).includes('"have"'), 'a failed call: They want alone, recorded once');
   assert.ok(read('launch/functions/api/ready-view.js').includes('ctx.waitUntil'), 'in the background: the page does not wait');
 });
+
+test('29 Nov: no firm name under "They want" (it is at the top of the card); a person and the year stay', () => {
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  const inv = r.research.investors;
+  inv[0].wants = [{ id: '1', text: 'Operators.', who: 'Northfield', title: 'Partner', year: 2024 }, { id: '2', text: 'First cheques.', who: 'The Partners at Northfield Capital', title: 'Partners', year: null },
+    { id: '3', text: 'Builders.', who: 'Jane Doe', title: 'Partner', year: 2025 }];
+  const html = R.render(r, { copy }), i = html.indexOf('>Northfield Capital<'), card = html.slice(html.lastIndexOf('<article', i), html.indexOf('</article>', i));
+  assert.ok(!/<p class="rr-num">[^<]*Northfield/.test(card), 'no firm name under They want');
+  assert.ok(card.includes('<p class="rr-num">2024</p>') && card.includes('<p class="rr-num">Jane Doe, 2025</p>'));
+  const gb = draw('finished-8'), j = gb.indexOf('>Grainbelt Ventures<'), gcard = gb.slice(gb.lastIndexOf('<article', j), gb.indexOf('</article>', j));
+  assert.ok(!gcard.includes('Grainbelt Ventures, 2025') && gcard.includes('<p class="rr-num">2025</p>'), 'a statement by the firm itself: the year only');
+  assert.ok(!R.renderPdf(r, { copy }).includes('Northfield, 2024'), 'the PDF too');
+});
