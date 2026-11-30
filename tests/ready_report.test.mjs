@@ -50,7 +50,7 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Skip these firms: each holds a competitor'].map((h) => html.indexOf('>' + h + '<'));
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Firms backing your competitors'].map((h) => html.indexOf('>' + h + '<'));
   assert.ok(order.every((i) => i > 0), 'three groups and the skip box: ' + order);
   assert.ok(!html.includes('Knows your sector, not buying now') && !html.includes('>Long shots<'), 'two groups no longer shown (29 Nov 15:04)');
   assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
@@ -342,7 +342,7 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
     assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
   }
   const f = pdf('finished-8');
-  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Skip these firms', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Firms backing your competitors', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
@@ -722,4 +722,26 @@ test('29 Nov evening: our own one-sentence blurb in "How we read your deck"; old
   assert.ok(systemPrompt().includes('write "blurb": our own one-sentence description'));
   assert.equal(assemble({ company: { stage: 'Seed', blurb: 'x'.repeat(301) }, flags: [] }, null).company.blurb, '', 'too long: dropped, never cut');
   assert.ok(read('launch/js/ready.js').includes('HOW YOU READ MY DECK: ${window.RegretReport.blurbText(r)}'), 'Copy for AI');
+});
+
+test('29 Nov evening: an old report gets its "You have" lines once, on first open; only lines its deck really says', async () => {
+  const { addHaves } = await import(new URL('launch/functions/api/_ready/fill.js', root).href);
+  const stored = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  stored.record = 'Founder ran a dealer service desk for nine years and booked 30,000 repair calls by hand.';
+  stored.research.investors = stored.research.investors.map(({ wants, ...i }) => i); delete stored.research.match;
+  const shown = JSON.parse(JSON.stringify(stored));
+  shown.research.investors[0].wants = [{ id: '9', text: 'Operators who did the job.' }, { id: '10', text: 'Technical founders.' }];
+  const call = async () => ({ model: 'm', in: 10, out: 5, text: JSON.stringify({ matches: [
+    { id: 'demo-northfield:9', have: 'You ran a dealer service desk for nine years.', quote: 'ran a dealer service desk for nine years' },
+    { id: 'demo-northfield:10', have: 'You have a CTO.', quote: 'our CTO built it' }] }) });
+  const next = await addHaves(stored, shown, call);
+  const w = next.research.investors.find((i) => i.slug === 'demo-northfield').wants;
+  assert.equal(w[0].have, 'You ran a dealer service desk for nine years.');
+  assert.equal(w[1].have, undefined, 'not in the deck: no line');
+  assert.ok(next.research.match.ok && next.research.match.on_open, 'marked, so it never runs twice');
+  assert.equal(await addHaves(next, shown, call), null, 'second open: nothing');
+  assert.equal(await addHaves({ ...stored, record: '' }, shown, call), null, 'no deck record: nothing');
+  const failed = await addHaves(stored, shown, async () => ({ model: 'm', error: 'timeout' }));
+  assert.ok(failed.research.match.ok === false && !JSON.stringify(failed.research.investors).includes('"have"'), 'a failed call: They want alone, recorded once');
+  assert.ok(read('launch/functions/api/ready-view.js').includes('ctx.waitUntil'), 'in the background: the page does not wait');
 });

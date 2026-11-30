@@ -14,7 +14,8 @@ import { openPicks, splitPicks, forPage } from './_ready/pick.js';
 import { pickArgs } from './_ready/rules.js';
 import { callPicker } from './_ready/picker_call.js';
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
-import { markLastText, matchPrompt, matchAsk, applyMatches } from './_ready/research.js';
+import { markLastText, matchAsk, applyMatches } from './_ready/research.js';
+import { matchCall } from './_ready/match_call.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -131,20 +132,6 @@ export async function onRequestPost(ctx) {
     await save({ error: `research: after the charge: ${String(e && e.message || e).slice(0, 600)}` });
     return json({ error: 'unfinished', paid: true }, 502);   // charged and saved as a draft: pressing again finishes it
   }
-}
-
-// The "You have" call: a small model call with no tools and a time limit, so it never holds up the research.
-async function matchCall(env, ask) {
-  const model = /^claude/.test(env.READY_MATCH_MODEL || '') ? env.READY_MATCH_MODEL : 'claude-sonnet-5-5';
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: ctl.signal,
-      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model, max_tokens: 1500, system: matchPrompt(), messages: [{ role: 'user', content: ask }] }) });
-    if (!r.ok) return { model, error: `model_${r.status}` };
-    const out = await r.json(), u = out.usage || {};
-    return { model, text: (out.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''), in: u.input_tokens || 0, out: u.output_tokens || 0 };
-  } catch (e) { return { model, error: ctl.signal.aborted ? 'timeout' : 'model_unreachable' }; } finally { clearTimeout(timer); }
 }
 
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.

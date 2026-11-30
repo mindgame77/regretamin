@@ -2,7 +2,8 @@
 // source and year) and each similar round's amount (the dot chart on "Your ask"). When such a report is opened, this fills them
 // in from our database for the page only: read-only calls, nothing is saved, no model is asked, nothing is charged. "You have"
 // lines are not made here (they need the model and are saved; see claude/report-round4-status-2026-11-29.md).
-import { wantsOf, askLine } from './research.js';
+import { wantsOf, askLine, matchAsk, applyMatches } from './research.js';
+import { parseModelJson } from './rules.js';
 
 // rpc(fn, args) -> the database's answer or null. report: as the page will get it (after forPage).
 export async function fillOld(report, rpc) {
@@ -35,4 +36,28 @@ export async function fillOld(report, rpc) {
     }
   }
   return research === x ? report : { ...r, research: { ...research, filled_on_view: true } };
+}
+
+// "You have" for a report researched before the 29 Nov release (founder, 29 Nov 16:29: the design has They want and You have).
+// Run once, when the founder opens the report: the same small model call as the research, from the deck's record, and only lines
+// whose words are really in the record. Saved on the report with research.match.on_open, so it never runs twice, and it costs
+// the founder nothing. stored: the saved report; shown: what fillOld gave the page. Returns the report to save, or null.
+export async function addHaves(stored, shown, call) {
+  const x = stored && stored.research, sx = shown && shown.research;
+  if (!x || !sx || x.match || !stored.record) return null;
+  const inv = Array.isArray(sx.investors) ? sx.investors : [];
+  if (!inv.some((i) => i && Array.isArray(i.wants) && i.wants.length) || inv.some((i) => i && (i.wants || []).some((w) => w.have))) return null;
+  const ask = matchAsk(stored.record, inv);
+  if (!ask) return null;
+  const m = await call(ask);
+  const answer = m && m.text ? parseModelJson(m.text) : null;
+  const got = answer ? applyMatches(inv, answer, stored.record) : null;
+  const bySlug = new Map((got ? got.investors : inv).map((i) => [i.slug, i]));
+  const old = Array.isArray(x.investors) ? x.investors : [];
+  const kept = new Set(old.map((i) => i && i.slug));
+  const investors = old.map((i) => (bySlug.has(i && i.slug) ? { ...i, wants: bySlug.get(i.slug).wants } : i))
+    .concat([...bySlug.values()].filter((i) => !kept.has(i.slug)));
+  const match = got ? { ok: true, matched: got.matched, model: m.model, tokens_in: m.in, tokens_out: m.out, on_open: new Date().toISOString() }
+    : { ok: false, reason: (m && m.error) || 'unreadable', model: (m && m.model) || null, on_open: new Date().toISOString() };
+  return { ...stored, research: { ...x, investors, match } };
 }
