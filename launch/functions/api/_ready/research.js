@@ -192,7 +192,7 @@ export function investorTips(firms, tips, sector, signals) {
 export const WANTS_MAX = 4;
 export function wantsOf(list) {
   return (Array.isArray(list) ? list : []).filter((w) => w && String(w.text || '').trim()).slice(0, WANTS_MAX).map((w) => ({
-    id: w.id != null ? String(w.id) : null, text: clip(w.text, 200), who: clip(w.who || '', 60), title: clip(w.title || '', 60),
+    id: w.id != null ? String(w.id) : null, text: clip(w.text, 200), quoted: !!w.quoted, who: clip(w.who || '', 60), title: clip(w.title || '', 60),
     year: Number(w.year) || null, src: /^https?:\/\//i.test(String(w.src || '')) ? String(w.src) : null }));
 }
 

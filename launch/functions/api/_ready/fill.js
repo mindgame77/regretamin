@@ -9,17 +9,22 @@ import { parseModelJson } from './rules.js';
 export async function fillOld(report, rpc) {
   const r = report && typeof report === 'object' ? report : null;
   const x = r && r.research;
-  if (!x || typeof x !== 'object') return report;
+  if (r && (!x || typeof x !== 'object')) return withWords(r, rpc);
   const co = r.company || {};
   let research = x;
   const firms = (Array.isArray(r.firms) ? r.firms : []).filter((f) => f && f.slug && f.tier !== 'held');
   const inv = Array.isArray(x.investors) ? x.investors : [];
-  if (firms.length && !inv.some((i) => i && Array.isArray(i.wants) && i.wants.length)) {
+  // What each firm looks for: filled when the report has none, or has them without the firm's own words (made before 29 Nov
+  // 17:04). "You have" lines already made are kept, by statement.
+  const hasWants = inv.some((i) => i && (i.wants || []).length), hasQuotes = inv.some((i) => i && (i.wants || []).some((w) => w.quoted));
+  if (firms.length && !hasQuotes) {
     const tips = await rpc('v2_ready_firm_tips', { p_slugs: firms.map((f) => f.slug) });
     const by = new Map((Array.isArray(tips) ? tips : []).map((t) => [t && t.slug, wantsOf(t && t.wants)]));
-    if ([...by.values()].some((w) => w.length)) {
+    const fresh = [...by.values()];
+    if (fresh.some((w) => w.length) && (!hasWants || fresh.some((w) => w.some((q) => q.quoted)))) {
+      const keepHave = (old, fresh) => { const h = new Map((old || []).filter((w) => w.have).map((w) => [String(w.id), w.have])); return fresh.map((w) => (h.has(String(w.id)) ? { ...w, have: h.get(String(w.id)) } : w)); };
       const have = new Set(inv.map((i) => i && i.slug));
-      const investors = inv.map((i) => (by.get(i && i.slug) || []).length ? { ...i, wants: by.get(i.slug) } : i)
+      const investors = inv.map((i) => (by.get(i && i.slug) || []).length ? { ...i, wants: keepHave(i.wants, by.get(i.slug)) } : i)
         .concat(firms.filter((f) => !have.has(f.slug) && (by.get(f.slug) || []).length).map((f) => ({ slug: f.slug, name: f.name, apply: '', badges: [], wants: by.get(f.slug) })));
       research = { ...research, investors };
     }
@@ -60,4 +65,14 @@ export async function addHaves(stored, shown, call) {
   const match = got ? { ok: true, matched: got.matched, model: m.model, tokens_in: m.in, tokens_out: m.out, on_open: new Date().toISOString() }
     : { ok: false, reason: (m && m.error) || 'unreadable', model: (m && m.model) || null, on_open: new Date().toISOString() };
   return { ...stored, research: { ...x, investors, match } };
+}
+
+// Before the research: the firms the report shows (the two free ones) get the firm's own words too, from the same read-only call.
+async function withWords(r, rpc) {
+  const firms = (Array.isArray(r.firms) ? r.firms : []).filter((f) => f && f.slug && f.tier !== 'held');
+  if (!firms.length || firms.some((f) => Array.isArray(f.wants))) return r;
+  const tips = await rpc('v2_ready_firm_tips', { p_slugs: firms.map((f) => f.slug) });
+  const by = new Map((Array.isArray(tips) ? tips : []).map((t) => [t && t.slug, wantsOf(t && t.wants)]));
+  if (![...by.values()].some((w) => w.length && w.some((x) => x.quoted))) return r;
+  return { ...r, firms: r.firms.map((f) => (f && (by.get(f.slug) || []).length ? { ...f, wants: by.get(f.slug) } : f)) };
 }

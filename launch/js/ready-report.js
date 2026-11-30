@@ -78,6 +78,8 @@
   const sectorWord = (x) => { const v = String(x || ''); return /^[A-Z][a-z]+(\b|$)/.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v; };
   // Under "They want": who said it, but not the firm's own name, which is already at the top of the card (founder, 29 Nov).
   // "LongJump", "Saama Capital", "The Partners at Accel" go; a person's name and the year stay.
+  // The firm's own words in quotation marks, first letter capital (29 Nov 17:04); our summary, when that is all we hold, without.
+  function wantText(w) { const s = String((w && w.text) || '').trim(); if (!w || !w.quoted || !s) return s; return '\u201C' + s.charAt(0).toUpperCase() + s.slice(1) + '\u201D'; }
   function whoOf(w, f) {
     const who = String((w && w.who) || '').trim(), firm = String((f && f.name) || '').trim().toLowerCase();
     if (!who || (w && w.title === 'Firm')) return '';
@@ -276,10 +278,10 @@
       const full = groupsOn && !NOPITCH[f.tier];   // under 7: no "what to say" (29 Nov 15:04; was 8)
       // What they look for (round 4): up to 4 statements, each "They want" and, with the research, "You have" when the deck
       // shows it. Before the research: the statement the report holds, "They want" only. Nothing known: no column.
-      const wants = tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, title: f.summary.title, year: f.summary.year }] : [];
+      const wants = tip.wants && tip.wants.length ? tip.wants : f.wants && f.wants.length ? f.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, title: f.summary.title, year: f.summary.year }] : [];
       const pair = (w) => { const src = safeUrl(w.src);
         return `<div class="rr-want"><div class="rr-wrow"><span class="rr-wi" aria-hidden="true">${ico('target', 14)}</span><div class="rr-wt"><span class="rr-num">${t('firms.want')}</span>`
-          + `<p class="rr-body">${esc(w.text)}${src ? ` <a class="rr-link rr-src" target="_blank" rel="noopener nofollow" href="${esc(src)}">${t('comp.source')}</a>` : ''}</p>`
+          + `<p class="rr-body">${esc(wantText(w))}${src ? ` <a class="rr-link rr-src" target="_blank" rel="noopener nofollow" href="${esc(src)}">${t('comp.source')}</a>` : ''}</p>`
           + `${whoOf(w, f) || w.year ? `<p class="rr-num">${esc([whoOf(w, f), w.year].filter(Boolean).join(', '))}</p>` : ''}</div></div>`
           + (w.have ? `<div class="rr-wrow rr-whave"><span class="rr-wc" aria-hidden="true">${ico('check', 14, '#FFFFFF')}</span><div class="rr-wt"><span class="rr-num rr-grn">${t('firms.have')}</span><p class="rr-body rr-b6">${esc(w.have)}</p></div></div>` : '')
           + '</div>'; };
@@ -567,8 +569,8 @@
         const apply = ready && !light ? safeUrl(f.apply) || safeUrl(tip.apply) : '';   // Pitch: from 8, as on the page
         B.push({ k: 'keep', blocks: [{ k: 'h3', runs: [(light ? '' : ++n + '. ') + f.name + (label ? ' · ' + label : ''), ' ', meta([[f.city, f.country].filter(Boolean).join(', ')])] },
           (f.marks || []).length ? { k: 's', runs: [f.marks.join(', ')] } : null,
-          ...(tip.wants && tip.wants.length ? tip.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [
-            { k: 's', runs: [t(P + 'want') + ' ' + w.text, whoOf(w, f) || w.year ? ' ' : '', whoOf(w, f) || w.year ? meta([whoOf(w, f), w.year]) : ''] },
+          ...(tip.wants && tip.wants.length ? tip.wants : f.wants && f.wants.length ? f.wants : f.summary && f.summary.text ? [{ text: f.summary.text, who: f.summary.who, year: f.summary.year }] : []).flatMap((w) => [
+            { k: 's', runs: [t(P + 'want') + ' ' + wantText(w), whoOf(w, f) || w.year ? ' ' : '', whoOf(w, f) || w.year ? meta([whoOf(w, f), w.year]) : ''] },
             w.have ? { k: 's', runs: [t(P + 'have') + ' ', { text: w.have, b: 1 }] } : null]).filter(Boolean),
           facts.length ? { k: 's', runs: [t(P + 'suggest') + ' ' + facts.join('; ')] } : null, way.length ? { k: 's', runs: [t(P + 'way') + ' ' + way.join('; ')] } : null,
           apply ? { k: 's', runs: [t(P + 'apply') + ' ', { text: apply, link: apply }] } : null,

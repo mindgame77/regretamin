@@ -768,3 +768,28 @@ test('29 Nov: an empty slide gets one of five short lines, the same one for the 
   assert.equal(R.render(r, { copy }), html, 'the same every time');
   assert.ok(!html.includes('Nothing to change on this slide.'));
 });
+
+test('29 Nov 17:04: "They want" shows the firm\'s own words in quotation marks; our summary only when that is all we hold', async () => {
+  const r = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  r.research.investors[0].wants = [{ id: '1', text: 'being there from the very beginning means earning trust early.', quoted: true, year: 2024 },
+    { id: '2', text: 'Back operators.', quoted: false }];
+  const html = R.render(r, { copy });
+  assert.ok(html.includes('“Being there from the very beginning means earning trust early.”'), 'quoted, first letter capital');
+  assert.ok(html.includes('>Back operators. ') || html.includes('>Back operators.<'), 'a summary stays plain');
+  assert.ok(R.renderPdf(r, { copy }).includes('“Being there'), 'the PDF too');
+  // old reports, and reports with summaries only, get the quotes when opened; "You have" lines are kept
+  const { fillOld } = await import(new URL('launch/functions/api/_ready/fill.js', root).href);
+  const old = JSON.parse(JSON.stringify(DEMOS['finished-8'].report));
+  old.research.investors = old.research.investors.map((i) => ({ ...i, wants: (i.wants || []).map(({ quoted, ...w }) => w) }));   // made before quotes
+  old.research.investors[0].wants = [{ id: '1', text: 'Back operators.', have: 'You ran a desk.' }];
+  const rpc = async (fn) => (fn === 'v2_ready_firm_tips' ? [{ slug: 'demo-northfield', wants: [{ id: 1, text: 'We back operators who did the job.', quoted: true }] }] : null);
+  const got = await fillOld(old, rpc), w = got.research.investors.find((i) => i.slug === 'demo-northfield').wants[0];
+  assert.ok(w.quoted && w.text === 'We back operators who did the job.' && w.have === 'You ran a desk.');
+  const noQuotes = async (fn) => (fn === 'v2_ready_firm_tips' ? [{ slug: 'demo-northfield', wants: [{ id: 1, text: 'Other.' }] }] : null);
+  assert.equal((await fillOld(old, noQuotes)).research.investors.find((i) => i.slug === 'demo-northfield').wants[0].text, 'Back operators.', 'no quotes in the database yet: nothing replaced');
+  // before the research: the free firms get the quotes too
+  const before = await fillOld(DEMOS['before-research'].report, async () => [{ slug: DEMOS['before-research'].report.firms[0].slug, wants: [{ id: 3, text: 'we trust our gut.', quoted: true }] }]);
+  assert.ok(R.render(before, { copy }).includes('“We trust our gut.”'));
+  const sql = read('supabase/migrations/20261130010000_v2_ready_firm_tips_quotes.sql');
+  assert.ok(sql.includes("'text', case when length(btrim(i.quote)) <= 200 then btrim(i.quote) else i.summary end") && sql.includes("'quoted', length(btrim(i.quote)) <= 200"));
+});
