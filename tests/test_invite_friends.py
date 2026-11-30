@@ -76,7 +76,7 @@ def test_privacy_and_terms_say_the_inviter_sees_the_friends_email():
     site = json.loads(read('launch', 'copy.json'))['site']['legal']
     assert 'If you accept cookies, we also use this browser identifier to stop abuse of invite rewards.' in site['privacy']   # PM review of PR 568: the browser id rule
     assert 'sees your email address' in site['privacy'] and 'sees the email address of everyone who signs up through their link' in site['terms']
-    assert 'November 28, 2026' in site['terms'] and 'November 28, 2026' in site['privacy']
+    assert 'November 28, 2026' in site['terms'] and 'November 30, 2026' in site['privacy']
 
 
 def test_migrations_are_additive_and_locked():
