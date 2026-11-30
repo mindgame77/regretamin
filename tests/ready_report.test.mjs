@@ -666,16 +666,15 @@ test('Your ask: the last 5 years when the last 2 are thin; the sentence names th
   assert.ok(/count\(amt24\) >= 10 then 24 else 60/.test(sql) && sql.includes("interval '60 months'") && sql.includes("'months', (select months from win)"), 'the migration: 24 months, or 60 under 10 rounds');
 });
 
-test('29 Nov evening: Whole deck always first; sector words in a sentence; words kept whole; logos on a tile', () => {
-  // a deck with no notes about the deck as a whole: the Whole deck tile gathers every slide's items, each with its slide
+test('29 Nov evening: Whole deck only with whole-deck notes; sector words in a sentence; words kept whole; logos on a tile', () => {
+  // a deck with no notes about the deck as a whole: no Whole deck tile; it opens on the first slide with a red flag (29 Nov)
   const r = JSON.parse(JSON.stringify(DEMOS['finished-below-8'].report));
   r.reds = r.reds.map((x) => ({ ...x, where: 'Slide 3' })); r.yellows = r.yellows.map((x) => ({ ...x, where: 'Slide 4' }));
   const html = R.render(r, { copy });
-  assert.ok(/data-tile="whole" aria-pressed="true"/.test(html), 'opens on Whole deck');
-  const panel = html.slice(html.indexOf('data-panel="whole"'), html.indexOf('data-panel="s1"'));
-  assert.equal((panel.match(/class="rr-card rr-item"/g) || []).length, r.reds.length + r.yellows.length, 'every red flag and polish item');
-  assert.ok(panel.includes('>Slide 3<') && panel.includes('>Slide 4<'), 'each with its slide');
-  assert.ok(!R.render({ ...r, reds: [], yellows: [] }, { copy }).includes('data-tile="whole"'), 'nothing to gather: no tile');
+  assert.ok(!html.includes('data-tile="whole"'), 'no Whole deck tile without whole-deck notes');
+  assert.ok(/data-tile="s3" aria-pressed="true"/.test(html), 'opens on the first slide with a red flag');
+  const s3 = html.slice(html.indexOf('data-panel="s3"'), html.indexOf('data-panel="s4"'));
+  assert.equal((s3.match(/class="rr-card rr-item"/g) || []).length, r.reds.length, 'each slide keeps only its own notes');
   // "36 consumer pre-seed rounds", "AI agents" kept
   const c = JSON.parse(JSON.stringify(DEMOS['finished-8'].report)); c.research.rounds.sector = 'Consumer';
   assert.ok(R.render(c, { copy }).includes('36 consumer pre-seed rounds'));

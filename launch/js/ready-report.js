@@ -204,26 +204,24 @@
 
     // The deck, slide by slide
     const tiles = slideMap(r);
-    // The first tile is always "Whole deck" (29 Nov): with no notes about the deck as a whole, it gathers every slide's red flags
-    // and polish items in one place, each with its slide.
-    if (tiles.length && tiles[0].key !== 'whole' && ((r.reds || []).length || (r.yellows || []).length))
-      tiles.unshift({ key: 'whole', n: null, red: r.reds || [], amber: r.yellows || [], good: [], exc: 0, overview: true });
     const tileName = (tl) => (tl.key === 'whole' ? t('deck.whole') : tl.key === 'missing' ? t('deck.missing') : String(tl.n));
     const worst = (tl) => (tl.red.length ? 'r' : tl.amber.length ? 'a' : tl.good.length ? 'g' : 'n');
     const counts = (tl) => [['r', tl.red.length], ['a', tl.amber.length], ['g', tl.good.length]].filter((p) => p[1]).map((p) => `<span class="rr-num rr-cnt">${dot(p[0])}${p[1]}</span>`).join('');
-    const firstOpen = tiles.find((tl) => tl.key === 'whole') || tiles[0];   // the page opens on "Whole deck" (round 4, answer 5)
-    const card = (it, kind, all) => `<li class="rr-card rr-item"><div class="rr-row1 rr-wrap"><p class="rr-h3 rr-what">${dot(kind === 'red' ? 'r' : 'a')}${esc(it.what)}</p>`
+    // The page opens on "Whole deck" (round 4, answer 5). "Whole deck" holds only notes about the deck as a whole; a deck with none
+    // has no such tile, and the page opens on the first slide with a red flag, else the first with anything to fix (29 Nov).
+    const firstOpen = tiles.find((tl) => tl.key === 'whole') || tiles.find((tl) => tl.red.length) || tiles.find((tl) => tl.amber.length) || tiles[0];
+    const card = (it, kind) => `<li class="rr-card rr-item"><div class="rr-row1 rr-wrap"><p class="rr-h3 rr-what">${dot(kind === 'red' ? 'r' : 'a')}${esc(it.what)}</p>`
       + (it.by ? `<span class="rr-tag${it.by === 'proof' ? ' rr-tink' : ''}">${ico(it.by === 'proof' ? 'hammer' : 'pencil', 13)}${it.by === 'proof' ? t('deck.earn') : t('deck.rewrite')}</span>` : '') + '</div>'
       + (it.fix ? `<p class="rr-body rr-fix">${ico('arrow', 16)}<span>${esc(it.fix)}</span></p>` : '')
       + `<div class="rr-row1 rr-wrap">${it.why ? `<p class="rr-small">${esc(it.why)}</p>` : '<span></span>'}${it.score != null ? meter(it.score, kind) : ''}</div>`
-      + ((all || placeOf(it.where).key === 'whole') && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
+      + (placeOf(it.where).key === 'whole' && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
     // Under the strip: one card with the chosen slide's items only. No preview, no buttons, no heading (round 4, frame B).
     const panel = (tl) => {
       const empty = !tl.red.length && !tl.amber.length && !tl.good.length;
       return `<div class="rr-card rr-panel${empty ? ' rr-pempty' : ''}" data-panel="${esc(tl.key)}" role="region" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}"${tl === firstOpen ? '' : ' hidden'}>`
-        + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red', tl.overview)).join('')}${tl.amber.map((it) => card(it, 'amber', tl.overview)).join('')}</ul>` : '')
+        + (tl.red.length || tl.amber.length ? `<ul class="rr-items">${tl.red.map((it) => card(it, 'red')).join('')}${tl.amber.map((it) => card(it, 'amber')).join('')}</ul>` : '')
         + (tl.good.length ? `<ul>${tl.good.map(goodRow).join('')}</ul>` : '') + (empty ? `<p class="rr-small">${t('deck.none')}</p>` : '') + '</div>';
     };
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
