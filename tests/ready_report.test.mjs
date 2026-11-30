@@ -50,7 +50,7 @@ test('after the research: no offer, no lock, everything there', () => {
 
 test('firm groups in order; a group shows only when it has firms', () => {
   const html = draw('finished-8');
-  const order = ['Best match', 'Strong targets', 'Also a fit', 'Firms backing your competitors'].map((h) => html.indexOf('>' + h + '<'));
+  const order = ['Best match', 'Strong targets', 'Also a fit', 'Investors in your competitors'].map((h) => html.indexOf('>' + h + '<'));
   assert.ok(order.every((i) => i > 0), 'three groups and the skip box: ' + order);
   assert.ok(!html.includes('Knows your sector, not buying now') && !html.includes('>Long shots<'), 'two groups no longer shown (29 Nov 15:04)');
   assert.ok(!html.includes('>Holds a competitor<'), 'no "Holds a competitor" group');
@@ -342,7 +342,7 @@ test('step 5: the PDF is its own text-only document, Letter, one column, by prio
     assert.doesNotMatch(h, /undefined|NaN|\{(n|name|date|stage|ask|k|v)\}/, name);
   }
   const f = pdf('finished-8');
-  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Firms backing your competitors', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
+  const order = ['How we read your deck', 'Ready to pitch.', 'What’s exceptional about you', '2. Then polish', '3. Keep', '>Competitors<', '>Who tried this before<', '>Firms that fit<', 'Investors in your competitors', '>Your ask against similar rounds<', 'Start with the first firm', 'A note from Olexi'].map((s) => f.indexOf(s));
   assert.ok(order.every((i) => i > 0), 'all parts: ' + order);
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'in order');
   assert.ok(f.includes('<title>Regretamin raise report - Hayloft</title>') && f.includes('<p class="m k">Regretamin · Raise report · 29 Nov 2026</p>'));
