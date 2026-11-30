@@ -279,6 +279,11 @@
         const yes = e.target, p = row.querySelector('.cf p'); yes.disabled = true; p.textContent = 'Deleting…';
         try {
           if (r.deck_path) { const f = await sb.storage.from('decks').remove([r.deck_path]); if (f.error) throw f.error; }
+          // the pictures of its slides go with it (deck-slides/<user id>/<report id>/; claude/plans/slide-pictures.md)
+          const own = String(r.deck_path || '').split('/')[0];
+          if (own) { const pics = await sb.storage.from('deck-slides').list(own + '/' + r.id, { limit: 1000 });
+            const names = (pics.data || []).filter((o) => o.id).map((o) => own + '/' + r.id + '/' + o.name);
+            if (names.length) { const g = await sb.storage.from('deck-slides').remove(names); if (g.error) throw g.error; } }
           const d = await sb.from('ready_reports').delete().eq('id', r.id).select('id');
           if (d.error || !d.data || !d.data.length) throw d.error || new Error('not deleted');
           list.splice(list.indexOf(r), 1); draw();

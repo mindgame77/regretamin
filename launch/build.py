@@ -536,7 +536,10 @@ def main():
         '/firms.json\n  Cache-Control: public, max-age=0, must-revalidate\n'
         # Map pictures keep one path too; a browser must not hold an old one for hours (the smooth land replaced a blocky file of the same name).
         '/assets/map/*\n  Cache-Control: public, max-age=0, must-revalidate\n'
-        '/style.css\n  Cache-Control: public, max-age=0, must-revalidate\n')
+        '/style.css\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        # pdf.js for the slide pictures: ES modules (the browser needs a JavaScript type), versioned paths, so they never change.
+        '/assets/vendor/pdfjs-6.5.438/pdf.min.mjs\n  Content-Type: text/javascript; charset=utf-8\n  Cache-Control: public, max-age=31536000, immutable\n'
+        '/assets/vendor/pdfjs-6.5.438/pdf.worker.min.mjs\n  Content-Type: text/javascript; charset=utf-8\n  Cache-Control: public, max-age=31536000, immutable\n')
     print('built', len(built), 'firm pages for', len(firms), 'live firms', '->', OUT)
 
 if __name__ == '__main__': main()

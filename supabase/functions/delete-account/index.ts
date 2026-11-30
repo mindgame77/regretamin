@@ -5,6 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { stripeKey as activeKey } from "../_shared/stripe_env.ts";
 import { exitReason } from "../_shared/exit_reason.ts";
+import { removeFolder } from "../_shared/deck_retention.mjs";
 
 const PLAN_MSG = "We couldn't cancel your plan, contact malytskyyo@gmail.com";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -102,6 +103,26 @@ Deno.serve(async (req: Request) => {
       const cleared = await patch(`check_balances?user_id=eq.${uid}`, { stripe_subscription_id: null, plan: null });
       if (!cleared.ok) return json(409, { message: PLAN_MSG });
     }
+  }
+
+  // The pictures of the person's slides go with the account (bucket deck-slides, <user id>/...; claude/plans/slide-pictures.md).
+  // Through the Storage API. If this fails the account is not deleted, so nothing is left behind without an owner.
+  try {
+    const sh = { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" };
+    await removeFolder({
+      list: async (prefix: string) => {
+        const r = await fetch(`${url}/storage/v1/object/list/deck-slides`, { method: "POST", headers: sh, body: JSON.stringify({ prefix, limit: 1000, offset: 0 }) });
+        if (r.status === 404 || r.status === 400) return [];   // no bucket yet, or nothing there
+        if (!r.ok) throw new Error(`list ${r.status}`);
+        return await r.json();
+      },
+      remove: async (paths: string[]) => {
+        const r = await fetch(`${url}/storage/v1/object/deck-slides`, { method: "DELETE", headers: sh, body: JSON.stringify({ prefixes: paths }) });
+        if (!r.ok) throw new Error(`remove ${r.status}`);
+      },
+    }, `${uid}/`);
+  } catch (_) {
+    return json(500, { message: "Could not delete this account." });
   }
 
   const deleted = await fetch(`${url}/rest/v1/rpc/delete_my_account`, {

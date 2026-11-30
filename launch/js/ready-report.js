@@ -227,6 +227,10 @@
       + (placeOf(it.where).key === 'whole' && it.where ? `<span><span class="rr-tag rr-tline">${esc(it.where)}</span></span>` : '') + '</li>';
     const goodRow = (g) => `<li class="rr-line rr-good">${ico('check', 16, '#0A6B43')}<div class="rr-goodt"><div class="rr-row1 rr-wrap"><p class="rr-h3">${esc(g.what)}</p>${g.score != null ? meter(g.score, 'good') : ''}</div>`
       + `${g.why ? `<p class="rr-small">${esc(g.why)}</p>` : ''}${placeOf(g.where).key === 'whole' && g.where ? `<span><span class="rr-tag rr-tline">${esc(g.where)}</span></span>` : ''}</div></li>`;
+    // Pictures of the slides, when the report has them (o.pics: slide number -> a short-lived signed https address, or an invented
+    // picture drawn in code for the demo pages). In the strip tiles only; nothing opens large (round 4, answer 8). Otherwise the
+    // grey tiles, as before.
+    const pic = (n) => { const u = n && o.pics ? String(o.pics[n] || '') : ''; return /^https:\/\//.test(u) || /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ''; };
     // Under the strip: one card with the chosen slide's items only. No preview, no buttons, no heading (round 4, frame B).
     // An empty slide: one of five short lines (founder, 29 Nov), the same one for the same slide every time it opens.
     const noneLine = (tl) => { const L = Array.isArray(T.deck && T.deck.none) ? T.deck.none : [T.deck && T.deck.none].filter(Boolean); return esc(L.length ? L[(Number(tl.n) || 0) % L.length] : ''); };
@@ -239,7 +243,7 @@
     const deckSec = tiles.length ? `<section id="deck" aria-label="${t('deck.h')}" class="rr-sec">${head('screen', t('deck.h'))}`
       + `<div class="rr-stripw"><button type="button" class="rr-btn rr-btn2 rr-btni" data-step="-1" aria-label="${t('deck.prev')}"${tiles[0] === firstOpen ? ' disabled' : ''}>${ico('back', 16)}</button>`
       + `<ul class="rr-strip" aria-label="${t('deck.strip')}">${tiles.map((tl) => `<li><button type="button" class="rr-tile" data-tile="${esc(tl.key)}" aria-pressed="${tl === firstOpen}" aria-label="${tl.n ? t('deck.slide', { n: tl.n }) : tileName(tl)}">`
-        + `<span class="rr-shot rr-shot-${worst(tl)}${tl.key === 'missing' ? ' rr-miss' : ''}"><span class="rr-num rr-tn">${esc(tileName(tl))}</span>${tl.key === 'missing' ? '' : '<span class="rr-ph" aria-hidden="true"><i></i><i></i></span>'}</span>`
+        + `<span class="rr-shot rr-shot-${worst(tl)}${tl.key === 'missing' ? ' rr-miss' : ''}"><span class="rr-num rr-tn">${esc(tileName(tl))}</span>${tl.key === 'missing' ? '' : pic(tl.n) ? `<img class="rr-thumb" src="${esc(pic(tl.n))}" alt="" loading="lazy" decoding="async">` : '<span class="rr-ph" aria-hidden="true"><i></i><i></i></span>'}</span>`
         + `<span class="rr-tc">${counts(tl)}</span></button></li>`).join('')}</ul>`
       + `<button type="button" class="rr-btn rr-btn2 rr-btni" data-step="1" aria-label="${t('deck.next')}"${tiles[tiles.length - 1] === firstOpen ? ' disabled' : ''}>${ico('arrow', 16)}</button></div>`
       + tiles.map(panel).join('') + '</section>' : '';

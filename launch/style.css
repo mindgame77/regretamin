@@ -2350,3 +2350,6 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 @media (min-width:1001px){.rr-page{box-sizing:border-box;padding:0 32px}}
 /* 29 Nov: a logo sits on a white tile with a thin line, so a see-through logo does not float; initials stay ink. */
 .rr-av:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}.rr-av img{object-fit:contain;background:transparent}
+/* Pictures of the slides (claude/plans/slide-pictures.md): in the strip tiles only. */
+.rr-thumb{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;object-position:top;border-radius:6px;background:#fff}
+.rr-tile .rr-shot .rr-tn{z-index:1;background:rgba(255,255,255,.92);border-radius:4px;padding:0 4px;left:6px;top:6px}
