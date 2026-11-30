@@ -159,3 +159,37 @@ begin
     execute $c$select cron.schedule('regretamin-deck-retention', '17 4 * * *', 'select public.deck_retention_tick()')$c$;
   end if;
 end $$;
+
+-- PM review, 30 Nov (point 3): the browser saves the pictures' list through this function, which sets `slides` and nothing
+-- else, only on the caller's own report and only once. The pictures do not depend on the broad owner-update rule on
+-- ready_reports (which today lets an owner change any column of their own row, `result` and `status` included).
+do $wrapci$
+begin
+  if to_regclass('public.ready_reports') is null then return; end if;
+  execute $fn$
+create or replace function public.ready_slides_save(p_report uuid, p_slides jsonb) returns boolean
+language plpgsql volatile security definer set search_path = public as $body$
+declare uid uuid := auth.uid(); n integer; ok_rows integer;
+begin
+  if uid is null or p_report is null or p_slides is null or jsonb_typeof(p_slides) <> 'object' then return false; end if;
+  n := case when jsonb_typeof(p_slides->'n') = 'number' then (p_slides->>'n')::numeric::integer end;
+  if n is null or n < 1 or n > 40 then return false; end if;
+  if jsonb_typeof(p_slides->'bytes') <> 'array' or jsonb_array_length(p_slides->'bytes') <> n then return false; end if;
+  if exists (select 1 from jsonb_array_elements(p_slides->'bytes') b
+             where jsonb_typeof(b) <> 'number' or (b #>> '{}')::numeric < 0 or (b #>> '{}')::numeric > 409600) then return false; end if;
+  if coalesce((p_slides->>'w')::numeric, 0) not between 1 and 4000 or coalesce((p_slides->>'h')::numeric, 0) not between 1 and 12000 then return false; end if;
+  update ready_reports
+     set slides = jsonb_build_object('n', n, 'w', (p_slides->>'w')::numeric::integer, 'h', (p_slides->>'h')::numeric::integer,
+                                     'bytes', p_slides->'bytes', 'at', now())
+   where id = p_report and user_id = uid and slides is null;
+  get diagnostics ok_rows = row_count;
+  return ok_rows = 1;
+exception when others then
+  return false;
+end
+$body$
+$fn$;
+  execute 'revoke all on function public.ready_slides_save(uuid, jsonb) from public, anon';
+  execute 'grant execute on function public.ready_slides_save(uuid, jsonb) to authenticated';
+end
+$wrapci$;

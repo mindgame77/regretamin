@@ -2,7 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding } from './pick.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -60,10 +60,22 @@ function overall(items, stage, teamOnly) {
     const w = (AREA_WEIGHT[x.area] || [5, 5])[stage === 'Pre-seed' ? 0 : 1];
     sum += x.score * w; wsum += w;
   }
-  return wsum ? Math.max(1, Math.min(10, Math.round(sum / wsum))) : null;
+  return wsum ? Math.max(1, Math.min(10, sum / wsum)) : null;   // not rounded: deckScore() and the founders score round to one decimal
+}
+// The deck score to one decimal, so a founder who fixes things sees it move (founder, 29 Nov 2026; claude/plans/score-one-decimal.md).
+// No red flags: the average. With red flags: inside a one-point band under the ceiling, (C - 1) + average / 10, so removing red
+// flags lifts it a band and improving anything else moves it inside the band. With any red flag it stays at 7.0 or less.
+const oneDecimal = (v) => Math.round(v * 10) / 10;
+export function deckScore(avg, nReds) {
+  if (avg == null) return null;
+  const a = Math.max(0, Math.min(10, Number(avg)));
+  return oneDecimal(nReds > 0 ? redCeiling(nReds) - 1 + a / 10 : a);
 }
 
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+// Our own one-sentence blurb for "How we read your deck" (founder, 29 Nov): kept whole, never cut mid-sentence. A blurb longer than
+// 300 characters is dropped (the page then shows the story, ended at its last full sentence).
+const blurbOf = (b) => { const t = String(b == null ? '' : b).replace(/\s+/g, ' ').trim(); return t && t.length <= 300 ? t : ''; };
 
 // The model's text is JSON, sometimes wrapped in a code fence or a sentence.
 export function parseModelJson(text) {
@@ -109,15 +121,18 @@ export function assemble(model, firms) {
     ...special.map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // the two overall scores still stop at 10
   const f = firms && typeof firms === 'object' ? firms : {};
   const avg = overall(judged, stage, false);
-  const scores = { deck: avg == null ? null : Math.min(avg, redCeiling(reds.length)), founders: overall(judged, stage, true) };
+  const fAvg = overall(judged, stage, true);
+  // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
+  const scores = { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
   const ready = scores.deck == null || scores.deck >= READY_SCORE;
   return {
     v: 2,
     company: { name: clip(co.name, 60), one_line: clip(co.one_line, 140), stage, stage_stated: !!co.stage && !/unknown/i.test(String(co.stage)),
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
-      story: clip(co.story, 260), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
+      story: clip(co.story, 260), blurb: blurbOf(co.blurb), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
-    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : 'Ready to send.',
+    // no red flags but under 8 (founder, 29 Nov 15:24): "Almost ready." The page sets it by the same rule for older reports.
+    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
@@ -182,7 +197,7 @@ You get the deck as a PDF, and sometimes a note from the founder and a LinkedIn 
 
 Work in this order:
 1. Read every slide. Work out the company, its stage (Pre-seed or Seed; if the deck does not say, judge from the ask and traction and say "unknown" only if you truly cannot tell), its sector, the ask in US dollars, and where it is based.
-   Also write "story": the deck's story in one or two plain sentences (what they claim, for whom, why now). Pick "sectors": 1 to 5 names from the NARROW SECTORS list below, as many as truly apply, most important first (use "Other" only when none fits). Fill "traction" with what the deck shows: monthly revenue in US dollars ("mrr_usd"), paying customers, users, whether the product is live, and how many people work on it full time; use null for anything the deck does not show.
+   Also write "story": the deck's story in one or two plain sentences (what they claim, for whom, why now). And write "blurb": our own one-sentence description of the company, at most 30 words, clearer than the deck says it: what it is, for whom, and how it makes money if the deck says. Plain words, no hype, no adjectives like "revolutionary", nothing the deck does not support. Pick "sectors": 1 to 5 names from the NARROW SECTORS list below, as many as truly apply, most important first (use "Other" only when none fits). Fill "traction" with what the deck shows: monthly revenue in US dollars ("mrr_usd"), paying customers, users, whether the product is live, and how many people work on it full time; use null for anything the deck does not show.
    The founder's note comes first: when it corrects how a deck could be read (the sector, the stage, the country, the ask, what the company does), follow the note.
 2. List the main factual claims and how well each is proven: "proven" (a document, a named customer, a public source shown), "shown" (a screenshot, chart or link), "claimed" (the deck says so, nothing more), "assumed" (a forecast or a guess).
 3. Go through the checklist below. Raise a flag ONLY where the deck gives real evidence that the RED or YELLOW description applies. Skip rows that the deck gives you no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped. Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
@@ -208,7 +223,7 @@ Row 217 judges only proof the deck actually shows: when there is no proof at all
 Never say the company will or will not raise money. Never tell the founder to drop the idea. Do not flatter.
 
 Answer with ONE JSON object and nothing else, in exactly this shape:
-{"company":{"name":"","one_line":"","story":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
+{"company":{"name":"","one_line":"","story":"","blurb":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
   "traction":{"mrr_usd":null,"paying_customers":null,"users":null,"product_live":null,"full_time_team":null}},
 "facts":[{"claim":"","proof":"proven|shown|claimed|assumed","where":"Slide N"}],
 "flags":[{"n":0,"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],
@@ -246,10 +261,10 @@ export function withPicks(report, answer, sc) {
   const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
-  const { firms, wider } = arrange(answer, { ready, stage, ask: co.ask_usd });
-  const next = nextStep(deck, sc, ask);
+  const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
+  const next = nextStep(deck, sc, ask, (r.reds || []).length);
   const out = { ...r, v: 3,
-    read: { story: co.story || co.one_line || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
+    read: { story: co.story || co.one_line || '', blurb: co.blurb || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
       country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },
     checks: { ask, stage: sc.differs ? { claimed: sc.claimed, reads: sc.reads, why: sc.why } : null },
     next, wider,

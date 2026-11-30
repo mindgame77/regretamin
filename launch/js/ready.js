@@ -34,9 +34,10 @@
   // Made here, in the founder's own browser, after the upload: each page of the PDF drawn to a JPEG 1200 px wide (about 100 KB),
   // stored privately in deck-slides/<user id>/<report id>/<n>.jpg (only the owner can read them), and their count and sizes
   // saved on the report. pdf.js 6.5.438 (Apache-2.0, the published legacy build, our own copy) is loaded only when a file is
-  // chosen. If anything fails (old browser, protected PDF, more than 40 pages) there are no pictures and nothing else changes:
-  // the report never waits for them for more than 20 seconds after it is ready.
-  const PDFJS = '/assets/vendor/pdfjs-6.5.438/', SLIDES = { max: 40, width: 1200, quality: 0.72, again: 0.55, cap: 150 * 1024, wait: 20000 };
+  // chosen. If anything fails (old browser, protected PDF, more than 40 pages) there are no pictures and nothing else changes.
+  // The reading starts at once and never waits for the pictures; the report is drawn the moment it arrives, and the pictures
+  // are put into the tiles when they are ready (PM review, 30 Nov).
+  const PDFJS = '/assets/vendor/pdfjs-6.5.438/', SLIDES = { max: 40, width: 1200, quality: 0.72, again: 0.55, cap: 150 * 1024 };
   let pdfjs = null, PICS = {};
   const loadPdfjs = () => { if (!pdfjs) pdfjs = import(PDFJS + 'pdf.min.mjs').then((lib) => { lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return lib; }).catch(() => { pdfjs = null; return null; }); return pdfjs; };
   const jpeg = (c, q) => new Promise((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
@@ -59,8 +60,9 @@
         bytes.push(blob.size); page.cleanup(); c.width = c.height = 0;
       }
       const meta = { n: bytes.length, w, h, bytes, at: new Date().toISOString() };
-      const saved = await store.from('ready_reports').update({ slides: meta }).eq('id', reportId);
-      return saved.error ? null : meta;
+      // saved through ready_slides_save: it sets `slides` only, on the founder's own report, once (PM review, 30 Nov)
+      const saved = await store.rpc('ready_slides_save', { p_report: reportId, p_slides: meta });
+      return saved.error || saved.data !== true ? null : meta;
     } catch (e) { return null; } finally { try { if (pdf) pdf.destroy(); } catch (e) {} }
   }
   // Short-lived signed addresses for one report's pictures (one hour), made when the report is drawn. None for older reports.
@@ -129,9 +131,22 @@
     if (timer && timer.stop) timer.stop();
     if (!r || !r.ok || !j || !j.report) { show(up); return j && j.error === 'out_of_credits' ? say(needMsg(j, 'report'), true) : say(WHY[j && j.error] || 'Something went wrong reading the deck. Nothing was charged. Try again.'); }
     try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {}
-    const meta = slides ? await Promise.race([slides, new Promise((ok) => setTimeout(() => ok(null), SLIDES.wait))]) : null;
-    PICS = await slidePics(id, meta);
-    REPORT = id; draw(j.report); celebrate('report');
+    PICS = {}; REPORT = id; draw(j.report); celebrate('report');   // no waiting for the pictures
+    if (slides) slides.then(async (meta) => {   // when the pictures are ready (usually long before the report), into the tiles
+      if (!meta || REPORT !== id) return;
+      const got = await slidePics(id, meta);
+      if (REPORT !== id || !Object.keys(got).length) return;
+      PICS = got; putPics();
+    });
+  }
+  // The pictures into the slide tiles already on the page, without drawing the report again (the reader may be scrolling).
+  function putPics() {
+    for (const [n, u] of Object.entries(PICS)) {
+      const shot = res.querySelector(`.rr-tile[data-tile="s${n}"] .rr-shot`);
+      if (!shot || shot.querySelector('img') || !/^https:\/\//.test(u)) continue;
+      const img = document.createElement('img'); img.className = 'rr-thumb'; img.src = u; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      const ph = shot.querySelector('.rr-ph'); if (ph) ph.replaceWith(img); else shot.appendChild(img);
+    }
   }
 
   // The deck's fingerprint: the same file always gives the same letters. It goes into the stored file's name, so the
@@ -162,8 +177,9 @@
     if (!buf) { go.disabled = false; return say('We could not read that file. Save it to your device, then add it again.'); }
     const mark = await fingerprint(buf);
     if (mark) {   // the same deck again: no second reading, the saved report is shown
-      const old = await sb.from('ready_reports').select('id,result,slides').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
-      const hit = old.data && old.data[0];
+      const old = await sb.from('ready_reports').select('id,slides').eq('status', 'done').like('deck_path', session.user.id + '/' + mark + '-%').order('created_at', { ascending: false }).limit(1);
+      const hit0 = old.data && old.data[0], seen = hit0 ? await viewReport(hit0.id, session.access_token) : null;
+      const hit = seen ? { id: hit0.id, result: seen, slides: hit0.slides } : null;
       if (hit && hit.result) {
         go.disabled = false; say('');
         try { history.replaceState(null, '', '?report=' + encodeURIComponent(hit.id)); } catch (e) {}
@@ -225,13 +241,14 @@
     NOTICE = j && j.error === 'out_of_credits' ? { kind: 'credits', left: typeof j.left === 'number' ? j.left : null, need: j.need || COST.research }
       : paid ? { kind: 'paid' } : { kind: 'failed', text: WHYR[j && j.error] || '' };
     if (paid) r.research_paid = r.research_paid || true;
-    redraw(r, '#offer');
+    redraw(r, '#part2');   // the notice sits at the top of Part 2 (round 4)
     if (NOTICE.kind === 'credits' && !DEMO) plans();
   }
-  // While the research runs, its seven steps take the offer block's place and the locked menu entries pulse (Round 3, 1a-1d).
+  // While the research runs, its seven steps take the offer block's place at the top of Part 2 and the menu entries being
+  // worked on pulse (Round 3, 1a-1d; round 4 step 3). Each redraw brings Part 2's band into view.
   let RUNSTOP = null;
   function researching(r) {
-    redraw(r, '#offer', { running: true });
+    redraw(r, '#part2', { running: true });
     RUNSTOP = runSteps(res.querySelector('#offer .rr-steps'), DEMO ? 1200 : STEP_MS.running);
   }
   function stopRunning() { if (RUNSTOP) RUNSTOP(); RUNSTOP = null; }
@@ -248,19 +265,19 @@
     } catch (e) { j = null; }
     if (!res2 || !res2.ok || !j || !j.research) return researchFailed(r, j);
     stopRunning();
-    if (j.report && j.report.v === 3) { redraw(j.report, '#comp'); return celebrate('research'); }   // the firms opened with the research
-    r.research = j.research; redraw(r, '#comp'); celebrate('research');
+    if (j.report && j.report.v === 3) { redraw(j.report, '#part2'); return celebrate('research'); }   // the firms opened with the research
+    r.research = j.research; redraw(r, '#part2'); celebrate('research');
   }
 
   // The report as plain text with an instruction on top, for the founder to hand to an AI together with the deck
   // (founder, 26 Nov: "everyone should give it to AI. They will not change their pitch deck").
   const AI_ASK = 'Here is my pitch deck and its review from Regretamin. Rewrite my slides to fix every point marked REWRITE, slide by slide. Do not invent numbers, customers or facts. For the points marked EARN IT, do not rewrite anything: list them as things I still have to do, each with a first step.';
   function forAI(r) {
-    const co = r.company || {}, L = [AI_ASK, '', `REVIEW OF: ${[co.name, co.stage, co.sector].filter(Boolean).join(', ')}`, `VERDICT: ${r.verdict || ''}${r.scores && r.scores.deck != null ? ' Deck score: ' + r.scores.deck + '/10.' : ''}`];
+    const co = r.company || {}, L = [AI_ASK, '', `REVIEW OF: ${[co.name, co.stage, co.sector].filter(Boolean).join(', ')}`, `VERDICT: ${window.RegretReport.verdictOf(r, T)}${r.scores && r.scores.deck != null ? ' Deck score: ' + window.RegretReport.scoreText(r) + '/10.' : ''}`];
     const tag = (f) => (f.by === 'proof' ? 'EARN IT' : 'REWRITE');
     const flags = (title, list) => { if (!list.length) return; L.push('', title); list.forEach((f, i) => L.push(`${i + 1}. [${tag(f)}] ${f.what}${f.where ? ' (' + f.where + ')' : ''}. Why it matters: ${f.why} Fix: ${f.fix}`)); };
-    if (r.v === 3 && r.next) L.push(r.next.text);
-    if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${r.read.story || ''} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
+    if (r.v === 3 && r.next) L.push(window.RegretReport.nextTextOf(r, T));
+    if (r.v === 3 && r.read) L.push(`HOW YOU READ MY DECK: ${window.RegretReport.blurbText(r)} Stage: ${r.read.stage_read || ''}. Sectors: ${(r.read.sectors || []).join(', ')}.`);
     if (r.v === 3 && r.checks && r.checks.ask && r.checks.ask.text) L.push(`MY ASK: ${r.checks.ask.text}`);
     if (r.v === 3 && r.checks && r.checks.stage) L.push(`MY STAGE: investors will read it as ${r.checks.stage.reads}. ${r.checks.stage.why || ''}`);
     if (r.lead) L.push('', `LEAD WITH THIS: ${r.lead.text}${r.lead.where ? ' (' + r.lead.where + ')' : ''}`);
@@ -269,7 +286,7 @@
     flags('RED FLAGS (fix first):', r.reds || []); flags('IMPROVE:', r.yellows || []);
     const x = r.research;
     if (x && (x.competitors || []).length) { L.push('', 'COMPETITORS AND WHAT TO SAY ABOUT EACH:'); x.competitors.forEach((c) => L.push(`- ${c.name}: ${c.what}${c.move ? ' My answer: ' + c.move : ''}`)); }
-    if (x && x.rounds && x.rounds.line) L.push('', `MY ASK: ${x.rounds.line}`);
+    if (x && x.rounds && (x.rounds.line || x.rounds.n)) L.push('', `MY ASK: ${[window.RegretReport.askCountText(r, T), x.rounds.line || ''].filter(Boolean).join(' ')}`);
     return L.join('\n');
   }
 
@@ -289,22 +306,37 @@
     });
   }
 
-  // The deck strip: tiles pick the slide shown below; the arrows scroll the strip; the panel's own buttons step through.
+  // The deck strip: a tile picks the slide shown in the card below; the side arrows pick the previous / next slide (round 4,
+  // 29 Nov), disabled at the ends. The strip scrolls only as far as needed to keep the chosen tile in view; the page does not move.
+  function keepInView(strip, li, smooth) {
+    const l = li.offsetLeft - strip.offsetLeft, r = l + li.offsetWidth, pad = 8;
+    let to = null;
+    if (l - pad < strip.scrollLeft) to = l - pad; else if (r + pad > strip.scrollLeft + strip.clientWidth) to = r + pad - strip.clientWidth;
+    if (to == null) return;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollTo({ left: Math.max(0, to), behavior: smooth && !still ? 'smooth' : 'auto' });
+  }
   function pickTile(key, focus) {
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.findIndex((b) => b.dataset.tile === key); if (i < 0) return;
     for (const p of res.querySelectorAll('[data-panel]')) p.hidden = p.dataset.panel !== key;
-    for (const b of res.querySelectorAll('.rr-tile')) { const on = b.dataset.tile === key; b.setAttribute('aria-pressed', String(on)); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
-    if (focus) { const tl = res.querySelector(`.rr-tile[data-tile="${CSS.escape(key)}"]`); if (tl) tl.focus({ preventScroll: true }); }
+    tiles.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    res.querySelectorAll('[data-step]').forEach((b) => { b.disabled = Number(b.dataset.step) < 0 ? i === 0 : i === tiles.length - 1; });
+    keepInView(strip, tiles[i].parentNode, true);
+    if (focus) tiles[i].focus({ preventScroll: true });
   }
   function bindDeck() {
-    res.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile, !b.classList.contains('rr-tile'))));
-    const strip = res.querySelector('.rr-strip');
-    const sel = strip && strip.querySelector('[aria-pressed="true"]');   // the open slide is in view in the strip (the page itself does not move)
-    if (sel) strip.scrollLeft = Math.max(0, sel.parentNode.offsetLeft - strip.offsetLeft - 8);
-    res.querySelectorAll('[data-scroll]').forEach((b) => b.addEventListener('click', () => strip && strip.scrollBy({ left: Number(b.dataset.scroll) * strip.clientWidth * 0.8, behavior: 'smooth' })));
-    if (strip) strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
+    const strip = res.querySelector('.rr-strip'); if (!strip) return;
+    const tiles = () => Array.from(strip.querySelectorAll('.rr-tile'));
+    const at = () => tiles().findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    tiles().forEach((b) => b.addEventListener('click', () => pickTile(b.dataset.tile)));
+    res.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { const ts = tiles(), n = ts[at() + Number(b.dataset.step)]; if (n) pickTile(n.dataset.tile); }));
+    const sel = strip.querySelector('[aria-pressed="true"]');
+    if (sel) keepInView(strip, sel.parentNode, false);
+    strip.addEventListener('keydown', (e) => {   // left and right arrow keys move along the strip
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const tiles = Array.from(strip.querySelectorAll('.rr-tile')), i = tiles.indexOf(document.activeElement); if (i < 0) return;
-      const n = tiles[Math.max(0, Math.min(tiles.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); n.focus(); pickTile(n.dataset.tile);
+      const ts = tiles(), i = ts.indexOf(document.activeElement); if (i < 0) return;
+      const n = ts[Math.max(0, Math.min(ts.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))]; e.preventDefault(); pickTile(n.dataset.tile, true);
     });
   }
   // The left menu marks the section on screen.
@@ -477,7 +509,7 @@
     const a = DEMO && DEMO.after;
     if (a && a.error === 'running') return;   // this example keeps running: the last step pulses
     await new Promise((ok) => setTimeout(ok, a && a.report ? 9000 : 2500));
-    if (a && a.report) { stopRunning(); redraw(a.report, '#comp'); return celebrate('research'); }
+    if (a && a.report) { stopRunning(); redraw(a.report, '#part2'); return celebrate('research'); }
     researchFailed(r, a ? { error: a.error, paid: r.research_paid, need: COST.research, left: 4 } : null);
   }
   // Invented slide pictures for the demo pages, drawn here: no real deck is ever used for a demo (slide-pictures.md).
@@ -509,6 +541,10 @@
     draw(j.report);
   }
 
+  // A saved report is read through /api/ready-view, which leaves out the firm groups the page does not show (29 Nov 15:04).
+  async function viewReport(id, token) {
+    try { const q = await fetch('/api/ready-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) }); const j = q.ok ? await q.json() : null; return j && j.report ? j.report : null; } catch (e) { return null; }
+  }
   // A saved report opens by its address: /ready/?report=<id>
   (async function open() {
     const q = new URLSearchParams(location.search), demo = q.get('demo');
@@ -517,7 +553,8 @@
     if (!sb || !id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) return;
-    const got = await sb.from('ready_reports').select('result,status,slides').eq('id', id).maybeSingle();
-    if (got.data && got.data.result) { PICS = await slidePics(id, got.data.slides); REPORT = id; draw(got.data.result); if (q.get('pdf')) setTimeout(() => savePdf(got.data.result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
+    // the report through /api/ready-view (29 Nov 15:04); the pictures' list from the founder's own row
+    const [result, meta] = await Promise.all([viewReport(id, data.session.access_token), sb.from('ready_reports').select('slides').eq('id', id).maybeSingle().then((g) => (g.data ? g.data.slides : null), () => null)]);
+    if (result) { PICS = await slidePics(id, meta); REPORT = id; draw(result); if (q.get('pdf')) setTimeout(() => savePdf(result, $('rd-pdf')), 600); try { history.replaceState(null, '', '?report=' + encodeURIComponent(id)); } catch (e) {} }   // "Download PDF" on My score: the file, once (a reload does not download again)
   })();
 })();

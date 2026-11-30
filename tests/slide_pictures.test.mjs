@@ -60,9 +60,15 @@ test('making the pictures: pdf.js loaded when a file is chosen, owner path, size
   assert.ok(/loadPdfjs\(\);\s+\/\/ ready by the time/.test(js), 'loaded when a file is chosen');
   assert.ok(js.includes("const PDFJS = '/assets/vendor/pdfjs-6.5.438/'") && js.includes("max: 40, width: 1200"));
   assert.ok(js.includes(".upload(`${uid}/${reportId}/${i}.jpg`, blob, { contentType: 'image/jpeg', upsert: false })"), 'deck-slides/<user>/<report>/<n>.jpg');
-  assert.ok(js.includes("update({ slides: meta }).eq('id', reportId)"));
+  assert.ok(js.includes("rpc('ready_slides_save', { p_report: reportId, p_slides: meta })") && !js.includes('update({ slides'), 'saved through the function, not a row update');
   assert.ok(js.includes('if (!pdf.numPages || pdf.numPages > SLIDES.max) return null;') && js.includes('} catch (e) { return null; }'), 'any failure: no pictures');
-  assert.ok(js.includes('Promise.race([slides, new Promise((ok) => setTimeout(() => ok(null), SLIDES.wait))])') && js.includes('wait: 20000'), 'the report waits 20 s at most');
+  // the reading starts before the pictures, and the report is drawn without waiting for them (PM review, 30 Nov)
+  const sub = js.slice(js.indexOf("$('rd-form').addEventListener('submit'"));
+  assert.ok(sub.includes('run(ins.data.id, session.access_token, makeSlides(buf, ins.data.id, session.user.id))'), 'the pictures start beside the reading');
+  const runFn = js.slice(js.indexOf('async function run('), js.indexOf('function putPics('));
+  assert.ok(runFn.indexOf("fetch('/api/ready'") < runFn.indexOf('draw(j.report)'), 'the reading is asked first');
+  assert.ok(!/await\s+(Promise\.race\(\[)?slides/.test(runFn) && !js.includes('SLIDES.wait'), 'nothing waits for the pictures');
+  assert.ok(runFn.includes('slides.then(') && runFn.includes('putPics()'), 'the pictures go into the tiles when they arrive');
   assert.ok(js.includes("createSignedUrls(paths, 3600)"), 'short-lived signed addresses');
   assert.ok(js.includes("deck_missing: 'We no longer have this deck"), 'a report that never finished, after its deck is removed');
 });

@@ -2133,14 +2133,14 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:8px 0 24px}
 .rr-topl{display:flex;flex-direction:column;gap:2px;min-width:0}.rr-acts{display:flex;gap:8px;flex-wrap:wrap}
 .rr-same{margin:-12px 0 16px}
-.rr-main{display:grid;grid-template-columns:236px minmax(0,1fr);gap:40px;align-items:start}
+.rr-main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;align-items:start}
 .rr-aside{position:sticky;top:84px}
 .rr-menu{display:flex;flex-direction:column;gap:2px}
 .rr-mi{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;color:var(--ink2);text-decoration:none;font-size:15px;font-weight:500}
 .rr-mi:hover{background:var(--surf)}.rr-mi[aria-current]{background:var(--ink);color:#fff}.rr-mi[aria-current] .rr-num{color:#C9D4D0}
 .rr-mn{display:inline-flex;align-items:center;gap:6px}.rr-ml{color:var(--mut)}
 .rr-mu{padding-top:12px}.rr-mu .rr-btn{width:100%}
-.rr-content{display:flex;flex-direction:column;gap:48px;min-width:0}
+.rr-content{display:flex;flex-direction:column;gap:40px;min-width:0}
 .rr-content>section{scroll-margin-top:84px}
 .rr-sec{display:flex;flex-direction:column;gap:16px;min-width:0}
 .rr-sh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.rr-sh3{gap:10px}
@@ -2150,8 +2150,10 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-nextl{display:flex;flex-direction:column;gap:12px;max-width:720px;min-width:0}
 .rr-counts{display:flex;flex-wrap:wrap;gap:6px 18px}
 .rr-score{display:flex;flex-direction:column;gap:8px}.rr-scn{display:flex;align-items:baseline;gap:6px}
-.rr-bar{display:flex;gap:3px}.rr-bar i{width:10px;height:10px;border-radius:2px;background:var(--surf2)}
-.rr-sg i.on{background:var(--clr)}.rr-so i.on{background:var(--amb)}.rr-sr i.on{background:var(--red)}
+.rr-score{flex:0 1 300px;min-width:240px}
+.rr-bar{display:flex;gap:3px}.rr-bar i{flex:1;height:10px;border-radius:3px;background:var(--surf2)}
+.rr-sg{--on:var(--clr)}.rr-so{--on:var(--amb)}.rr-sr{--on:var(--red)}.rr-bar i.on{background:var(--on)}
+.rr-bar i.rr-segp{background:linear-gradient(90deg,var(--on) var(--f),var(--surf2) var(--f))}
 .rr-exc{background:var(--clrb);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px}
 .rr-excs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .rr-excc{border-color:#C6EAD6}
@@ -2168,10 +2170,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-tn{position:absolute;left:8px;top:6px;color:var(--ink)}
 .rr-ph{position:absolute;left:12px;right:28px;bottom:12px;display:flex;flex-direction:column;gap:5px}.rr-ph i{height:5px;border-radius:3px;background:rgba(16,32,28,.12)}.rr-ph i+i{width:60%}
 .rr-tc{display:flex;gap:10px;min-height:18px}.rr-cnt{display:inline-flex;align-items:center;color:var(--ink2)}.rr-cnt .rr-dot{margin-right:4px}
-.rr-panel{border:2px solid var(--ink);display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:24px}
-.rr-pleft{display:flex;flex-direction:column;gap:12px}
-.rr-panel>.rr-pleft>.rr-shot{aspect-ratio:16/10;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink2)}
-.rr-pright{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rr-panel{border:2px solid var(--ink);display:flex;flex-direction:column;gap:12px}
 .rr-items{display:flex;flex-direction:column;gap:12px}
 .rr-item{padding:16px;gap:10px}.rr-what{display:flex;align-items:baseline}
 .rr-fix{display:flex;gap:8px;align-items:flex-start}.rr-fix svg{margin-top:4px}
@@ -2180,7 +2179,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-do .rr-b5{flex:1 1 240px}
 .rr-tablec{padding:0;overflow:hidden}
 .rr-sheet{width:100%;border-collapse:collapse;table-layout:fixed}
-.rr-sheet th,.rr-sheet td{text-align:left;vertical-align:top;padding:16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.rr-sheet th,.rr-sheet td{text-align:left;vertical-align:top;padding:16px;border-top:1px solid var(--line);overflow-wrap:break-word;hyphens:auto}
 .rr-sheet thead th{border-top:0;background:var(--surf);padding:10px 16px}
 .rr-sheet td ul{display:flex;flex-direction:column;gap:6px}
 .rr-sheet a.rr-link{font-weight:400}
@@ -2192,7 +2191,7 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-gg .rr-gh{border-color:var(--clr)}.rr-gg .rr-ibox{background:var(--clrb);color:var(--clr)}
 .rr-gb .rr-gh{border-color:var(--note)}.rr-gb .rr-ibox{background:var(--noteb);color:var(--note)}
 .rr-ga .rr-gh{border-color:var(--amb)}.rr-ga .rr-ibox{background:var(--revb);color:var(--rev)}
-.rr-gr .rr-gh{border-color:var(--red)}.rr-gr .rr-ibox{background:var(--redb);color:var(--red)}
+.rr-gr .rr-gh{border-color:var(--red)}.rr-gr .rr-gh .rr-h3{color:var(--red)}.rr-skipl li a{white-space:nowrap}.rr-gr .rr-ibox{background:var(--redb);color:var(--red)}
 .rr-group+.rr-group{margin-top:12px}
 .rr-firm{gap:16px}
 .rr-fh{display:flex;align-items:center;gap:12px;min-width:0}.rr-fn{min-width:0}
@@ -2208,9 +2207,8 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-you::after{content:'';position:absolute;left:50%;top:22px;width:2px;height:26px;margin-left:-1px;background:var(--ink)}
 .rr-you .rr-num{color:var(--ink)}
 .rr-warn{display:flex;gap:8px;align-items:flex-start}.rr-warn svg{margin-top:2px}
-.rr-skip{background:var(--redb);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}.rr-skip .rr-ibox{background:#fff}
 .rr-skipl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:32px}
-.rr-skipl li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid #F4C9C4;min-width:0}
+.rr-skipl li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
 .rr-skipl li .rr-small{text-align:right}
 .rr-lrow{align-items:center;flex-wrap:wrap;gap:8px 16px}.rr-lname{flex:1 1 220px;min-width:0}.rr-lfact{flex:1 1 260px}
 .rr-peers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -2228,23 +2226,22 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-outst{gap:6px}
 .rr-where{flex-direction:row;flex-wrap:wrap;align-items:center}.rr-where select{min-height:44px;border:1px solid var(--line2);border-radius:12px;padding:0 12px;font:inherit;background:#fff;max-width:100%}
 .rr-close{gap:24px}
-.rr-note{display:flex;gap:20px;align-items:flex-start}.rr-notet{display:flex;flex-direction:column;gap:8px;max-width:640px}
+.rr-note{display:flex;gap:20px;align-items:flex-start}.rr-notet{display:flex;flex-direction:column;gap:8px}
 .rr-photo{width:72px;height:72px;border-radius:50%;object-fit:cover;flex:none}
-.rr-fb{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.rr-fb{display:flex;flex-direction:column;gap:10px;align-items:stretch;padding-top:20px;border-top:1px solid var(--line)}.rr-fb #rd-fbgo{align-self:flex-end}
 .rr-fb textarea{width:100%;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;background:#fff;color:var(--ink);resize:vertical}
 @media (max-width:1000px){.rr-main{grid-template-columns:minmax(0,1fr);gap:24px}.rr-aside{display:none}}
 @media (max-width:700px){.rr-display{font-size:36px}.rr-h2{font-size:24px}.rr-content{gap:40px}
-  .rr-panel{grid-template-columns:minmax(0,1fr)}.rr-panel>.rr-pleft>.rr-shot{display:none}
   .rr-offer{grid-template-columns:minmax(0,1fr);padding:22px}.rr-exc{padding:18px}
   .rr-sheet,.rr-sheet tbody,.rr-sheet tr,.rr-sheet th,.rr-sheet td{display:block;width:auto!important}
   .rr-sheet thead{display:none}.rr-sheet tr{border-top:1px solid var(--line)}.rr-sheet tr:first-child{border-top:0}
   .rr-sheet th,.rr-sheet td{border-top:0;padding:8px 16px}.rr-sheet th{padding-top:16px}.rr-sheet td:last-child{padding-bottom:16px}
   .rr-sheet td::before{content:attr(data-label);display:block;font:500 12px/1.4 'Geist Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:4px}
   .rr-sheet td:empty{display:none}.rr-ans{background:none}
-  .rr-stripw .rr-btni{display:none}.rr-note{flex-direction:column}.rr-acts .rr-btn{flex:1 1 auto}}
-@media print{.rr-aside,.rr-acts,.rr-stripw,.rr-pleft .rr-row1,.rr-offer,.rr-lockc,.rr-fb,.rr-where{display:none!important}
-  .rr-main{display:block}.rr-page [data-panel][hidden]{display:grid!important}.rr-page .rr-pempty[data-panel]{display:none!important}.rr-pleft>.rr-shot{max-height:120px}.rr-panel{border-width:1px;margin-bottom:12px;break-inside:avoid}
-  .rr-card,.rr-do,.rr-lead{break-inside:avoid}.rr-content{gap:28px}.rr-exc,.rr-do,.rr-lead,.rr-skip{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  .rr-note{flex-direction:column}.rr-acts .rr-btn{flex:1 1 auto}}
+@media print{.rr-aside,.rr-acts,.rr-stripw,.rr-offer,.rr-lockc,.rr-fb,.rr-where{display:none!important}
+  .rr-main{display:block}.rr-page [data-panel][hidden]{display:flex!important}.rr-page .rr-pempty[data-panel]{display:none!important}.rr-panel{border-width:1px;margin-bottom:12px;break-inside:avoid}
+  .rr-card,.rr-do,.rr-lead{break-inside:avoid}.rr-content{gap:28px}.rr-exc,.rr-do,.rr-lead{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .rr-page nav{display:block;padding:0;border:0}.rr-page nav.rr-acts{display:flex}
 /* Step 2: the waiting steps, the pulsing dot, the ready pop-up and its burst (Round 3, 1a-1e and 3). */
 .rr-waitp{max-width:656px;margin:24px auto 0}
@@ -2300,6 +2297,59 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 @media (max-width:1000px){.rr-mbar{display:flex;justify-content:flex-end;position:sticky;top:8px;z-index:20;margin:-4px 0 12px;pointer-events:none}.rr-mbar .rr-btn{pointer-events:auto;box-shadow:0 2px 10px rgba(16,32,28,.12)}}
 @media (prefers-reduced-motion:reduce){.rr-bsheetbg,.rr-bsheet{transition:none}}
 @media print{.rr-mbar,.rr-bsheetbg{display:none!important}}
+/* Round 4 (claude/plans/report-redesign-round4-build.md): the page in four numbered parts. Each part is a rounded box in its own
+   colour, opened by a dark band (the number in orange, the title in white); the sections inside are white cards. The colours are
+   the site's own: surface, the light blue, the light amber, the light green. */
+.rr-part{border-radius:20px;padding:8px 8px 24px;scroll-margin-top:84px}
+.rr-part1{background:var(--surf)}.rr-part2{background:var(--noteb)}.rr-part3{background:var(--revb)}.rr-part4{background:var(--clrb)}
+.rr-bandp{background:var(--ink);border-radius:20px;padding:28px;display:flex;gap:16px;align-items:baseline}
+.rr-bandp .rr-display{color:#fff}.rr-bandp .rr-amb{color:var(--amb)}
+.rr-pbody{padding:24px 16px 0;display:flex;flex-direction:column;gap:24px;min-width:0}
+.rr-pbody>section{scroll-margin-top:84px}
+.rr-part4 .rr-close{border-color:#fff;padding:28px}
+@media (max-width:700px){.rr-part{padding:6px 6px 18px}.rr-bandp{padding:20px}.rr-pbody{padding:18px 8px 0;gap:20px}.rr-part4 .rr-close{padding:20px}}
+@media print{.rr-part{background:none!important;padding:0}.rr-bandp{background:none;padding:0 0 8px;border-bottom:2px solid var(--ink);border-radius:0}.rr-bandp .rr-display{color:var(--ink)}.rr-pbody{padding:12px 0 0}}
+/* Round 4, step 2: slide tiles lift on hover (no lift with reduced motion); the side arrows are disabled at the ends. */
+.rr-tile .rr-shot{transition:transform .15s ease,box-shadow .15s ease}
+.rr-tile:hover .rr-shot{transform:translateY(-3px);outline:1px solid var(--ink);outline-offset:-1px;box-shadow:0 6px 16px rgba(16,32,28,.12)}
+.rr-tile[aria-pressed=true]:hover .rr-shot{outline-width:3px}
+.rr-stripw .rr-btni:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){.rr-tile .rr-shot{transition:none}.rr-tile:hover .rr-shot{transform:none}}
+/* Round 4, step 4: on a phone the strip scrolls sideways by touch; the side arrows would leave room for one tile and a half. */
+@media (max-width:700px){.rr-stripw .rr-btni{display:none}.rr-strip{gap:10px}}
+/* Round 4: the firm card as drawn. "What they look for": They want / You have, joined by a green line; several statements
+   go full width under the three columns, two to a row; nothing known: three columns. */
+.rr-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rr-gap{margin-top:12px}
+.rr-want{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rr-wrow{display:flex;gap:10px;align-items:flex-start;position:relative;min-width:0}
+.rr-wt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rr-wi,.rr-wc{flex:none;width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--surf)}
+.rr-wc{background:var(--clr)}
+.rr-want .rr-wrow:first-child:not(:last-child)::after{content:"";position:absolute;left:11px;top:28px;bottom:-12px;width:2px;background:var(--clr)}
+.rr-src{font-size:13px}
+.rr-wants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.rr-wbox{border:1px solid var(--line);border-radius:14px;padding:16px}
+@media (max-width:700px){.rr-g3{grid-template-columns:minmax(0,1fr)}.rr-wants{grid-template-columns:minmax(0,1fr)}}
+.rr-b6{font-weight:600}
+/* Round 4: "Your ask" as drawn, the dot chart. Rings stand on the line; the "For you" zone is a half circle over the middle half. */
+.rr-dots{position:relative;padding-top:56px}
+.rr-dfor{position:absolute;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap}.rr-rev{color:var(--rev)}
+.rr-dots{--z:1}.rr-dplot{position:relative;height:calc(((var(--n) - 1) * var(--s) + var(--d)) * var(--z) + 4px)}
+.rr-dzone{position:absolute;bottom:0;aspect-ratio:2/1;max-height:100%;min-height:12px;border-radius:999px 999px 0 0;background:rgba(255,199,44,.28);border:1.5px solid #FFC72C;border-bottom:0}
+.rr-drings{position:absolute;inset:0;z-index:1}.rr-drings i{position:absolute;border-radius:50%;border:2px solid var(--ink);background:#fff;transform:translateX(-50%);
+  width:calc(var(--d) * var(--z));height:calc(var(--d) * var(--z));bottom:calc(var(--k) * var(--s) * var(--z))}
+@media (max-width:700px){.rr-dots{--z:.55}.rr-drings i{border-width:1.5px}}
+.rr-daxis{position:relative;height:1px;background:var(--ink)}
+.rr-dyou{position:absolute;bottom:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFC72C;border:1.5px solid var(--ink);z-index:2}
+.rr-dticks{position:relative;height:20px;margin-top:10px}.rr-dticks span{position:absolute;white-space:nowrap}
+.rr-peh{padding-top:8px}
+/* Round 4, as drawn: the report's own type keeps its mono labels and numbers (the site-wide "one family" rule above would
+   turn them into Geist), and the page sits in the frame's 1240 px with 32 px sides. */
+.rr-page .rr-label,.rr-page .rr-num{font-family:'Geist Mono',ui-monospace,monospace!important}
+@media (min-width:1001px){.rr-page{box-sizing:border-box;padding:0 32px}}
+/* 29 Nov: a logo sits on a white tile with a thin line, so a see-through logo does not float; initials stay ink. */
+.rr-av:has(img){background:#fff;box-shadow:inset 0 0 0 1px var(--line)}.rr-av img{object-fit:contain;background:transparent}
 /* Pictures of the slides (claude/plans/slide-pictures.md): in the strip tiles only. */
 .rr-thumb{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;object-position:top;border-radius:6px;background:#fff}
 .rr-tile .rr-shot .rr-tn{z-index:1;background:rgba(255,255,255,.92);border-radius:4px;padding:0 4px;left:6px;top:6px}

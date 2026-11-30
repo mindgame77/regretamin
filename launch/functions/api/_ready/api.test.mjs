@@ -77,7 +77,7 @@ test('a report costs 10 credits: checked before the model, taken after, and a re
 
     const late = world({ geo: true, charge: 'out' }); globalThis.fetch = late.fetchStub;      // credits gone while the report was made
     const rl = await late.ask({});
-    assert.equal(rl.status, 402); assert.equal((await rl.json()).error, 'out_of_credits');
+    assert.equal(rl.status, 200); assert.equal((await rl.json()).error, 'out_of_credits');   // the slow part has started: the error travels in the body (keep_open.js)
     assert.equal(late.state.row.status, 'failed'); assert.ok(!late.state.row.result);          // not delivered, not saved as done
 
     const done = world({ geo: true }); done.state.row = { ...done.state.row, status: 'done', result: { v: 2, company: {}, firms: [] } }; globalThis.fetch = done.fetchStub;
@@ -98,6 +98,7 @@ test('Claude is asked first; Gemini is only the spare', async () => {
     };
     const res = await onRequestPost({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' },
       request: new Request('https://site.example/api/ready', { method: 'POST', headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' }) }) });
+    await res.text();   // the slow part runs while the answer is read (keep_open.js)
     return { seen, status: res.status };
   };
   try {
@@ -202,5 +203,39 @@ test('the main reading keeps the deck\'s full record on the report, uncut', asyn
     const w = world({ geo: true, v3: V3 }); globalThis.fetch = w.fetchStub;
     const r = await (await w.ask({})).json();
     assert.equal(typeof r.report.record, 'string');
+  } finally { globalThis.fetch = real; }
+});
+
+// 30 Nov: Cloudflare cuts a request that sends nothing for ~100 seconds, and the reading was stopped mid-way with no "failed".
+test('the slow part starts answering at once, keeps the line open, and ends with the report', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true }); let release;
+    const gate = new Promise((ok) => { release = ok; });
+    globalThis.fetch = async (url, opt) => { if (String(url).includes('api.anthropic.com')) await gate; return w.fetchStub(url, opt); };
+    const res = await w.ask({});                                   // returned while the model is still "reading"
+    assert.equal(res.status, 200);
+    const reader = res.body.getReader();
+    const first = await reader.read();
+    assert.equal(new TextDecoder().decode(first.value), ' ');      // bytes go out before the model answers
+    assert.equal(w.state.row.status, 'working');
+    release();
+    let text = ' ';
+    for (;;) { const { done, value } = await reader.read(); if (done) break; text += new TextDecoder().decode(value); }
+    const j = JSON.parse(text);                                     // spaces before the JSON are fine for response.json()
+    assert.ok(j.report); assert.equal(w.state.row.status, 'done');
+  } finally { globalThis.fetch = real; }
+});
+
+test('a crash in the slow part is saved as failed, not left in "working"', async () => {
+  const real = globalThis.fetch;
+  try {
+    const w = world({ geo: true });
+    globalThis.fetch = async (url, opt) => {   // the main reading comes back broken; the sector call answers as usual
+      if (String(url).includes('api.anthropic.com') && !/narrow sectors it belongs to/.test(JSON.parse(opt.body).system)) return new Response('not json', { status: 200 });
+      return w.fetchStub(url, opt); };
+    const j = await (await w.ask({})).json();
+    assert.equal(j.error, 'server_error');
+    assert.equal(w.state.row.status, 'failed'); assert.match(w.state.row.error, /^server_error/);
   } finally { globalThis.fetch = real; }
 });
