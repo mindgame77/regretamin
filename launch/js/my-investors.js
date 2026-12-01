@@ -11,6 +11,9 @@
   const ROOT = window.REGRET_ROOT || '';
   const q = new URLSearchParams(location.search);
   const demo = q.get('mi-demo') === '1';
+  // PRIVATE TEST SWITCH, until launch: the startup tabs exist only when the address has ?mi=1. One constant; remove it (the next line and the line after) at launch.
+  const MI_PRIVATE_SWITCH = true;
+  if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;   // nothing below runs: no DOM, no stylesheet, no request; the page is the live page
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const href = (slug) => (window.REGRET_VC_BASE || '/vc/') + encodeURIComponent(slug) + '/';
@@ -68,20 +71,100 @@
   function rowHtml(f, i) {
     const place = [f.city, f.state && f.country === 'US' ? f.state : ''].filter(Boolean).join(', ') || f.country || '';
     // a div, not a link: the question mark inside is a link of its own and links cannot nest
-    return '<div class="mi-row">'
+    return '<div class="mi-row" data-slug="' + esc(f.slug) + '">'
       + '<span class="mi-n">' + (i + 1) + '</span>'
       + '<a class="fnm" href="' + href(f.slug) + '">' + logo(f) + '<b>' + esc(f.name) + '</b></a>'
       + fitCell(f)
       + '<span class="fcity">' + flag(f.country) + esc(place) + '</span>'
       + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span><span class="mi-c">' + num(f.sector5) + '</span><span class="mi-c">' + num(f.geo5) + '</span>'
+      + '<span class="mi-want"></span>'
       + activity(f)
       + '</div>';
   }
-  const HEAD = [['#', 'mi-n'], ['Investor', ''], ['Fit', 'mi-fit'], ['Based in', ''], ['Stage 2y', 'mi-c'], ['Stage 5y', 'mi-c'], ['Sector 5y', 'mi-c'], ['Geo 5y', 'mi-c'], ['Activity', 'fact']];
+  const HEAD = [['#', 'mi-n'], ['Investor', ''], ['Fit', 'mi-fit'], ['Based in', ''], ['Stage 2y', 'mi-c'], ['Stage 5y', 'mi-c'], ['Sector 5y', 'mi-c'], ['Geo 5y', 'mi-c'], ['They want / You have', 'mi-want'], ['Activity', 'fact']];
   function headHtml() {
     return '<div class="mi-row mi-h">' + HEAD.map((h) => h[0] === 'Fit'
       ? '<span class="mi-fit"><button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend">Fit</button></span>'
       : '<span class="' + h[1] + '">' + esc(h[0]) + '</span>').join('') + '</div>';
+  }
+
+  // ---- They want / You have (step 3). The lines come from mi_lines(report, slugs); a line's "have" is what the startup's saved facts say.
+  // Row: one line, never wrapped: the quote if it fits, else the summary; then the first match; "+N more" opens the row.
+  const wants = {};                                   // report -> { slug: [line] }
+  const openFirm = {};                                // report -> slug of the open row
+  const pairsOf = (lines) => { const out = []; (lines || []).forEach((l) => { (l.have || []).forEach((h) => out.push({ line: l, have: h })); }); return out; };
+  const quoted = (l) => l.quote ? '“' + l.quote + '”' : l.summary;
+  let meter = null;                                   // hidden span: how wide a quote is in the cell's own font
+  function fits(text, room) {
+    if (!meter) { meter = document.createElement('span'); meter.className = 'mi-meter'; meter.setAttribute('aria-hidden', 'true'); document.body.appendChild(meter); }
+    meter.textContent = text;
+    return meter.getBoundingClientRect().width <= room;
+  }
+  function wantCellHtml(lines, room) {
+    if (!lines || !lines.length) return '';
+    const pairs = pairsOf(lines), top = pairs.length ? pairs[0].line : lines[0];
+    const text = top.quote && fits(quoted(top), room) ? quoted(top) : top.summary;
+    const more = pairs.length - 1;
+    return '<span class="mi-wl"><span class="mi-lab">WANT</span><span class="mi-wt">' + esc(text) + '</span>'
+      + (pairs.length ? '<span class="mi-lab mi-lab-y">HAVE</span><b class="mi-ht">' + esc(pairs[0].have) + '</b>' : '') + '</span>'
+      + (more > 0 ? '<button type="button" class="mi-more" aria-expanded="false">+' + more + ' more</button>' : '');
+  }
+  function openHtml(slug, name, lines) {
+    return '<div class="mi-open" role="region" aria-label="All matches for ' + esc(name) + '" data-for="' + esc(slug) + '">' + pairsOf(lines).map((p) => {
+      const l = p.line, meta = [l.who, l.year].filter(Boolean).join(' · ');
+      return '<div class="mi-orow"><span class="mi-ol">They want</span><span class="mi-oq">' + esc(l.quote ? '“' + l.quote + '”' : l.summary) + '</span>'
+        + (meta ? '<span class="mi-om">' + esc(meta) + '</span>' : '')
+        + (l.src && /^https?:\/\//i.test(l.src) ? '<a class="mi-os" href="' + esc(l.src) + '" target="_blank" rel="noopener">' + esc((l.type || 'Source') + ' ↗') + '</a>' : '')
+        + '<span class="mi-oa" aria-hidden="true">→</span><span class="mi-ol">you have</span><span class="mi-oh">' + esc(p.have) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function paintWants() {
+    if (!current) return;
+    const data = lists[current], w = wants[current] || {};
+    panel.querySelectorAll('.mi-table > .mi-row[data-slug]').forEach((row) => {
+      const cell = row.querySelector('.mi-want'), slug = row.getAttribute('data-slug');
+      if (!cell) return;
+      const room = Math.max(60, (cell.clientWidth - 28) * 0.5);        // a quote is shown when it fits in half the cell; the other half is for "You have"
+      cell.innerHTML = wantCellHtml(w[slug], room);
+      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && pairsOf(w[slug]).length > 1;
+      if (next && next.classList.contains('mi-open')) next.remove();
+      const btn = cell.querySelector('.mi-more');
+      if (btn && isOpen) {
+        btn.setAttribute('aria-expanded', 'true'); btn.textContent = btn.textContent + ' ▴';
+        const f = ((data && data.firms) || []).filter((x) => x.slug === slug)[0];
+        row.insertAdjacentHTML('afterend', openHtml(slug, f ? f.name : slug, w[slug]));
+      } else if (btn) btn.textContent = btn.textContent + ' ▾';
+    });
+  }
+  function loadWants(report) {
+    const data = lists[report];
+    const slugs = ((data && data.firms) || []).map((f) => f.slug);
+    if (demo && window.MI_DEMO) return Promise.resolve((window.MI_DEMO.wants || {})[report] || {});
+    if (!slugs.length) return Promise.resolve({});
+    return Promise.resolve(sb.rpc('mi_lines', { p_report: report, p_slugs: slugs })).then((r) => {
+      if (!r || r.error || !r.data) return null;
+      const out = {}; (r.data.firms || []).forEach((f) => { out[f.slug] = f.lines || []; });
+      out.__pending = r.data.pending || 0;
+      return out;
+    }).catch(() => null);
+  }
+  // The facts and the matching run on the server, a piece per call, until it says done. Nothing shows for it: cells fill as it goes.
+  const running = {};
+  async function runMatch(report) {
+    if (demo || running[report] || !sb) return;
+    running[report] = true;
+    try {
+      for (let i = 0, busy = 0; i < 80 && current === report; i++) {
+        const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
+        if (!tok) break;
+        const r = await fetch('/api/mi-match', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ report: report }) }).catch(() => null);
+        const j = r && r.ok ? await r.json().catch(() => null) : null;
+        if (!j || j.error) break;
+        if (j.busy) { if (++busy > 10) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
+        if (j.step) { const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) paintWants(); } }
+        if (j.done) break;
+      }
+    } finally { running[report] = false; }
   }
   function legendHtml() {
     return '<div class="mi-legend" id="mi-legend" role="dialog" aria-label="What the Fit lights mean" hidden>'
@@ -99,7 +182,36 @@
   panel.className = 'mi-panel'; panel.hidden = true;
   wrap.insertBefore(tabsEl, list);
   wrap.insertBefore(panel, list);
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.mi-more');
+    if (!b) return;
+    const row = b.closest('.mi-row'), slug = row && row.getAttribute('data-slug');
+    openFirm[current] = openFirm[current] === slug ? null : slug;
+    paintWants();
+  });
+  let rz = 0;
+  window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(paintWants, 150); });
 
+
+  // The count at the top right (the live page's #firms-count) shows the startup's list while a startup tab is open, and the live number again on All investors.
+  const countEl = document.getElementById('firms-count');
+  let liveCount = null, mine = '', watching = null;
+  function paintCount(n) {
+    if (!countEl) return;
+    if (n == null) {                                   // back to All investors: the live text as it last was
+      if (watching) { watching.disconnect(); watching = null; }
+      if (liveCount != null) countEl.textContent = liveCount;
+      liveCount = null; mine = '';
+      return;
+    }
+    if (liveCount == null) liveCount = countEl.textContent;
+    mine = n.toLocaleString('en-US') + (n === 1 ? ' firm' : ' firms');
+    countEl.textContent = mine;
+    if (!watching && window.MutationObserver) {        // the live list may repaint its number meanwhile (a late answer): keep ours, remember theirs
+      watching = new MutationObserver(() => { if (countEl.textContent !== mine) { liveCount = countEl.textContent; countEl.textContent = mine; } });
+      watching.observe(countEl, { childList: true, characterData: true, subtree: true });
+    }
+  }
   let tabs = [], current = null;
   const lists = {};
   function closeLegend() {
@@ -113,8 +225,9 @@
   }
   function drawTable(data) {
     const rows = (data && Array.isArray(data.firms)) ? data.firms : [];
-    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">No investors on this list.</p>') + '</div>' + legendHtml()
-      + '<p class="mi-count" aria-live="polite">' + rows.length + ' firm' + (rows.length === 1 ? '' : 's') + '</p>';
+    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">No investors on this list.</p>') + '</div>' + legendHtml();
+    paintCount(rows.length);
+    paintWants();
   }
   function show(report) {
     current = report || null;
@@ -126,14 +239,20 @@
     });
     panel.hidden = !current;
     drawTabs();
-    if (!current) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } return; }
+    if (!current) { paintCount(null); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } return; }
     try { history.replaceState(null, '', '#startup=' + encodeURIComponent(current)); } catch (e) { /* ignore */ }
-    if (lists[current]) { drawTable(lists[current]); return; }
+    if (lists[current]) { drawTable(lists[current]); loadAndRun(report); return; }
     panel.innerHTML = '<p class="hint">Loading your list</p>';
     load(current).then((data) => {
       if (current !== report) return;
       if (data) lists[report] = data;
-      if (data) drawTable(data); else panel.innerHTML = '<p class="hint">We could not open this list. Try again in a moment.</p>';
+      if (data) { drawTable(data); loadAndRun(report); } else panel.innerHTML = '<p class="hint">We could not open this list. Try again in a moment.</p>';
+    });
+  }
+  function loadAndRun(report) {
+    loadWants(report).then((w) => {
+      if (w) { delete w.__pending; wants[report] = w; if (current === report) paintWants(); }
+      runMatch(report);
     });
   }
   tabsEl.addEventListener('click', (e) => {
@@ -165,8 +284,10 @@
     tabs = Array.isArray(t) ? t.filter((x) => x && x.report && x.name) : [];
     if (!tabs.length) return;                      // no paid research: the page stays as it is
     tabsEl.hidden = false;
-    const m = /^#startup=(.+)$/.exec(location.hash || '');
-    const want = m && decodeURIComponent(m[1]);
+    const m = /^#startup=([^&]+)/.exec(location.hash || '');
+    const want = q.get('startup') || (m && decodeURIComponent(m[1]));
+    const firm = q.get('firm') || ((/[&]firm=([^&]+)/.exec(location.hash || '') || [])[1] || '');
+    if (want && firm) openFirm[want] = decodeURIComponent(firm);   // from a report's "+N more": that firm's row opens
     show(want && tabs.some((x) => x.report === want) ? want : null);
   }
   if (demo) {

@@ -14,6 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIGS = os.path.join(ROOT, 'supabase', 'migrations')
 ENGINE = os.path.join(MIGS, '20261130180000_my_investors_engine.sql')
 TABS = os.path.join(MIGS, '20261130200000_my_investors_tabs.sql')
+MATCH = os.path.join(MIGS, '20261130210000_my_investors_matching.sql')
+FORGET = os.path.join(MIGS, '20261130210100_my_investors_forget.sql')
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
@@ -98,6 +100,10 @@ def db():
     conn.execute(open(ENGINE).read())            # applying twice is harmless
     conn.execute(open(TABS).read())
     conn.execute(open(TABS).read())
+    conn.execute("insert into auth.users (id) values (%s),(%s)", (OWNER, OTHER))
+    for m in (MATCH, FORGET):
+        conn.execute(open(m).read())
+        conn.execute(open(m).read())            # applying twice is harmless
     conn.execute(FIXTURE)
     for rid, uid, country, paid in ((REPORT, OWNER, 'US', True), (REPORT_UNPAID, OWNER, 'US', False)):
         conn.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (rid, uid, 'done', json.dumps(_report(country))))
@@ -273,3 +279,213 @@ def test_tabs_one_per_startup_newest_paid(db):
     assert db.execute('select mi_tabs()').fetchone()[0] == []
     assert not db.execute("select has_function_privilege('anon', 'public.mi_tabs()', 'execute')").fetchone()[0]
     assert db.execute("select has_function_privilege('authenticated', 'public.mi_tabs()', 'execute')").fetchone()[0]
+
+
+# ---------------------------------------------------------------- step 3: facts and matches (invented facts and lines only)
+def _fact(topic, have, quote, kind='new', of=None):
+    import re as _re
+    return {'topic': topic, 'have': have, 'quote': quote, 'slide': 'Slide 1', 'norm': _re.sub(r'[^a-z0-9$%.]+', ' ', quote.lower()).strip(), 'kind': kind, 'of': of}
+
+
+def _version(db, uid, name, when, paid=True):
+    rid = str(uuid.uuid4())
+    rep = _report(); rep['company']['name'] = name; rep['record'] = 'x' * 400
+    db.execute("insert into ready_reports (id, user_id, status, result, created_at) values (%s,%s,'done',%s::jsonb, now() - %s::interval)", (rid, uid, json.dumps(rep), when))
+    if paid:
+        bal = db.execute('select id from check_balances where user_id = %s', (uid,)).fetchone()[0]
+        db.execute("insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,'research',-15)", (bal, rid))
+    return rid
+
+
+def _q(db, sql, *a):
+    return db.execute(sql, a).fetchone()[0]
+
+
+def test_matching_migrations_are_additive():
+    for f in (MATCH, FORGET):
+        sql = open(f).read().lower()
+        assert 'skipping' in sql
+        for bad in ('drop table', 'drop function', 'alter table public.ready', 'alter table public.firm', 'truncate', 'update public.ready'):
+            assert bad not in sql, (f, bad)
+    assert "_mi_report(p_report)" in open(MATCH).read()          # the same gate as mi_list
+
+
+def test_matching_gate_and_closed_tables(db):
+    as_user(db, OTHER)
+    for fn, args in (('mi_facts_state', (REPORT,)), ('mi_lines', (REPORT, ['green-big'])), ('mi_todo', (REPORT,)), ('mi_claim', (REPORT, 'match'))):
+        out = db.execute(f'select {fn}(' + ','.join(['%s'] * len(args)) + ')', args).fetchone()[0]
+        assert out in (None, False), (fn, out)
+    as_user(db, OWNER)
+    assert _q(db, 'select mi_facts_state(%s)', REPORT_UNPAID) is None             # research not paid
+    for t in ('mi_startups', 'mi_facts', 'mi_fact_matches', 'mi_line_checked', 'mi_claims'):
+        for priv in ('insert', 'update', 'delete'):
+            assert not _q(db, "select has_table_privilege('authenticated', %s, %s)", 'public.' + t, priv), (t, priv)
+        assert not _q(db, "select has_table_privilege('anon', %s, 'select')", 'public.' + t)
+    for fn in ('_mi_startup(uuid)', '_mi_lines(text[])', '_mi_scope(uuid, text[])', '_mi_newest(uuid, text)'):
+        for role in ('anon', 'authenticated'):
+            assert not _q(db, 'select has_function_privilege(%s, %s, %s)', role, 'public.' + fn, 'execute'), (fn, role)
+    assert not _q(db, "select has_function_privilege('anon', 'public.mi_lines(uuid, text[])', 'execute')")
+
+
+def test_facts_same_changed_new_gone(db):
+    me = str(uuid.uuid4()); db.execute('insert into auth.users (id) values (%s)', (me,)); db.execute('insert into check_balances (user_id) values (%s)', (me,))
+    v1 = _version(db, me, 'Facts Co', '5 days')
+    as_user(db, me)
+    st = _q(db, 'select mi_facts_state(%s)', v1)
+    assert st['newest'] and st['has_record'] and st['current'] == []
+    out = _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v1, json.dumps([_fact('revenue', 'You earn 12K a month', 'we earn 12K a month'), _fact('team', 'You have two founders', 'two founders'), _fact('pilot', 'You run a pilot', 'a pilot is running')]))
+    assert out == {'same': 0, 'changed': 0, 'new': 3, 'revived': 0, 'gone': 0}
+    assert _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v1, '[]') == {'skipped': True}       # once per version
+    cur = {f['topic']: f['id'] for f in _q(db, 'select mi_facts_state(%s)', v1)['current']}
+    v2 = _version(db, me, 'facts co', '1 day')                                                  # newer version, same name
+    assert _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v1, '[]') == {'skipped': True}       # no longer the newest
+    out = _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v2, json.dumps([
+        _fact('team', 'You have two founders', 'two founders', 'same', cur['team']),
+        _fact('revenue', 'You earn 15K a month', 'we earn 15K a month', 'changed', cur['revenue']),
+        _fact('customers', 'You have 40 customers', '40 customers', 'new')]))
+    assert out == {'same': 1, 'changed': 1, 'new': 1, 'revived': 0, 'gone': 1}               # the pilot is gone
+    rows = {r[0]: r[1] for r in db.execute("select id::text, status from mi_facts where startup_id = (select startup from (select (mi_facts_state(%s)->>'startup')::uuid as startup) q)", (v2,)).fetchall()}
+    assert rows[cur['team']] == 'current' and rows[cur['revenue']] == 'replaced' and rows[cur['pilot']] == 'gone'
+    now = {f['topic'] for f in _q(db, 'select mi_facts_state(%s)', v2)['current']}
+    assert now == {'team', 'revenue', 'customers'}
+    v3 = _version(db, me, 'Facts Co', '1 hour')                                                  # the pilot comes back
+    out = _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v3, json.dumps([_fact('pilot', 'You run a pilot', 'a pilot is running', 'revive', cur['pilot'])]))
+    assert out['revived'] == 1 and out['gone'] == 3
+    assert [f['topic'] for f in _q(db, 'select mi_facts_state(%s)', v3)['current']] == ['pilot']
+
+
+def _lines(db):
+    db.execute("insert into v2_investor_principles (firm_id, investor_name, summary, quote, published_at, source_url, source_type) values "
+               "(101,'Pat Example','Backs early teams','We back early teams', current_date - 100,'https://example.test/a','Podcast'),"
+               "(101,'Pat Example','Likes a strong founder story', null, null,'https://example.test/b','Firm website'),"
+               "(102,'Sam Sample','Wants revenue',null,current_date - 400,'https://example.test/c','News'),"
+               "(111,'Un Listed','Not on the list','Not on the list',null,'https://example.test/d','News'),"
+               "(103,'No Source','No https source','q',null,'ftp://example.test/e','News')")
+
+
+def test_matching_flow_new_fact_new_line_edited_line(db):
+    if not _q(db, "select exists (select 1 from v2_investor_principles where investor_name = 'Pat Example')"):
+        _lines(db)
+    me = str(uuid.uuid4()); db.execute('insert into auth.users (id) values (%s)', (me,)); db.execute('insert into check_balances (user_id) values (%s)', (me,))
+    rid = _version(db, me, 'Flow Co', '2 days')
+    # the version needs the engine's inputs (stage, country, sectors) to give a list: _report() has them
+    as_user(db, me)
+    assert _q(db, 'select mi_todo(%s)', rid)['lines'] == []                                      # no facts yet: nothing to do
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', rid, json.dumps([_fact('a', 'You have A', 'quote a'), _fact('b', 'You have B', 'quote b')]))
+    todo = _q(db, 'select mi_todo(%s)', rid)
+    slugs = {l['slug'] for l in todo['lines']}
+    assert slugs <= set(r['slug'] for r in mi_list(db, uid=me, report=rid)['firms'])           # only firms of the list
+    assert 'unlisted' not in slugs and len(todo['facts']) == 2 and len(todo['lines']) == todo['pending'] >= 3
+    assert not any(l['text'] == 'No https source' for l in todo['lines'])                         # needs an https source
+    texts = {l['slug']: l['text'] for l in todo['lines'] if l['slug'] == 'green-big'}
+    assert 'green-big' in texts
+    a = {l['text']: l for l in todo['lines']}
+    assert 'We back early teams' in a and 'Likes a strong founder story' in a                    # quote if it fits, else the summary
+    fa = todo['facts'][0]['id']
+    n = _q(db, 'select mi_apply_matches(%s, %s, %s::jsonb, %s::jsonb)', rid, todo['upto'], json.dumps([{'id': l['id'], 'hash': l['hash']} for l in todo['lines']]),
+           json.dumps([{'line': a['We back early teams']['id'], 'fact': fa}, {'line': 999999, 'fact': fa}, {'line': a['We back early teams']['id'], 'fact': str(uuid.uuid4())}]))
+    assert n == 1                                                                                 # a line outside the batch and an unknown fact are ignored
+    assert _q(db, 'select mi_todo(%s)', rid)['lines'] == []                                      # nothing twice
+    got = {f['slug']: f['lines'] for f in _q(db, 'select mi_lines(%s, %s)', rid, ['green-big', 'low-recent'])['firms']}
+    assert got['green-big'][0]['have'] == ['You have A'] and got['green-big'][0]['quote'] == 'We back early teams'   # the matched line first
+    assert got['green-big'][1]['have'] is None and got['low-recent'][0]['have'] is None
+    assert _q(db, 'select mi_lines(%s, %s)', rid, ['green-big'])['pending'] == 0
+    # a new line is judged against the saved facts only
+    db.execute("insert into v2_investor_principles (firm_id, investor_name, summary, source_url, source_type) values (102,'Sam Sample','A brand new line','https://example.test/n','News')")
+    t = _q(db, 'select mi_todo(%s)', rid)
+    assert [l['text'] for l in t['lines']] == ['A brand new line'] and len(t['facts']) == 2
+    _q(db, 'select mi_apply_matches(%s, %s, %s::jsonb, %s::jsonb)', rid, t['upto'], json.dumps([{'id': t['lines'][0]['id'], 'hash': t['lines'][0]['hash']}]), '[]')
+    assert _q(db, 'select mi_todo(%s)', rid)['lines'] == []
+    # an edited line (new text) is judged again and its old match stops showing
+    db.execute("update v2_investor_principles set quote = 'We now back later teams' where investor_name = 'Pat Example' and quote = 'We back early teams'")
+    t = _q(db, 'select mi_todo(%s)', rid)
+    assert [l['text'] for l in t['lines']] == ['We now back later teams']
+    got = {f['slug']: f['lines'] for f in _q(db, 'select mi_lines(%s, %s)', rid, ['green-big'])['firms']}
+    assert all(l['have'] is None for l in got['green-big'])
+    _q(db, 'select mi_apply_matches(%s, %s, %s::jsonb, %s::jsonb)', rid, t['upto'], json.dumps([{'id': t['lines'][0]['id'], 'hash': t['lines'][0]['hash']}]), '[]')
+    # a new fact is judged against all lines, and only that fact
+    sid = _q(db, "select (mi_facts_state(%s)->>'startup')::uuid", rid)
+    db.execute("insert into mi_facts (startup_id, topic, have, quote, norm, last_report, first_report) values (%s,'c','You have C','quote c','quote c',%s,%s)", (sid, rid, rid))
+    t = _q(db, 'select mi_todo(%s)', rid)
+    assert len(t['facts']) == 1 and t['facts'][0]['have'] == 'You have C' and len(t['lines']) >= 4
+    # a fact that is replaced no longer shows its matches
+    db.execute("update mi_facts set status = 'replaced' where id = %s", (fa,))
+    assert _q(db, 'select mi_lines(%s, %s)', rid, ['green-big'])['facts'] == 2
+    # claims: one holder at a time
+    assert _q(db, "select mi_claim(%s, 'match', 60)", rid) is True and _q(db, "select mi_claim(%s, 'match', 60)", rid) is False
+    db.execute("select mi_release(%s, 'match')", (rid,))
+    assert _q(db, "select mi_claim(%s, 'match', 60)", rid) is True
+    db.execute("select mi_release(%s, 'match')", (rid,))
+
+
+def test_deleting_the_report_removes_the_facts_and_nobody_elses(db):
+    a, b = str(uuid.uuid4()), str(uuid.uuid4())
+    for u in (a, b):
+        db.execute('insert into auth.users (id) values (%s)', (u,)); db.execute('insert into check_balances (user_id) values (%s)', (u,))
+    ra, rb = _version(db, a, 'Gone Co', '2 days'), _version(db, b, 'Gone Co', '2 days')
+    for u, r in ((a, ra), (b, rb)):
+        as_user(db, u)
+        _q(db, 'select mi_apply_facts(%s, %s::jsonb)', r, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    sidb = _q(db, "select id from mi_startups where user_id = %s", b)
+    db.execute("insert into mi_fact_matches (fact_id, principle_id, text_hash, startup_id) select id, 1, 'h', startup_id from mi_facts where startup_id = %s", (sidb,))
+    assert _q(db, 'select count(*) from mi_facts where startup_id in (select id from mi_startups where user_id = %s)', a) == 1
+    db.execute('delete from ready_reports where id = %s', (ra,))
+    assert _q(db, 'select count(*) from mi_startups where user_id = %s', a) == 0
+    assert _q(db, 'select count(*) from mi_facts f join mi_startups s on s.id = f.startup_id where s.user_id = %s', a) == 0
+    assert _q(db, 'select count(*) from mi_facts where startup_id = %s', sidb) == 1 and _q(db, 'select count(*) from mi_fact_matches where startup_id = %s', sidb) == 1
+    db.execute('delete from auth.users where id = %s', (b,))                                    # the account: everything follows
+    assert _q(db, 'select count(*) from mi_facts where startup_id = %s', sidb) == 0 and _q(db, 'select count(*) from mi_fact_matches where startup_id = %s', sidb) == 0
+
+
+def _mk_user(db):
+    u = str(uuid.uuid4()); db.execute('insert into auth.users (id) values (%s)', (u,)); db.execute('insert into check_balances (user_id) values (%s)', (u,))
+    return u
+
+
+def test_forget_other_paid_report_left_changes_nothing_when_not_the_facts_report(db):
+    u = _mk_user(db)
+    old, new = _version(db, u, 'Keep Co', '9 days'), _version(db, u, 'Keep Co', '1 day')
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', new, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    sid = _q(db, 'select id from mi_startups where user_id = %s', u)
+    db.execute('delete from ready_reports where id = %s', (old,))                 # not the report the facts were made from
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(new)
+    assert _q(db, 'select count(*) from mi_facts where startup_id = %s', sid) == 1
+
+
+def test_forget_facts_report_deleted_clears_facts_and_remakes_from_newest_left(db):
+    u = _mk_user(db)
+    v1 = _version(db, u, 'Remake Co', '9 days')
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v1, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    v2 = _version(db, u, 'Remake Co', '1 day')                                   # a newer version, facts still from v1
+    sid = _q(db, 'select id from mi_startups where user_id = %s', u)
+    db.execute("insert into mi_fact_matches (fact_id, principle_id, text_hash, startup_id) select id, 1, 'h', startup_id from mi_facts where startup_id = %s", (sid,))
+    db.execute("insert into mi_line_checked (startup_id, principle_id, text_hash, facts_upto) values (%s, 1, 'h', now())", (sid,))
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(v1)
+    db.execute('delete from ready_reports where id = %s', (v1,))
+    assert _q(db, 'select count(*) from mi_startups where id = %s', sid) == 1                    # the startup stays
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) is None
+    for t in ('mi_facts', 'mi_fact_matches', 'mi_line_checked'):
+        assert _q(db, f'select count(*) from {t} where startup_id = %s', sid) == 0, t
+    out = _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v2, json.dumps([_fact('y', 'You have Y', 'quote y')]))   # remade from the newest left
+    assert not (out or {}).get('skipped')
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(v2)
+
+
+def test_forget_last_paid_report_deletes_the_startup_but_unpaid_does_not_count(db):
+    u = _mk_user(db)
+    paid = _version(db, u, 'Last Co', '5 days')
+    unpaid = str(uuid.uuid4())
+    db.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (unpaid, u, 'done', json.dumps({**_report(), 'company': {'name': 'Last Co'}})))
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', paid, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    db.execute('delete from ready_reports where id = %s', (paid,))                # only an unpaid report of that name is left
+    assert _q(db, 'select count(*) from mi_startups where user_id = %s', u) == 0
+    assert _q(db, 'select count(*) from mi_facts f join mi_startups s on s.id = f.startup_id where s.user_id = %s', u) == 0
+
+
+def test_node_facts_tests_pass():
+    import subprocess
+    r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_mi', 'facts.test.mjs')], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1500:]

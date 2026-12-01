@@ -6,7 +6,7 @@
 .mi-tab.on{height:38px;margin-bottom:-1px;background:var(--viobg);color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 #F0861E;z-index:2}
 .mi-panel{position:relative}
 .mi-table{border:1.5px solid var(--line);border-radius:0 14px 14px 14px;background:#fff;overflow:hidden}
-.mi-row{display:grid;grid-template-columns:40px minmax(170px,1.6fr) 44px minmax(120px,1fr) 84px 84px 92px 84px 170px;column-gap:10px;gap:8px;align-items:center;min-height:44px;padding:0 18px 0 12px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.mi-row{display:grid;grid-template-columns:40px minmax(250px,1.3fr) 44px minmax(150px,.7fr) 74px 74px 84px 74px minmax(220px,1.2fr) 170px;column-gap:10px;gap:8px;align-items:center;min-height:44px;padding:0 18px 0 12px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
 .mi-row:last-child{border-bottom:0}
 div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-row .fnm{color:inherit;text-decoration:none}
@@ -36,7 +36,28 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-legend{position:absolute;width:min(480px,calc(100% - 32px));box-sizing:border-box;padding:10px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px -8px rgba(16,32,28,.22),0 2px 6px rgba(16,32,28,.08);z-index:10}
 .mi-lrow{display:flex;align-items:center;gap:12px;height:36px;font:400 14px/19px 'DM Sans',sans-serif;color:var(--ink)}
 .mi-lic{width:20px;display:flex;justify-content:center;flex:none}
-.mi-count{margin:10px 2px 0;text-align:right;font:400 13px 'Geist Mono',ui-monospace,monospace;color:var(--mute);text-transform:uppercase}
-@media (max-width:900px){.mi-table{overflow-x:scroll}.mi-row{min-width:820px}}
+
 
 .mi-legend:before{content:'';position:absolute;left:var(--mi-arrow,16px);top:-7px;width:12px;height:12px;background:#fff;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+
+/* They want / You have */
+.mi-row.mi-h .mi-want{white-space:nowrap}
+.mi-want{display:flex;align-items:center;min-width:0;font:14px 'Geist',system-ui,sans-serif;white-space:nowrap;overflow:hidden}
+.mi-wl{min-width:0;flex:1 1 auto;display:flex;align-items:baseline;overflow:hidden;white-space:nowrap}
+.mi-wl>.mi-wt,.mi-wl>.mi-ht{flex:1 1 50%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mi-wl>.mi-lab{flex:none}
+.mi-lab{font:11px 'Geist Mono',ui-monospace,monospace;color:var(--mute);margin-right:6px;letter-spacing:.04em}
+.mi-lab-y{color:#0A6B43;margin-left:6px}
+.mi-wt{color:var(--ink)}
+.mi-ht{font-weight:600;color:var(--ink)}
+.mi-more{margin-left:8px;height:24px;padding:0 8px;border-radius:99px;border:1px solid var(--line);background:var(--viobg);font:500 12px 'Geist',sans-serif;color:var(--ink);white-space:nowrap;flex:none;cursor:pointer}
+.mi-meter{position:absolute;visibility:hidden;white-space:nowrap;font:14px 'Geist',system-ui,sans-serif;left:-9999px;top:0}
+.mi-open{background:#FFF0DC;border-bottom:1px solid var(--line);padding:12px 24px 14px 92px;font:14px 'Geist',system-ui,sans-serif;display:flex;flex-direction:column;gap:4px}
+.mi-orow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:38px}
+.mi-ol{color:var(--mute)}
+.mi-oq{background:#fff;border-radius:8px;padding:4px 10px}
+.mi-om{color:var(--mute);font-size:13px}
+.mi-os{color:var(--ink);font-size:13px}
+.mi-oa{color:var(--mute);margin-left:4px}
+.mi-oh{background:#E2F6EC;color:#0A6B43;border-radius:8px;padding:4px 10px;font-weight:600}
+@media (max-width:900px){.mi-table{overflow-x:scroll}.mi-row{min-width:1100px}}
