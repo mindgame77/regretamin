@@ -17,6 +17,8 @@ TABS = os.path.join(MIGS, '20261130200000_my_investors_tabs.sql')
 MATCH = os.path.join(MIGS, '20261130210000_my_investors_matching.sql')
 FORGET = os.path.join(MIGS, '20261130210100_my_investors_forget.sql')
 SAVE = os.path.join(MIGS, '20261130220000_my_investors_save.sql')
+FASTER = os.path.join(MIGS, '20261130230000_my_investors_engine_faster.sql')
+OLD = {}        # what the engine answered before the speed migration, for the same-answer tests
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
@@ -111,6 +113,15 @@ def db():
     bal = conn.execute("insert into check_balances (user_id) values (%s) returning id", (OWNER,)).fetchone()[0]
     conn.execute("insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,'report',-10),(%s,%s,'research',-15)", (bal, REPORT, bal, REPORT))
     conn.execute("insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,'report',-10)", (bal, REPORT_UNPAID))
+    for ctry in ('US', 'DE', 'FR', None):                       # the answers before the speed migration
+        cfg = json.dumps(conn.execute('select _mi_cfg(%s::jsonb)', (json.dumps(_report(ctry)),)).fetchone()[0])
+        slugs = [r[0] for r in conn.execute('select slug from firm_summary where listed order by slug')]
+        OLD[ctry] = (cfg, slugs, conn.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0],
+                     [conn.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0] for sl in slugs],
+                     conn.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0],
+                     conn.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0])
+    conn.execute(open(FASTER).read())
+    conn.execute(open(FASTER).read())           # applying twice is harmless
     yield conn
     conn.close()
     with psycopg.connect(DSN, autocommit=True) as c:
@@ -637,3 +648,22 @@ def test_node_save_tests_pass():
 def test_the_private_switch_is_still_the_first_thing_that_runs():
     js = open(os.path.join(ROOT, 'launch', 'js', 'my-investors.js')).read()
     assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # step 4 loads nothing without ?mi=1
+
+
+def test_the_speed_migration_gives_the_same_answers(db):
+    """Same firms, same lights, same numbers, same order, before and after, for every listed firm, for four countries (one has none)."""
+    for ctry, (cfg, slugs, lst, one, rf, rf3) in OLD.items():
+        assert db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0] == lst, ctry
+        assert [db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0] for sl in slugs] == one, ctry
+        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0] == rf, ctry
+        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0] == rf3, ctry
+    assert any(len(o[2]['firms']) > 0 for o in OLD.values())     # the check is not empty
+
+
+def test_the_speed_migration_replaces_two_functions_and_nothing_else():
+    sql = open(FASTER).read().lower()
+    assert sql.count('create or replace function') == 2
+    for bad in ('create table', 'alter table', 'insert into', 'update ', 'delete from', 'drop ', 'grant ', 'revoke '):
+        assert bad not in sql, bad
+    assert 'gc as (' in sql and '_mi_in_geo(prm.c, q.x)' in sql
+    assert '_mi_in_geo(prm.c, s.st_country)' not in sql          # no per-row call any more
