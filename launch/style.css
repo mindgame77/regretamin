@@ -2316,6 +2316,8 @@ nav .logo .lgt{font:400 12.5px/1.15 'Geist',system-ui,sans-serif;letter-spacing:
 .rr-tile:hover .rr-shot{transform:translateY(-3px);outline:1px solid var(--ink);outline-offset:-1px;box-shadow:0 6px 16px rgba(16,32,28,.12)}
 .rr-tile[aria-pressed=true]:hover .rr-shot{outline-width:3px}
 .rr-stripw .rr-btni:disabled{opacity:.35;cursor:default}
+/* Room around the tiles: the chosen slide's frame, the lift under the mouse and the keyboard ring were cut by the strip's edge (founder, 1 Dec). */
+.rr-page .rr-strip{padding:10px 6px 12px;scroll-padding:0 6px}   /* .rr-page ul{padding:0} was winning over the strip's own padding */
 @media (prefers-reduced-motion:reduce){.rr-tile .rr-shot{transition:none}.rr-tile:hover .rr-shot{transform:none}}
 /* Round 4, step 4: on a phone the strip scrolls sideways by touch; the side arrows would leave room for one tile and a half. */
 @media (max-width:700px){.rr-stripw .rr-btni{display:none}.rr-strip{gap:10px}}
