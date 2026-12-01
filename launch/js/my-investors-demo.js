@@ -382,3 +382,24 @@ window.MI_DEMO.saves = {
     f.deals_now = 10 + i * 4; f.deals_prev = 2 + i; f.led_now = 3 + i * 2;
   }));
 })();
+
+// Step 5 demo: logos, the filter columns (invented) and a stand-in for mi_filter, so the six filters and the logos can be tried in the preview.
+(function () {
+  const D = window.MI_DEMO, REG = ['north_america', 'europe', 'asia'], MAP = ['US West', 'US East', 'Europe'], IND = [['Fintech', 'AI'], ['Health'], ['Fintech'], ['AI', 'Consumer']], STG = [['Seed', 'Series A'], ['Pre-seed', 'Seed'], ['Series B']];
+  D.logos = ['demo-gold', 'demo-green', 'demo-blue'];              // these three get a logo image (the files do not exist in the preview: the initials show instead)
+  const all = [];
+  Object.keys(D.lists).forEach((r) => (D.lists[r].firms || []).forEach((f) => all.push(f)));
+  Object.keys(D.saves).forEach((r) => (D.saves[r].extra || []).forEach((f) => all.push(f)));
+  const by = {};
+  all.forEach((f, i) => { f._reg = REG[i % 3]; f._map = MAP[i % 3]; f._ind = IND[i % 4]; f._stg = STG[i % 3]; by[f.slug] = f; });
+  D.filter = (report, slugs, a) => slugs.filter((sl) => {
+    const f = by[sl]; if (!f) return false;
+    const low = (xs) => xs.map((x) => String(x).toLowerCase());
+    const rank = ({ 'Active': 3, 'Low activity': 2, 'Not active': 1 })[f.activity] || 0;
+    const sig = f.signals || [], dn = f.deals_now == null ? 0 : f.deals_now, dy = a.p_deals_year;
+    return (!a.p_region.length || a.p_region.indexOf(f._reg) !== -1) && (!a.p_map_region.length || a.p_map_region.indexOf(f._map) !== -1)
+      && (!a.p_industry.length || low(f._ind).some((x) => low(a.p_industry).indexOf(x) !== -1)) && (!a.p_stage.length || low(f._stg).some((x) => low(a.p_stage).indexOf(x) !== -1))
+      && (!a.p_status.length || a.p_status.indexOf(String(rank)) !== -1) && a.p_signals.every((s) => sig.indexOf(s) !== -1)
+      && (!dy || (dy === 'lt5' ? dn < 5 : dn >= Number(dy)));
+  });
+})();

@@ -129,3 +129,22 @@ import { createRequire as _cr } from 'node:module';
     if (a.length !== 2 || JSON.stringify(a) !== JSON.stringify(b)) throw new Error('differs:\n' + a.join('\n') + '\n---\n' + b.join('\n'));
   });
 }
+
+// ---- step 5, round 2: Fit sorts gold, green, blue, question mark, red; no light last
+{
+  const SV = _cr(import.meta.url)('./my-investors-save.js');
+  const names = (rows) => rows.map((x) => x.f.name);
+  const R = (name, light) => ({ f: { slug: name, name, light, city: '', country: 'US' }, state: '' });
+  const rows = [R('R', 'red'), R('Q', 'q'), R('N', null), R('B', 'blue'), R('G', 'green'), R('Au', 'gold')];
+  const t = (name, fn) => { try { fn(); console.log('ok  ' + name); } catch (e) { console.error('FAIL ' + name + ': ' + e.message); process.exitCode = 1; } };
+  t('fit: first press is gold, green, blue, ?, red, no light last', () => {
+    const s = SV.nextSort(null, 'fit');
+    if (!s.asc) throw new Error('first press should be ascending');
+    const got = names(SV.sortRows(rows, s));
+    if (JSON.stringify(got) !== JSON.stringify(['Au', 'G', 'B', 'Q', 'R', 'N'])) throw new Error(got.join());
+  });
+  t('fit: pressed again it reverses, no light still last', () => {
+    const got = names(SV.sortRows(rows, { key: 'fit', asc: false }));
+    if (JSON.stringify(got) !== JSON.stringify(['R', 'Q', 'B', 'G', 'Au', 'N'])) throw new Error(got.join());
+  });
+}

@@ -42,9 +42,15 @@
     cc = String(cc || '').trim().toUpperCase();
     return /^[A-Z]{2}$/.test(cc) ? '<span class="fflag" aria-hidden="true">' + String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65) + '</span>' : '';
   }
+  // The live list's logo source: assets/logos/firms.json says which firms have one (assets/logos/f-<slug>.png); everyone else gets the initials.
+  let FLOGOS = new Set();
+  const LOGO_BASE = ROOT + 'assets/logos/';
   function logo(f) {
-    const ini = String(f.name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
-    return '<span class="flg flg-i" aria-hidden="true">' + esc(ini) + '</span>';
+    if (FLOGOS.has(f.slug)) return '<img class="flg" src="' + LOGO_BASE + 'f-' + encodeURIComponent(f.slug) + '.png" alt="" width="28" height="28" loading="lazy" data-ini="' + esc(initials(f)) + '">';
+    return '<span class="flg flg-i" aria-hidden="true">' + esc(initials(f)) + '</span>';
+  }
+  function initials(f) {
+    return String(f.name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
   }
   // The live page's own Activity cell (launch/js/firms.js activityHtml): the same markup inside a .frow wrapper (display:contents,
   // see my-investors.css), so the live styles draw the dot, the word and the signal icons. The signal list is the live one;
@@ -81,7 +87,7 @@
     // a div, not a link: the question mark inside is a link of its own and links cannot nest
     return '<div class="mi-row' + (x.state ? ' mi-is-' + x.state : '') + (x.found ? ' mi-found' : '') + '" data-slug="' + esc(f.slug) + '">'
       + '<span class="mi-n">' + (i + 1) + '</span>'
-      + '<a class="fnm" href="' + href(f.slug) + '">' + logo(f) + '<b>' + esc(f.name) + '</b></a>'
+      + '<a class="fnm" href="' + href(f.slug) + '" target="_blank" rel="noopener">' + logo(f) + '<b>' + esc(f.name) + '</b><span class="mi-vh">, opens in a new tab</span></a>'
       + fitCell(f)
       + '<span class="fcity">' + flag(f.country) + esc(place) + '</span>'
       + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span><span class="mi-c">' + num(f.sector5) + '</span><span class="mi-c">' + num(f.geo5) + '</span>'
@@ -96,7 +102,11 @@
   function headHtml() {
     const SV = window.MiSave, cur = sorts[current];
     return '<div class="mi-row mi-h">' + HEAD.map((h) => {
-      if (h[0] === 'Fit') return '<span class="mi-fit"><button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend">Fit</button></span>';
+      if (h[0] === 'Fit') {                              // Fit sorts (gold, green, blue, ?, red); the ? beside it is the legend
+        const on = cur && cur.key === 'fit';
+        return '<span class="mi-fit">' + (SV ? '<button type="button" class="mi-sort' + (on ? ' sorted' : '') + '" data-sort="fit" aria-sort="' + (on ? (cur.asc ? 'ascending' : 'descending') : 'none') + '">Fit' + (on ? '<span class="arrow">' + (cur.asc ? '\u2191' : '\u2193') + '</span>' : '') + '</button>' : '<span>Fit</span>')
+          + '<button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend" aria-label="What the Fit lights mean">?</button></span>';
+      }
       if (!h[2] || !SV) return '<span class="' + h[1] + '">' + esc(h[0]) + '</span>';
       const on = cur && cur.key === h[2];
       return '<span class="' + h[1] + '"><button type="button" class="mi-sort' + (on ? ' sorted' : '') + '" data-sort="' + h[2] + '" aria-sort="' + (on ? (cur.asc ? 'ascending' : 'descending') : 'none') + '">'
@@ -193,6 +203,17 @@
   sheet.rel = 'stylesheet'; sheet.href = ROOT + 'my-investors.css?v=' + (document.querySelector('script[src*="my-investors.js"]') || { src: '' }).src.split('v=')[1];
   document.head.appendChild(sheet);
 
+  // Which firms have a logo: the same small file the live list reads. A plain file request; rows drawn before it arrives are redrawn when it does.
+  (function loadLogoList() {
+    const done = (list) => { FLOGOS = new Set(Array.isArray(list) ? list : []); if (current && lists[current]) drawTable(lists[current]); };
+    if (demo) return;                                   // the preview sets its own list when its data is in
+    if (typeof XMLHttpRequest !== 'function') return;
+    const x = new XMLHttpRequest();
+    x.open('GET', ROOT + 'assets/logos/firms.json' + ((window.REGRET && window.REGRET.flv) ? '?v=' + window.REGRET.flv : ''));
+    x.onload = () => { let l = []; try { l = x.status === 200 ? JSON.parse(x.responseText) : []; } catch (e) { l = []; } done(l); };
+    x.send();
+  })();
+
   // ---- DOM: the tabs and the table live between the filters and the live list.
   const tabsEl = document.createElement('div');
   tabsEl.className = 'mi-tabs'; tabsEl.setAttribute('role', 'tablist'); tabsEl.setAttribute('aria-label', 'Investors'); tabsEl.hidden = true;
@@ -200,6 +221,11 @@
   panel.className = 'mi-panel'; panel.hidden = true;
   wrap.insertBefore(tabsEl, list);
   wrap.insertBefore(panel, list);
+  // A logo that does not load becomes the initials tile
+  panel.addEventListener('error', (e) => {
+    const im = e.target;
+    if (im && im.tagName === 'IMG' && im.classList.contains('flg')) im.outerHTML = '<span class="flg flg-i" aria-hidden="true">' + esc(im.getAttribute('data-ini') || '') + '</span>';
+  }, true);
   panel.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.mi-more');
     if (!b) return;
@@ -236,16 +262,53 @@
   // ---- Save and search on the tab (step 4). saves: report -> [{slug, state}]; extras: report -> rows of saved firms that are not on the list;
   // found: report -> { folded term: rows from mi_find }.
   const saves = {}, extras = {}, found = {};
+  // ---- The six filters (Region, Industries, Investment stages, Investor status, Signals, Deals this year). They live on the page already (firms.js
+  // draws them and keeps their choices as the tags in #firms-chips); this file only reads those tags and asks mi_filter which of the tab's firms pass,
+  // by the live list's own rules. Nothing of firms.js is changed.
+  const BIG_REGIONS = { north_america: 1, europe: 1, asia: 1, latam: 1, africa: 1, middle_east: 1, oceania: 1, unknown: 1 };
+  function readFilters() {
+    const f = { region: [], industry: [], stage: [], status: [], signal: [], dealsyear: [] };
+    document.querySelectorAll('#firms-chips [data-tag-key]').forEach((b) => { const k = b.getAttribute('data-tag-key'); if (f[k]) f[k].push(b.getAttribute('data-tag-val')); });
+    return f;
+  }
+  const filtersOn = (f) => Object.keys(f).some((k) => f[k].length);
+  const okBy = {};                                    // report -> filter key -> { slug: true | false }
+  let waiting = false;                                // a filter answer is on its way
   let term = '', seq = 0;
   function view(report) {
     const data = lists[report], SV = window.MiSave, firms = (data && Array.isArray(data.firms)) ? data.firms : [];
     if (!SV) return firms.map((f) => ({ f: f, state: '' }));
     const ord = SV.order(firms, extras[report] || [], saves[report] || []);
-    const rows = term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
+    let rows = term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
+    const fl = readFilters();
+    if (filtersOn(fl)) { const ok = (okBy[report] || {})[JSON.stringify(fl)] || {}; rows = rows.filter((x) => ok[x.f.slug] === true); }
     return SV.sortRows(rows, sorts[report], {
       activity: (f) => { const r = window.RegretActivity, a = r && f.activity ? r.fromText(f.activity) : null; return a ? a.rank : null; },
       want: (f) => pairsOf((wants[report] || {})[f.slug]).length
     });
+  }
+  // Asks the server about the firms of this tab that have not been asked about for the current filters, then draws again.
+  function askFilters(report) {
+    const SV = window.MiSave, fl = readFilters();
+    if (!SV || !filtersOn(fl)) { waiting = false; return; }
+    const key = JSON.stringify(fl);
+    const ord = SV.order((lists[report] && lists[report].firms) || [], extras[report] || [], saves[report] || []);
+    const all = (term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord).map((x) => x.f.slug);
+    const have = ((okBy[report] = okBy[report] || {})[key] = okBy[report][key] || {});
+    const need = all.filter((sl) => have[sl] === undefined).slice(0, 800);
+    if (!need.length) { waiting = false; return; }
+    waiting = true;
+    const args = {
+      p_report: report, p_slugs: need, p_region: fl.region.filter((v) => BIG_REGIONS[v]), p_map_region: fl.region.filter((v) => !BIG_REGIONS[v]),
+      p_industry: fl.industry, p_stage: fl.stage, p_status: fl.status, p_signals: fl.signal, p_deals_year: fl.dealsyear[0] || null
+    };
+    const ask = demo && window.MI_DEMO && window.MI_DEMO.filter ? Promise.resolve({ data: { slugs: window.MI_DEMO.filter(report, need, args) } }) : Promise.resolve(sb.rpc('mi_filter', args));
+    ask.then((r) => {
+      const pass = r && !r.error && r.data && Array.isArray(r.data.slugs) ? r.data.slugs : null;
+      need.forEach((sl) => { have[sl] = pass ? pass.indexOf(sl) !== -1 : true; });          // if the server cannot answer, nothing is hidden
+      waiting = false;
+      if (current === report && JSON.stringify(readFilters()) === key) drawTable(lists[report]);
+    }).catch(() => { need.forEach((sl) => { have[sl] = true; }); waiting = false; if (current === report) drawTable(lists[report]); });
   }
   function closeLegend() {
     const lg = document.getElementById('mi-legend'), b = document.getElementById('mi-fitbtn');
@@ -257,10 +320,12 @@
     tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('');
   }
   function drawTable(data) {
-    const rows = view(current);
-    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">' + (term ? 'No firm by that name.' : 'No investors on this list.') + '</p>') + '</div>' + legendHtml();
+    const rows = view(current), fOn = filtersOn(readFilters());
+    const none = waiting && fOn ? 'Applying the filters' : fOn ? 'No firm on this list matches these filters.' : term ? 'No firm by that name.' : 'No investors on this list.';
+    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">' + none + '</p>') + '</div>' + legendHtml();
     paintCount(rows.length);
     paintWants();
+    if (fOn) askFilters(current);
   }
   function show(report) {
     current = report || null;
@@ -380,6 +445,17 @@
       }).catch(() => {});
     }, demo ? 0 : 250);
   });
+  // A filter changed on the page (a tag added or removed, or "Clear all"): the tab follows.
+  const chipsEl = document.getElementById('firms-chips');
+  if (chipsEl && window.MutationObserver) {
+    let last = JSON.stringify(readFilters());
+    new MutationObserver(() => {
+      const now = JSON.stringify(readFilters());
+      if (now === last) return;
+      last = now;
+      if (current && lists[current]) drawTable(lists[current]);
+    }).observe(chipsEl, { childList: true, subtree: true });
+  }
   // The live "Clear all" empties the search box without an input event: the tab's search follows it.
   const clr = document.getElementById('firms-clear');
   if (clr) clr.addEventListener('click', () => setTimeout(() => { if (current) { term = ''; drawTable(lists[current]); } }, 0));
@@ -399,7 +475,7 @@
   const saveCss = document.createElement('link'); saveCss.rel = 'stylesheet'; saveCss.href = ROOT + 'my-investors-save.css?v=' + ver; document.head.appendChild(saveCss);
   const saveJs = loadJs(ROOT + 'my-investors-save.js?v=' + ver);
   if (demo) {
-    saveJs.then(() => loadJs(ROOT + 'my-investors-demo.js')).then(() => { if (window.MI_DEMO) start(window.MI_DEMO.tabs); });   // the demo file exists only in preview builds; a 404 here changes nothing
+    saveJs.then(() => loadJs(ROOT + 'my-investors-demo.js')).then(() => { if (window.MI_DEMO) { FLOGOS = new Set(window.MI_DEMO.logos || []); start(window.MI_DEMO.tabs); } });   // the demo file exists only in preview builds; a 404 here changes nothing
     return;
   }
   if (!(C.url && C.key && window.supabase)) return;

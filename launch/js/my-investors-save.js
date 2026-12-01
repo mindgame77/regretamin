@@ -43,7 +43,7 @@
 
   // ---- Sorting the column headers (step 5, items 6). The rules are the live list's: first press of a text column sorts A to Z, of a number
   // column biggest first; the same header again flips it; blanks stay last both ways. One more: a third press goes back to the engine's order.
-  const TEXT_FIRST = { name: true, place: true };
+  const TEXT_FIRST = { name: true, place: true, fit: true };      // fit: gold first
   // cur: { key, asc } or null. Returns the new state: a different key starts that key; the same key flips; a flipped key clears.
   function nextSort(cur, key) {
     if (!cur || cur.key !== key) return { key: key, asc: !!TEXT_FIRST[key] };
@@ -60,6 +60,7 @@
     const grp = (x) => (x.state === 'saved' ? 0 : x.state === 'crossed' ? 3 : x.found ? 2 : 1);
     const val = (f) => {
       if (k === 'name' || k === 'place') { const t = textOf(f, k); return t ? t : null; }
+      if (k === 'fit') return RANK[f.light] || null;                          // gold, green, blue, question mark, red; no light last
       if (k === 'activity') { const r = by2.activity ? by2.activity(f) : null; return r == null ? null : r; }
       if (k === 'want') { const n = by2.want ? by2.want(f) : 0; return n > 0 ? n : null; }
       const n = Number(f[k]); return Number.isFinite(n) ? n : null;          // stage2, stage5, sector5, geo5: a 0 is a number
