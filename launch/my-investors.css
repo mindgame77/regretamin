@@ -76,5 +76,4 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Step 5, round 3: "Says so" sits in the Sector cell */
-.mi-says{font:inherit;font-size:12px;color:var(--vio);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
-.mi-says:hover{color:var(--ink)}
+.mi-says{font:inherit;font-size:12px;color:var(--mut,#5d6b67);white-space:nowrap}

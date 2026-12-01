@@ -30,15 +30,15 @@
   const LABEL = {}; LIGHTS.forEach((l) => { LABEL[l[0]] = l[1]; });
   const dot = (k) => k === 'q' ? '<span class="mi-dot mi-q" aria-hidden="true">?</span>' : '<span class="mi-dot mi-' + k + '" aria-hidden="true"></span>';
 
-  // The light is only a light, never a link. For a question mark the link is in the Sector cell ("Says so", where the firm says it invests there).
+  // The light is only a light, never a link. For a question mark the Sector cell says "Says so" as plain text: it leads nowhere (founder, 30 Nov).
   function fitCell(f) {
     if (!f.light || !LABEL[f.light]) return '<span class="mi-fit"></span>';
     const label = LABEL[f.light];
     return '<span class="mi-fit"><span role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + dot(f.light) + '</span></span>';
   }
   function sectorCell(f) {
-    if (f.light === 'q' && f.says_url && /^https?:\/\//i.test(f.says_url)) {
-      return '<span class="mi-c"><a class="mi-says" href="' + esc(f.says_url) + '" target="_blank" rel="noopener">Says so<span class="mi-vh">, opens in a new tab</span></a></span>';
+    if (f.light === 'q') {
+      return '<span class="mi-c"><span class="mi-says">Says so</span></span>';   // plain text, not a link (founder, 30 Nov)
     }
     return '<span class="mi-c">' + num(f.sector5) + '</span>';
   }
@@ -123,6 +123,7 @@
   const wants = {};                                   // report -> { slug: [line] }
   const openFirm = {};                                // report -> slug of the open row
   const pairsOf = (lines) => { const out = []; (lines || []).forEach((l) => { (l.have || []).forEach((h) => out.push({ line: l, have: h })); }); return out; };
+  const matched = (lines) => (lines || []).filter((l) => Array.isArray(l.have) && l.have.length).map((l) => Object.assign({}, l, { have: l.have.filter((h, i, a) => a.indexOf(h) === i) }));
   const quoted = (l) => l.quote ? '“' + l.quote + '”' : l.summary;
   let meter = null;                                   // hidden span: how wide a quote is in the cell's own font
   function fits(text, room) {
@@ -132,20 +133,22 @@
   }
   function wantCellHtml(lines, room) {
     if (!lines || !lines.length) return '';
-    const pairs = pairsOf(lines), top = pairs.length ? pairs[0].line : lines[0];
+    const hit = matched(lines), top = hit.length ? hit[0] : lines[0];
     const text = top.quote && fits(quoted(top), room) ? quoted(top) : top.summary;
-    const more = pairs.length - 1;
+    const more = hit.length - 1;                      // "+N more" counts statements, not facts
     return '<span class="mi-wl"><span class="mi-lab">WANT</span><span class="mi-wt">' + esc(text) + '</span>'
-      + (pairs.length ? '<span class="mi-lab mi-lab-y">HAVE</span><b class="mi-ht">' + esc(pairs[0].have) + '</b>' : '') + '</span>'
+      + (hit.length ? '<span class="mi-lab mi-lab-y">HAVE</span><b class="mi-ht">' + esc(hit[0].have[0]) + '</b>' : '') + '</span>'
       + (more > 0 ? '<button type="button" class="mi-more" aria-expanded="false">+' + more + ' more</button>' : '');
   }
+  // One row per statement. A statement that answers to several facts shows once, with every fact beside it.
   function openHtml(slug, name, lines) {
-    return '<div class="mi-open" role="region" aria-label="All matches for ' + esc(name) + '" data-for="' + esc(slug) + '">' + pairsOf(lines).map((p) => {
-      const l = p.line, meta = [l.who, l.year].filter(Boolean).join(' · ');
+    return '<div class="mi-open" role="region" aria-label="All matches for ' + esc(name) + '" data-for="' + esc(slug) + '">' + matched(lines).map((l) => {
+      const meta = [l.who, l.year].filter(Boolean).join(' · ');
       return '<div class="mi-orow"><span class="mi-ol">They want</span><span class="mi-oq">' + esc(l.quote ? '“' + l.quote + '”' : l.summary) + '</span>'
         + (meta ? '<span class="mi-om">' + esc(meta) + '</span>' : '')
         + (l.src && /^https?:\/\//i.test(l.src) ? '<a class="mi-os" href="' + esc(l.src) + '" target="_blank" rel="noopener">' + esc((l.type || 'Source') + ' ↗') + '</a>' : '')
-        + '<span class="mi-oa" aria-hidden="true">→</span><span class="mi-ol">you have</span><span class="mi-oh">' + esc(p.have) + '</span></div>';
+        + '<span class="mi-oa" aria-hidden="true">→</span><span class="mi-ol">you have</span>'
+        + l.have.map((h) => '<span class="mi-oh">' + esc(h) + '</span>').join('') + '</div>';
     }).join('') + '</div>';
   }
   function paintWants() {
@@ -156,7 +159,7 @@
       if (!cell) return;
       const room = Math.max(60, cell.clientWidth - 150);                // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
       cell.innerHTML = wantCellHtml(w[slug], room);
-      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && pairsOf(w[slug]).length > 1;
+      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && matched(w[slug]).length > 1;
       if (next && next.classList.contains('mi-open')) next.remove();
       const btn = cell.querySelector('.mi-more');
       if (btn && isOpen) {
@@ -288,7 +291,7 @@
     if (filtersOn(fl)) { const ok = (okBy[report] || {})[JSON.stringify(fl)] || {}; rows = rows.filter((x) => ok[x.f.slug] === true); }
     return SV.sortRows(rows, sorts[report], {
       activity: (f) => { const r = window.RegretActivity, a = r && f.activity ? r.fromText(f.activity) : null; return a ? a.rank : null; },
-      want: (f) => pairsOf((wants[report] || {})[f.slug]).length
+      want: (f) => matched((wants[report] || {})[f.slug]).length
     });
   }
   // Asks the server about the firms of this tab that have not been asked about for the current filters, then draws again.
