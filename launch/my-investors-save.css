@@ -1,0 +1,17 @@
+/* My investors, step 4: the Save column (bookmark and cross), saved and crossed rows. Its own file, loaded by launch/js/my-investors.js
+   with my-investors-save.js. Nothing here targets a live-page class. The bookmark and its colours follow the My firms page. */
+.mi-panel .mi-row{grid-template-columns:40px minmax(250px,1.3fr) 44px minmax(150px,.7fr) 74px 74px 84px 74px minmax(200px,1.2fr) 170px 72px}
+.mi-row .mi-sv{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.mi-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mi-sv button{width:28px;height:28px;padding:0;border:1px solid #8A9893;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#10201C}
+.mi-sv button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.mi-sv button:hover{border-color:#10201C}
+.mi-sv button:focus-visible{outline:2px solid #10201C;outline-offset:2px}
+.mi-sv .mi-bm.on{border-color:var(--sun);background:var(--sun)}
+.mi-sv .mi-bm.on svg{fill:#10201C}
+.mi-sv .mi-xx.on{border-color:#10201C;background:#10201C;color:#fff}
+/* a saved row wears the yellow bar the saved rows have on the live page; a crossed-out row is quiet and struck through */
+div.mi-row.mi-is-saved{box-shadow:inset 3px 0 0 var(--sun)}
+div.mi-row.mi-is-crossed{opacity:.55}
+div.mi-row.mi-is-crossed .fnm b{text-decoration:line-through}
+@media (max-width:900px){.mi-panel .mi-row{min-width:1180px}}

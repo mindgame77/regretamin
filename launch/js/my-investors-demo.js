@@ -345,3 +345,29 @@ window.MI_DEMO = {
   }
  }
 };
+
+// Step 4 demo: saved and crossed firms, one saved firm that is not on the list (numbers, no light), and a search over every firm. All invented.
+window.MI_DEMO.saves = {
+  "demo-report-a": {
+    "saves": [
+      { "slug": "demo-blue-2", "state": "saved" },
+      { "slug": "demo-off-saved", "state": "saved" },
+      { "slug": "demo-green-2", "state": "crossed" },
+      { "slug": "demo-q-2", "state": "crossed" }
+    ],
+    "extra": [
+      { "slug": "demo-off-saved", "name": "Quiet Harbor Fund", "city": "Reno", "state": "NV", "country": "US", "light": null, "stage2": 0, "stage5": 2, "sector5": 3, "geo5": 2, "says_url": null, "activity": "Low activity", "signals": [] }
+    ]
+  },
+  "demo-report-b": { "saves": [], "extra": [] }
+};
+(function () {
+  const off = [
+    { slug: 'demo-off-saved', name: 'Quiet Harbor Fund', city: 'Reno', state: 'NV', country: 'US', light: null, stage2: 0, stage5: 2, sector5: 3, geo5: 2, says_url: null, activity: 'Low activity', signals: [] },
+    { slug: 'demo-off-1', name: 'Harbor Light Capital', city: 'Boston', state: 'MA', country: 'US', light: null, stage2: 1, stage5: 4, sector5: 0, geo5: 3, says_url: null, activity: 'Active', signals: ['lead'] },
+    { slug: 'demo-off-2', name: 'Faraway Harbor Partners', city: 'Paris', state: null, country: 'FR', light: null, stage2: 2, stage5: 5, sector5: 1, geo5: 0, says_url: null, activity: 'Active', signals: [] }
+  ];
+  const all = off.concat(window.MI_DEMO.lists['demo-report-a'].firms);
+  const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  window.MI_DEMO.find = (t) => all.filter((f) => fold(f.name).indexOf(fold(t)) !== -1).slice(0, 12);
+})();
