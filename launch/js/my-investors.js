@@ -30,13 +30,17 @@
   const LABEL = {}; LIGHTS.forEach((l) => { LABEL[l[0]] = l[1]; });
   const dot = (k) => k === 'q' ? '<span class="mi-dot mi-q" aria-hidden="true">?</span>' : '<span class="mi-dot mi-' + k + '" aria-hidden="true"></span>';
 
+  // The light is only a light, never a link. For a question mark the link is in the Sector cell ("Says so", where the firm says it invests there).
   function fitCell(f) {
     if (!f.light || !LABEL[f.light]) return '<span class="mi-fit"></span>';
     const label = LABEL[f.light];
-    if (f.light === 'q' && f.says_url && /^https?:\/\//i.test(f.says_url)) {
-      return '<span class="mi-fit"><a href="' + esc(f.says_url) + '" target="_blank" rel="noopener" role="img" aria-label="' + esc(label + '. Open where the firm says so') + '" title="' + esc(label) + '">' + dot('q') + '</a></span>';
-    }
     return '<span class="mi-fit"><span role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + dot(f.light) + '</span></span>';
+  }
+  function sectorCell(f) {
+    if (f.light === 'q' && f.says_url && /^https?:\/\//i.test(f.says_url)) {
+      return '<span class="mi-c"><a class="mi-says" href="' + esc(f.says_url) + '" target="_blank" rel="noopener">Says so<span class="mi-vh">, opens in a new tab</span></a></span>';
+    }
+    return '<span class="mi-c">' + num(f.sector5) + '</span>';
   }
   function flag(cc) {
     cc = String(cc || '').trim().toUpperCase();
@@ -90,7 +94,7 @@
       + '<a class="fnm" href="' + href(f.slug) + '" target="_blank" rel="noopener">' + logo(f) + '<b>' + esc(f.name) + '</b><span class="mi-vh">, opens in a new tab</span></a>'
       + fitCell(f)
       + '<span class="fcity">' + flag(f.country) + esc(place) + '</span>'
-      + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span><span class="mi-c">' + num(f.sector5) + '</span><span class="mi-c">' + num(f.geo5) + '</span>'
+      + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span>' + sectorCell(f) + '<span class="mi-c">' + num(f.geo5) + '</span>'
       + '<span class="mi-want"></span>'
       + activity(f)
       + (SV ? SV.cell(x.state, f.name) : '')
@@ -150,7 +154,7 @@
     panel.querySelectorAll('.mi-table > .mi-row[data-slug]').forEach((row) => {
       const cell = row.querySelector('.mi-want'), slug = row.getAttribute('data-slug');
       if (!cell) return;
-      const room = Math.max(60, (cell.clientWidth - 28) * 0.5);        // a quote is shown when it fits in half the cell; the other half is for "You have"
+      const room = Math.max(60, cell.clientWidth - 150);                // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
       cell.innerHTML = wantCellHtml(w[slug], room);
       const next = row.nextElementSibling, isOpen = openFirm[current] === slug && pairsOf(w[slug]).length > 1;
       if (next && next.classList.contains('mi-open')) next.remove();
@@ -188,7 +192,7 @@
         const r = await fetch('/api/mi-match', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ report: report, extra: (extras[report] || []).map((f) => f.slug) }) }).catch(() => null);
         const j = r && r.ok ? await r.json().catch(() => null) : null;
         if (!j || j.error) break;
-        if (j.busy) { if (++busy > 10) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
+        if (j.busy) { if (++busy > 25) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
         if (j.step) { const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) wantsIn(report); } }
         if (j.done) break;
       }
