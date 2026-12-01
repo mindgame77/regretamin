@@ -12,7 +12,16 @@ import { factsPrompt, factsAsk, readFacts, compareExact, pairPrompt, pairAsk, ap
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const BATCH = 150;
 
+// Found 1 Dec 2026 from the database log: the founder's page was reloaded while a call was waiting for the model, the browser cut the request, the
+// worker was stopped with it, the `finally` below never ran, and the claim stayed for its whole lease (60 s). Every call after that said "busy".
+// So the work now runs under ctx.waitUntil: if the visitor leaves, the call still finishes, saves what the model said and releases its claim.
 export async function onRequestPost(ctx) {
+  const work = run(ctx);
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work.then(() => null, () => null));
+  return work;
+}
+
+async function run(ctx) {
   const env = ctx.env || {};
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);
@@ -35,7 +44,7 @@ export async function onRequestPost(ctx) {
 
   // 1. The facts of this version
   if (st.newest && st.facts_report !== id && st.has_record) {
-    if ((await rpc('mi_claim', { p_report: id, p_kind: 'facts', p_secs: 120 })) !== true) return json({ done: false, busy: true });
+    if ((await rpc('mi_claim', { p_report: id, p_kind: 'facts', p_secs: 90 })) !== true) return json({ done: false, busy: true });
     try {
       const rr = await fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}&select=record:result->>record`, { headers: mine });
       const record = rr.ok ? ((await rr.json())[0] || {}).record : '';
@@ -61,7 +70,7 @@ export async function onRequestPost(ctx) {
   const todo = await rpc('mi_todo', { p_report: id, p_limit: BATCH, p_extra: extra });
   if (!todo) return json({ error: 'not_found' }, 404);
   if (!(todo.lines || []).length) return json({ done: true });
-  if ((await rpc('mi_claim', { p_report: id, p_kind: 'match', p_secs: 60 })) !== true) return json({ done: false, busy: true });
+  if ((await rpc('mi_claim', { p_report: id, p_kind: 'match', p_secs: 45 })) !== true) return json({ done: false, busy: true });
   try {
     const ask = matchAsk(todo.facts, todo.lines);
     const got = await modelCall(env, matchPrompt(), ask, 4000, 25000);

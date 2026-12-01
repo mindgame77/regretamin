@@ -20,6 +20,7 @@ SAVE = os.path.join(MIGS, '20261130220000_my_investors_save.sql')
 FASTER = os.path.join(MIGS, '20261130230000_my_investors_engine_faster.sql')
 NUMS = os.path.join(MIGS, '20261130240000_my_investors_engine_signal_numbers.sql')
 LINESFIX = os.path.join(MIGS, '20261201040000_my_investors_lines_read_only_fix.sql')
+LIVEFIX = os.path.join(MIGS, '20261201070000_my_investors_live_fixes.sql')
 FILT = os.path.join(MIGS, '20261201060000_my_investors_filters_my_firms.sql')
 OLD = {}        # what the engine answered before the speed migration, for the same-answer tests
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
@@ -107,7 +108,7 @@ def db():
     conn.execute(open(TABS).read())
     conn.execute(open(TABS).read())
     conn.execute("insert into auth.users (id) values (%s),(%s)", (OWNER, OTHER))
-    for m in (MATCH, FORGET, SAVE, LINESFIX):
+    for m in (MATCH, FORGET, SAVE, LINESFIX, LIVEFIX):
         conn.execute(open(m).read())
         conn.execute(open(m).read())            # applying twice is harmless
     conn.execute(FIXTURE)
@@ -848,3 +849,46 @@ def test_the_stable_functions_of_mine_do_not_write(db):
         assert not re.search(r'\b(insert\s+into|update\s+\w+\s+set|delete\s+from)\b', body), name + ' writes'
         for v in volatile:
             assert not re.search(r'\b' + re.escape(v.lower()) + r'\s*\(', body), name + ' is STABLE but calls ' + v
+
+
+# ---- safeupdate -----------------------------------------------------------------------------------------------------------------------------
+# The API roles run with safeupdate: a DELETE or UPDATE with no WHERE is refused ("DELETE requires a WHERE clause"). The throwaway test
+# database cannot load that extension, so this is its stand-in: no DELETE or UPDATE statement without a WHERE in any mi_ / _mi_ function.
+def _without_where(body):
+    """The DELETE / UPDATE statements of a function body that have no WHERE. (`do update set` of an upsert is not an UPDATE statement.)"""
+    body = re.sub(r'--[^\n]*', '', body)
+    body = re.sub(r"'(?:[^']|'')*'", "''", body)                                   # string literals
+    bad = []
+    for m in re.finditer(r'(?<!do )\b(delete\s+from\s+[\w."]+|update\s+[\w."]+\s+(?:as\s+)?\w*\s*set\b)', body, re.I):
+        stmt = body[m.start():].split(';', 1)[0]
+        stmt = re.sub(r'\([^()]*\)', '()', stmt)                                  # a where inside a sub-select is not this statement's
+        if not re.search(r'\bwhere\b', stmt, re.I):
+            bad.append(' '.join(body[m.start():m.start() + 60].split()))
+    return bad
+
+
+def test_the_scanner_catches_what_safeupdate_catches():
+    assert _without_where('begin delete from _mi_t; end')
+    assert _without_where('begin update mi_claims set until = now(); end')
+    assert not _without_where("begin delete from _mi_t t where t.grp >= (select 1); update mi_claims set until = now() where kind = 'x'; end")
+    assert not _without_where('insert into a values (1) on conflict (id) do update set n = 1')
+    old = open(MATCH).read()
+    assert _without_where(old[old.index('create or replace function public.mi_todo'):old.index('create or replace function public.mi_apply_matches')]), 'the old mi_todo must be flagged'
+    assert _without_where(old[old.index('create or replace function public.mi_apply_matches'):old.index('create or replace function public.mi_claim')]), 'the old mi_apply_matches must be flagged'
+
+
+def test_no_function_of_mine_has_an_unfiltered_delete_or_update(db):
+    fns = db.execute(r"""select p.proname, pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                           where n.nspname = 'public' and (p.proname like 'mi\_%' or p.proname like '\_mi\_%')""").fetchall()
+    assert len(fns) >= 20
+    for name, d in fns:
+        assert not _without_where(d.split('AS $', 1)[1]), name
+
+
+def test_the_live_fixes_migration_is_the_three_functions_and_nothing_else():
+    sql = open(LIVEFIX).read().lower()
+    assert sql.count('create or replace function') == 3
+    for bad in ('create table', 'alter table', 'drop ', 'truncate', 'insert into mi_claims'):
+        assert bad not in sql, bad
+    assert 'delete from _mi_t;' not in sql and 'delete from _mi_b;' not in sql
+    assert 'stable security definer' in sql                                        # mi_lines
