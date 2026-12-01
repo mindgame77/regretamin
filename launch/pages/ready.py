@@ -25,4 +25,4 @@ def render(c):
 <button type="button" id="rd-signin" data-open="signup" hidden></button></form></section>
 <section class="rd-wait" id="rd-wait" hidden></section>
 <section class="rd-res" id="rd-res" hidden></section>
-</main><script defer src="/ready-report.js?v={_v('ready-report.js')}"></script><script defer src="/ready.js?v={_v('ready.js')}"></script>'''
+</main><script defer src="/ready-report.js?v={_v('ready-report.js')}"></script><script defer src="/ready.js?v={_v('ready.js')}"></script><script defer src="/my-investors-report.js?v={_v('my-investors-report.js')}"></script>'''
