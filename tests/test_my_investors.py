@@ -16,6 +16,7 @@ ENGINE = os.path.join(MIGS, '20261130180000_my_investors_engine.sql')
 TABS = os.path.join(MIGS, '20261130200000_my_investors_tabs.sql')
 MATCH = os.path.join(MIGS, '20261130210000_my_investors_matching.sql')
 FORGET = os.path.join(MIGS, '20261130210100_my_investors_forget.sql')
+SAVE = os.path.join(MIGS, '20261130220000_my_investors_save.sql')
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
@@ -101,7 +102,7 @@ def db():
     conn.execute(open(TABS).read())
     conn.execute(open(TABS).read())
     conn.execute("insert into auth.users (id) values (%s),(%s)", (OWNER, OTHER))
-    for m in (MATCH, FORGET):
+    for m in (MATCH, FORGET, SAVE):
         conn.execute(open(m).read())
         conn.execute(open(m).read())            # applying twice is harmless
     conn.execute(FIXTURE)
@@ -485,7 +486,154 @@ def test_forget_last_paid_report_deletes_the_startup_but_unpaid_does_not_count(d
     assert _q(db, 'select count(*) from mi_facts f join mi_startups s on s.id = f.startup_id where s.user_id = %s', u) == 0
 
 
+# ---- step 4: Save, saved firms off the list, search for any listed firm
+ALL_SLUGS = ['gold-fund', 'gold-announced', 'green-big', 'green-old-fund', 'low-recent', 'old-low', 'old-active', 'says-only', 'backs-rival',
+             'old-idle', 'recent-idle', 'says-idle', 'sector-only', 'says-but-old', 'no-geo', 'london-eu', 'home-only', 'other-sector']
+
+
+def _save(db, uid, report, slug, state):
+    as_user(db, uid)
+    return db.execute('select mi_save(%s,%s,%s)', (report, slug, state)).fetchone()[0]
+
+
+def _saves(db, uid=OWNER, report=REPORT):
+    as_user(db, uid)
+    return db.execute('select mi_saves(%s)', (report,)).fetchone()[0]
+
+
+def _find(db, q, uid=OWNER, report=REPORT):
+    as_user(db, uid)
+    return db.execute('select mi_find(%s,%s)', (report, q)).fetchone()[0]
+
+
+def test_save_migration_is_additive():
+    sql = open(SAVE).read().lower()
+    assert 'skipping' in sql and "_mi_report(p_report)" in sql
+    for bad in ('drop table', 'drop function', 'alter table public.ready', 'alter table public.firm', 'alter table public.mi_startups', 'truncate', 'update public.ready', 'create or replace function public._mi_rows(', 'create or replace function public.mi_list'):
+        assert bad not in sql, bad
+
+
+def test_rows_for_is_the_same_row_as_the_engine(db):
+    res = db.execute('select result from ready_reports where id = %s', (REPORT,)).fetchone()[0]
+    got = db.execute('select _mi_rows_for(_mi_cfg(%s::jsonb), %s)', (json.dumps(res), ALL_SLUGS)).fetchone()[0]
+    assert [f['slug'] for f in got['firms']] == ALL_SLUGS                       # in the order asked
+    as_user(db, OWNER)
+    for f in got['firms']:
+        one = db.execute('select mi_firm(%s, %s)', (REPORT, f['slug'])).fetchone()[0]
+        assert one == f, f['slug']                                              # row for row, light included
+    assert db.execute('select _mi_rows_for(_mi_cfg(%s::jsonb), %s)', (json.dumps(res), ['unlisted', 'nope'])).fetchone()[0]['firms'] == []
+
+
+def test_save_cross_clear_and_the_order_of_answers(db):
+    assert _saves(db)['saves'] == []
+    assert _save(db, OWNER, REPORT, 'green-big', 'saved') == {'slug': 'green-big', 'state': 'saved'}
+    assert _save(db, OWNER, REPORT, 'low-recent', 'crossed')['state'] == 'crossed'
+    assert _save(db, OWNER, REPORT, 'low-recent', 'crossed')['state'] == 'crossed'          # again: still one row
+    assert {x['slug']: x['state'] for x in _saves(db)['saves']} == {'green-big': 'saved', 'low-recent': 'crossed'}
+    assert _save(db, OWNER, REPORT, 'low-recent', 'saved')['state'] == 'saved'               # a cross turns into a save
+    assert _save(db, OWNER, REPORT, 'low-recent', None) == {'slug': 'low-recent', 'state': None}
+    assert [x['slug'] for x in _saves(db)['saves']] == ['green-big']
+    assert _save(db, OWNER, REPORT, 'green-big', 'maybe') == {'error': 'state'}
+    assert _save(db, OWNER, REPORT, 'unlisted', 'saved') == {'error': 'firm'} and _save(db, OWNER, REPORT, 'no-such', 'saved') == {'error': 'firm'}
+    _save(db, OWNER, REPORT, 'green-big', None)
+
+
+def test_saved_firm_off_the_list_comes_with_its_numbers_and_no_light(db):
+    _save(db, OWNER, REPORT, 'green-big', 'saved')                 # on the list: nothing extra
+    _save(db, OWNER, REPORT, 'old-idle', 'saved')                  # off the list: right deal, no deal this year
+    _save(db, OWNER, REPORT, 'no-geo', 'crossed')                  # a cross off the list adds nothing to the list
+    out = _saves(db)
+    assert {x['slug']: x['state'] for x in out['saves']} == {'green-big': 'saved', 'old-idle': 'saved', 'no-geo': 'crossed'}
+    assert [e['slug'] for e in out['extra']] == ['old-idle']
+    e = out['extra'][0]
+    assert e['light'] is None and e['name'] == 'Old Idle' and e['stage5'] == 1 and e['sector5'] == 1 and e['city'] == 'Miami'
+    for s in ('green-big', 'old-idle', 'no-geo'):
+        _save(db, OWNER, REPORT, s, None)
+    assert _saves(db)['extra'] == []
+
+
+def test_saves_belong_to_the_startup_and_survive_a_new_version(db):
+    u = _mk_user(db)
+    v1 = _version(db, u, 'Survive Co', '9 days')
+    _save(db, u, v1, 'green-big', 'saved'); _save(db, u, v1, 'old-idle', 'crossed')
+    v2 = _version(db, u, 'Survive Co', '1 day')
+    assert {x['slug']: x['state'] for x in _saves(db, u, v2)['saves']} == {'green-big': 'saved', 'old-idle': 'crossed'}
+    other = _version(db, u, 'Another Co', '1 day')                    # a different company: its own, empty saves
+    assert _saves(db, u, other)['saves'] == []
+
+
+def test_saves_are_private_and_gated(db):
+    _save(db, OWNER, REPORT, 'green-big', 'saved')
+    assert _saves(db, OTHER) is None and _saves(db, None) is None and _saves(db, report=REPORT_UNPAID) is None
+    assert _save(db, OTHER, REPORT, 'green-big', None) is None and _save(db, None, REPORT, 'x', 'saved') is None
+    assert _save(db, OWNER, REPORT_UNPAID, 'green-big', 'saved') is None
+    assert [x['slug'] for x in _saves(db)['saves']] == ['green-big']            # the other's attempts changed nothing
+    for priv in ('insert', 'update', 'delete'):
+        assert not db.execute("select has_table_privilege('authenticated', 'public.mi_saves', %s)", (priv,)).fetchone()[0]
+    assert not db.execute("select has_table_privilege('anon', 'public.mi_saves', 'select')").fetchone()[0]
+    for fn in ('mi_save(uuid, text, text)', 'mi_saves(uuid)', 'mi_find(uuid, text)'):
+        assert not db.execute("select has_function_privilege('anon', %s, 'execute')", ('public.' + fn,)).fetchone()[0], fn
+        assert db.execute("select has_function_privilege('authenticated', %s, 'execute')", ('public.' + fn,)).fetchone()[0], fn
+    for fn in ('_mi_rows_for(jsonb, text[])', '_mi_startup_read(uuid)'):
+        for role in ('anon', 'authenticated'):
+            assert not db.execute('select has_function_privilege(%s, %s, %s)', (role, 'public.' + fn, 'execute')).fetchone()[0], (fn, role)
+    _save(db, OWNER, REPORT, 'green-big', None)
+
+
+def test_find_any_listed_firm_in_one_call(db):
+    on = {f['slug']: f for f in _find(db, 'green')['firms']}
+    assert on['green-big']['light'] == 'green' and on['green-old-fund']['light'] == 'green'      # on the list: the light
+    off = {f['slug']: f for f in _find(db, 'idle')['firms']}
+    assert set(off) >= {'old-idle', 'recent-idle', 'says-idle'} and all(f['light'] is None for f in off.values() if f['slug'] != 'says-idle')
+    assert off['old-idle']['sector5'] == 1 and off['old-idle']['name'] == 'Old Idle'              # off the list: numbers, no light
+    assert [f['slug'] for f in _find(db, 'GREEN BIG')['firms']] == ['green-big']                  # case does not matter
+    assert {f['slug'] for f in _find(db, 'Gre')['firms']} == {'green-big', 'green-old-fund'}
+    assert _find(db, 'unlisted')['firms'] == [] and _find(db, 'zzzz')['firms'] == []              # an unlisted firm is not found
+    for bad in ('', ' ', 'a', '%', '_', '%%', '\\', 'x' * 61):
+        assert _find(db, bad)['firms'] == [], bad                                                 # no wildcard, nothing short
+    assert len(_find(db, 'o')['firms']) == 0                                                      # one letter: nothing
+    assert _find(db, 'green', uid=OTHER) is None and _find(db, 'green', uid=None) is None and _find(db, 'green', report=REPORT_UNPAID) is None
+
+
+def test_find_returns_at_most_twelve_and_the_name_start_first(db):
+    for i in range(14):
+        db.execute("insert into firm_summary (firm_id, slug, display_name, hq_city, hq_country, region, deals, dated_dates) values (%s,%s,%s,'Austin','US','north_america',0,'{}')", (900 + i, f'bulk-{i}', f'Zed Bulk {i:02d}'))
+    db.execute("insert into firm_summary (firm_id, slug, display_name, hq_city, hq_country, region, deals, dated_dates) values (950,'zed-end','Big Zed','Austin','US','north_america',9,'{}')")
+    got = [f['slug'] for f in _find(db, 'zed')['firms']]
+    assert len(got) == 12 and got[0].startswith('bulk-') and 'zed-end' not in got              # names that start with it first
+    db.execute("delete from firm_summary where firm_id >= 900")
+
+
+def test_account_and_forget_rule_one_remove_the_saves_and_rule_two_keeps_them(db):
+    a, b = _mk_user(db), _mk_user(db)
+    ra, rb = _version(db, a, 'Del Co', '3 days'), _version(db, b, 'Del Co', '3 days')
+    _save(db, a, ra, 'green-big', 'saved'); _save(db, b, rb, 'green-big', 'saved')
+    sa = db.execute('select id from mi_startups where user_id = %s', (a,)).fetchone()[0]
+    sb = db.execute('select id from mi_startups where user_id = %s', (b,)).fetchone()[0]
+    as_user(db, a)
+    db.execute('select mi_apply_facts(%s, %s::jsonb)', (ra, json.dumps([_fact('x', 'You have X', 'quote x')])))
+    ra2 = _version(db, a, 'Del Co', '1 day')                       # a newer version; facts are from ra
+    db.execute('delete from ready_reports where id = %s', (ra,))   # rule 2: facts go, saves stay
+    assert db.execute('select count(*) from mi_saves where startup_id = %s', (sa,)).fetchone()[0] == 1
+    db.execute('delete from ready_reports where id = %s', (ra2,))  # rule 1: the last report, the startup and its saves go
+    assert db.execute('select count(*) from mi_saves where startup_id = %s', (sa,)).fetchone()[0] == 0
+    assert db.execute('select count(*) from mi_saves where startup_id = %s', (sb,)).fetchone()[0] == 1
+    db.execute('delete from auth.users where id = %s', (b,))       # the account: everything follows
+    assert db.execute('select count(*) from mi_saves where startup_id = %s', (sb,)).fetchone()[0] == 0
+
+
 def test_node_facts_tests_pass():
     import subprocess
     r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_mi', 'facts.test.mjs')], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1500:]
+
+
+def test_node_save_tests_pass():
+    import subprocess
+    r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'js', 'my-investors-save.test.mjs')], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1500:]
+
+
+def test_the_private_switch_is_still_the_first_thing_that_runs():
+    js = open(os.path.join(ROOT, 'launch', 'js', 'my-investors.js')).read()
+    assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # step 4 loads nothing without ?mi=1

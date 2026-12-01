@@ -1,7 +1,8 @@
 /* My investors, step 2: folder tabs and the table for one startup on /investors/.
    Rules: claude/my-investors-rules.md. Design: claude/plans/my-investors-design-decisions-2026-11-30.md.
    Data: mi_tabs() (one tab per startup name) and mi_list(report) (the list and its lights), both owner-only and paid-research only.
-   Not in this step: They want / You have, Save, search for firms outside the list, the filters on a startup tab. */
+   Step 4 (Save, search on the tab) lives in my-investors-save.js (the order, the search, the buttons) and my-investors-save.css; this file draws with them.
+   Not in this step: the filters on a startup tab. */
 (function () {
   const list = document.getElementById('firms-list');
   const wrap = list && list.parentNode;
@@ -68,10 +69,11 @@
     return '<span class="frow mi-act"><span class="fact">' + (a ? '<span class="alab ' + a.cls + '">' + esc(a.text) + '</span>' : '') + signals(f) + '</span></span>';
   }
   const num = (n) => (n == null || Number(n) === 0) ? '<span class="mi-zero">0</span>' : esc(Number(n).toLocaleString('en-US'));
-  function rowHtml(f, i) {
+  function rowHtml(x, i) {
+    const f = x.f, SV = window.MiSave;
     const place = [f.city, f.state && f.country === 'US' ? f.state : ''].filter(Boolean).join(', ') || f.country || '';
     // a div, not a link: the question mark inside is a link of its own and links cannot nest
-    return '<div class="mi-row" data-slug="' + esc(f.slug) + '">'
+    return '<div class="mi-row' + (x.state ? ' mi-is-' + x.state : '') + (x.found ? ' mi-found' : '') + '" data-slug="' + esc(f.slug) + '">'
       + '<span class="mi-n">' + (i + 1) + '</span>'
       + '<a class="fnm" href="' + href(f.slug) + '">' + logo(f) + '<b>' + esc(f.name) + '</b></a>'
       + fitCell(f)
@@ -79,13 +81,14 @@
       + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span><span class="mi-c">' + num(f.sector5) + '</span><span class="mi-c">' + num(f.geo5) + '</span>'
       + '<span class="mi-want"></span>'
       + activity(f)
+      + (SV ? SV.cell(x.state, f.name) : '')
       + '</div>';
   }
   const HEAD = [['#', 'mi-n'], ['Investor', ''], ['Fit', 'mi-fit'], ['Based in', ''], ['Stage 2y', 'mi-c'], ['Stage 5y', 'mi-c'], ['Sector 5y', 'mi-c'], ['Geo 5y', 'mi-c'], ['They want / You have', 'mi-want'], ['Activity', 'fact']];
   function headHtml() {
     return '<div class="mi-row mi-h">' + HEAD.map((h) => h[0] === 'Fit'
       ? '<span class="mi-fit"><button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend">Fit</button></span>'
-      : '<span class="' + h[1] + '">' + esc(h[0]) + '</span>').join('') + '</div>';
+      : '<span class="' + h[1] + '">' + esc(h[0]) + '</span>').join('') + (window.MiSave ? '<span class="mi-sv"><span class="mi-vh">Save</span></span>' : '') + '</div>';
   }
 
   // ---- They want / You have (step 3). The lines come from mi_lines(report, slugs); a line's "have" is what the startup's saved facts say.
@@ -120,7 +123,7 @@
   }
   function paintWants() {
     if (!current) return;
-    const data = lists[current], w = wants[current] || {};
+    const w = wants[current] || {};
     panel.querySelectorAll('.mi-table > .mi-row[data-slug]').forEach((row) => {
       const cell = row.querySelector('.mi-want'), slug = row.getAttribute('data-slug');
       if (!cell) return;
@@ -131,14 +134,14 @@
       const btn = cell.querySelector('.mi-more');
       if (btn && isOpen) {
         btn.setAttribute('aria-expanded', 'true'); btn.textContent = btn.textContent + ' ▴';
-        const f = ((data && data.firms) || []).filter((x) => x.slug === slug)[0];
-        row.insertAdjacentHTML('afterend', openHtml(slug, f ? f.name : slug, w[slug]));
+        const nm = row.querySelector('.fnm b');
+        row.insertAdjacentHTML('afterend', openHtml(slug, nm ? nm.textContent : slug, w[slug]));
       } else if (btn) btn.textContent = btn.textContent + ' ▾';
     });
   }
   function loadWants(report) {
     const data = lists[report];
-    const slugs = ((data && data.firms) || []).map((f) => f.slug);
+    const slugs = ((data && data.firms) || []).concat(extras[report] || []).map((f) => f.slug);
     if (demo && window.MI_DEMO) return Promise.resolve((window.MI_DEMO.wants || {})[report] || {});
     if (!slugs.length) return Promise.resolve({});
     return Promise.resolve(sb.rpc('mi_lines', { p_report: report, p_slugs: slugs })).then((r) => {
@@ -157,7 +160,7 @@
       for (let i = 0, busy = 0; i < 80 && current === report; i++) {
         const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
         if (!tok) break;
-        const r = await fetch('/api/mi-match', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ report: report }) }).catch(() => null);
+        const r = await fetch('/api/mi-match', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ report: report, extra: (extras[report] || []).map((f) => f.slug) }) }).catch(() => null);
         const j = r && r.ok ? await r.json().catch(() => null) : null;
         if (!j || j.error) break;
         if (j.busy) { if (++busy > 10) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
@@ -195,6 +198,7 @@
 
   // The count at the top right (the live page's #firms-count) shows the startup's list while a startup tab is open, and the live number again on All investors.
   const countEl = document.getElementById('firms-count');
+  const qin = document.getElementById('firms-q');          // the live search box: on a startup tab it searches the startup's list
   let liveCount = null, mine = '', watching = null;
   function paintCount(n) {
     if (!countEl) return;
@@ -214,6 +218,16 @@
   }
   let tabs = [], current = null;
   const lists = {};
+  // ---- Save and search on the tab (step 4). saves: report -> [{slug, state}]; extras: report -> rows of saved firms that are not on the list;
+  // found: report -> { folded term: rows from mi_find }.
+  const saves = {}, extras = {}, found = {};
+  let term = '', seq = 0;
+  function view(report) {
+    const data = lists[report], SV = window.MiSave, firms = (data && Array.isArray(data.firms)) ? data.firms : [];
+    if (!SV) return firms.map((f) => ({ f: f, state: '' }));
+    const ord = SV.order(firms, extras[report] || [], saves[report] || []);
+    return term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
+  }
   function closeLegend() {
     const lg = document.getElementById('mi-legend'), b = document.getElementById('mi-fitbtn');
     if (lg) lg.hidden = true;
@@ -224,8 +238,8 @@
     tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('');
   }
   function drawTable(data) {
-    const rows = (data && Array.isArray(data.firms)) ? data.firms : [];
-    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">No investors on this list.</p>') + '</div>' + legendHtml();
+    const rows = view(current);
+    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">' + (term ? 'No firm by that name.' : 'No investors on this list.') + '</p>') + '</div>' + legendHtml();
     paintCount(rows.length);
     paintWants();
   }
@@ -241,9 +255,11 @@
     drawTabs();
     if (!current) { paintCount(null); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } return; }
     try { history.replaceState(null, '', '#startup=' + encodeURIComponent(current)); } catch (e) { /* ignore */ }
+    term = qin ? qin.value.trim() : '';
     if (lists[current]) { drawTable(lists[current]); loadAndRun(report); return; }
     panel.innerHTML = '<p class="hint">Loading your list</p>';
-    load(current).then((data) => {
+    Promise.all([load(current), loadSaves(report)]).then((got) => {
+      const data = got[0];
       if (current !== report) return;
       if (data) lists[report] = data;
       if (data) { drawTable(data); loadAndRun(report); } else panel.innerHTML = '<p class="hint">We could not open this list. Try again in a moment.</p>';
@@ -280,6 +296,63 @@
     if (demo && window.MI_DEMO) return Promise.resolve(window.MI_DEMO.lists[report] || null);
     return Promise.resolve(sb.rpc('mi_list', { p_report: report })).then((r) => (r && !r.error && r.data) ? r.data : null).catch(() => null);
   }
+  function loadSaves(report) {
+    if (demo && window.MI_DEMO) { const d = (window.MI_DEMO.saves || {})[report] || { saves: [], extra: [] }; saves[report] = d.saves.map((x) => ({ slug: x.slug, state: x.state })); extras[report] = d.extra.slice(); return Promise.resolve(); }
+    if (!window.MiSave) return Promise.resolve();
+    return Promise.resolve(sb.rpc('mi_saves', { p_report: report })).then((r) => {
+      const d = r && !r.error && r.data;
+      saves[report] = d && Array.isArray(d.saves) ? d.saves : []; extras[report] = d && Array.isArray(d.extra) ? d.extra : [];
+    }).catch(() => { saves[report] = saves[report] || []; extras[report] = extras[report] || []; });
+  }
+  // Pressing the bookmark or the cross: the row moves at once, the server is told, and a refusal puts it back.
+  let chain = Promise.resolve();
+  function setSave(slug, act, btn) {
+    const SV = window.MiSave, report = current, list = saves[report] || [], was = (list.filter((x) => x.slug === slug)[0] || {}).state || '';
+    const now = SV.next(was, act);
+    const x = view(report).filter((v) => v.f.slug === slug)[0];
+    saves[report] = SV.apply(list, slug, now);
+    if (x && !(lists[report].firms || []).some((f) => f.slug === slug)) {          // a firm outside the list: it joins when saved, leaves the list when not
+      extras[report] = (extras[report] || []).filter((f) => f.slug !== slug);
+      if (now === 'saved') extras[report].push(x.f);
+    }
+    drawTable(lists[report]);
+    const again = panel.querySelector('.mi-row[data-slug="' + (window.CSS && CSS.escape ? CSS.escape(slug) : slug) + '"] ' + (act === 'saved' ? '.mi-bm' : '.mi-xx'));
+    if (again && btn) again.focus();
+    if (demo || !sb) return;
+    chain = chain.then(() => Promise.resolve(sb.rpc('mi_save', { p_report: report, p_slug: slug, p_state: now })).then((r) => {
+      if (r && !r.error && r.data && !r.data.error) return;
+      saves[report] = SV.apply(saves[report] || [], slug, was || null);                 // the server said no: back to how it was
+      if (current === report) drawTable(lists[report]);
+    }).catch(() => { saves[report] = SV.apply(saves[report] || [], slug, was || null); if (current === report) drawTable(lists[report]); }));
+  }
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.mi-bm, .mi-xx');
+    if (!b || !window.MiSave || !current) return;
+    const row = b.closest('.mi-row'), slug = row && row.getAttribute('data-slug');
+    if (slug) setSave(slug, b.getAttribute('data-act'), b);
+  });
+  // Search on a startup tab: the rows of the tab at once, and the firms outside it from one call (mi_find) after a short pause.
+  let ft = 0;
+  if (qin) qin.addEventListener('input', () => {
+    if (!current) return;
+    term = qin.value.trim();
+    drawTable(lists[current]);
+    clearTimeout(ft);
+    const SV = window.MiSave, key = SV ? SV.fold(term) : '', report = current;
+    if (!SV || key.length < 2 || (found[report] || {})[key]) return;
+    const mine = ++seq;
+    ft = setTimeout(() => {
+      const ask = demo && window.MI_DEMO ? Promise.resolve({ data: { firms: (window.MI_DEMO.find || (() => []))(term) } }) : Promise.resolve(sb.rpc('mi_find', { p_report: report, p_q: term }));
+      ask.then((r) => {
+        found[report] = found[report] || {};
+        found[report][key] = r && !r.error && r.data && Array.isArray(r.data.firms) ? r.data.firms : [];
+        if (current === report && mine === seq) drawTable(lists[report]);
+      }).catch(() => {});
+    }, demo ? 0 : 250);
+  });
+  // The live "Clear all" empties the search box without an input event: the tab's search follows it.
+  const clr = document.getElementById('firms-clear');
+  if (clr) clr.addEventListener('click', () => setTimeout(() => { if (current) { term = ''; drawTable(lists[current]); } }, 0));
   function start(t) {
     tabs = Array.isArray(t) ? t.filter((x) => x && x.report && x.name) : [];
     if (!tabs.length) return;                      // no paid research: the page stays as it is
@@ -290,16 +363,19 @@
     if (want && firm) openFirm[want] = decodeURIComponent(firm);   // from a report's "+N more": that firm's row opens
     show(want && tabs.some((x) => x.report === want) ? want : null);
   }
+  // Step 4's own files (the order, the search, the buttons, their styles). If they do not load, the table is step 3's: no Save column.
+  const ver = (document.querySelector('script[src*="my-investors.js"]') || { src: '' }).src.split('v=')[1] || '';
+  const loadJs = (src) => new Promise((ok) => { const e = document.createElement('script'); e.src = src; e.onload = () => ok(true); e.onerror = () => ok(false); document.head.appendChild(e); });
+  const saveCss = document.createElement('link'); saveCss.rel = 'stylesheet'; saveCss.href = ROOT + 'my-investors-save.css?v=' + ver; document.head.appendChild(saveCss);
+  const saveJs = loadJs(ROOT + 'my-investors-save.js?v=' + ver);
   if (demo) {
-    const s = document.createElement('script');
-    s.src = ROOT + 'my-investors-demo.js'; s.onload = () => { if (window.MI_DEMO) start(window.MI_DEMO.tabs); };
-    document.head.appendChild(s);                  // exists only in preview builds; a 404 here changes nothing
+    saveJs.then(() => loadJs(ROOT + 'my-investors-demo.js')).then(() => { if (window.MI_DEMO) start(window.MI_DEMO.tabs); });   // the demo file exists only in preview builds; a 404 here changes nothing
     return;
   }
   if (!(C.url && C.key && window.supabase)) return;
   sb = window.supabase.createClient(C.url, C.key);
   Promise.resolve(sb.auth.getSession()).then((r) => {
     if (!(r && r.data && r.data.session)) return null;
-    return sb.rpc('mi_tabs');
+    return Promise.all([sb.rpc('mi_tabs'), saveJs]).then((a) => a[0]);
   }).then((r) => { if (r && !r.error) start(r.data); }).catch(() => {});
 })();
