@@ -52,7 +52,7 @@
   const SIGNALS = [
     ['up', '\uD83D\uDE80', 'Speeding up', 'At least 10 more deals in the last 12 months than in the 12 months before.'],
     ['down', '\uD83D\uDCC9', 'Slowing down', 'At least 10 fewer deals in the last 12 months than in the 12 months before.'],
-    ['top', '', 'Top 100', 'On the Regretamin Top Firms list for the year.'],
+    ['top', '\uD83D\uDCAF', 'Top 100', 'On the Regretamin Top Firms list for the year.'],
     ['chain', '\uD83D\uDD17', 'Top firms follow it', 'Five or more top-100 firms invested after it, at least twice each.'],
     ['lead', '\uD83C\uDFC6', 'Leads rounds', 'Led at least half of its deals in the last 12 months (10 deals or more).'],
     ['spec', '\uD83C\uDFAF', 'Specialist', 'More than half of its deals are in one sector.'],
@@ -60,8 +60,14 @@
   ];
   function signals(f) {
     const have = Array.isArray(f.signals) ? f.signals : [];
-    return SIGNALS.filter((g) => have.indexOf(g[0]) !== -1).map((g) => '<span class="fsigw" role="img" aria-label="' + esc(g[2]) + '" title="' + esc(g[2] + '. ' + g[3]) + '">'
-      + (g[1] ? '<span class="fsig" aria-hidden="true">' + g[1] + '</span>' : '<span class="fsig f100" aria-hidden="true">100</span>') + '</span>').join('');
+    return SIGNALS.filter((g) => have.indexOf(g[0]) !== -1).map((g) => {
+      // the live list's own tips (firms.js signalsHtml), with this firm's numbers where it has them
+      let tip = g[2] + '. ' + g[3];
+      if ((g[0] === 'up' || g[0] === 'down') && f.deals_now != null) tip = g[2] + ': ' + f.deals_now + ' deals in the last 12 months, ' + f.deals_prev + ' in the 12 before.';
+      if (g[0] === 'lead' && f.deals_now != null) tip = g[2] + ': led ' + f.led_now + ' of its ' + f.deals_now + ' deals in the last 12 months.';
+      return '<span class="fsigw" role="img" aria-label="' + esc(g[2]) + '" title="' + esc(tip) + '">'
+        + (g[1] ? '<span class="fsig" aria-hidden="true">' + g[1] + '</span>' : '<span class="fsig f100" aria-hidden="true">100</span>') + '</span>';
+    }).join('');
   }
   function activity(f) {
     const rule = window.RegretActivity;
@@ -84,11 +90,18 @@
       + (SV ? SV.cell(x.state, f.name) : '')
       + '</div>';
   }
-  const HEAD = [['#', 'mi-n'], ['Investor', ''], ['Fit', 'mi-fit'], ['Based in', ''], ['Stage 2y', 'mi-c'], ['Stage 5y', 'mi-c'], ['Sector 5y', 'mi-c'], ['Geo 5y', 'mi-c'], ['They want / You have', 'mi-want'], ['Activity', 'fact']];
+  // [label, cell class, sort key]; no key = not sortable (the number, Fit and Save)
+  const HEAD = [['#', 'mi-n', ''], ['Investor', '', 'name'], ['Fit', 'mi-fit', ''], ['Based in', '', 'place'], ['Stage 2y', 'mi-c', 'stage2'], ['Stage 5y', 'mi-c', 'stage5'], ['Sector 5y', 'mi-c', 'sector5'], ['Geo 5y', 'mi-c', 'geo5'], ['They want / You have', 'mi-want', 'want'], ['Activity', 'fact', 'activity']];
+  const sorts = {};                                   // report -> { key, asc } or nothing: the engine's order
   function headHtml() {
-    return '<div class="mi-row mi-h">' + HEAD.map((h) => h[0] === 'Fit'
-      ? '<span class="mi-fit"><button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend">Fit</button></span>'
-      : '<span class="' + h[1] + '">' + esc(h[0]) + '</span>').join('') + (window.MiSave ? '<span class="mi-sv"><span class="mi-vh">Save</span></span>' : '') + '</div>';
+    const SV = window.MiSave, cur = sorts[current];
+    return '<div class="mi-row mi-h">' + HEAD.map((h) => {
+      if (h[0] === 'Fit') return '<span class="mi-fit"><button type="button" class="mi-fitbtn" id="mi-fitbtn" aria-expanded="false" aria-haspopup="dialog" aria-controls="mi-legend">Fit</button></span>';
+      if (!h[2] || !SV) return '<span class="' + h[1] + '">' + esc(h[0]) + '</span>';
+      const on = cur && cur.key === h[2];
+      return '<span class="' + h[1] + '"><button type="button" class="mi-sort' + (on ? ' sorted' : '') + '" data-sort="' + h[2] + '" aria-sort="' + (on ? (cur.asc ? 'ascending' : 'descending') : 'none') + '">'
+        + esc(h[0]) + (on ? '<span class="arrow">' + (cur.asc ? '\u2191' : '\u2193') + '</span>' : '') + '</button></span>';
+    }).join('') + (window.MiSave ? '<span class="mi-sv"><span class="mi-vh">Save</span></span>' : '') + '</div>';
   }
 
   // ---- They want / You have (step 3). The lines come from mi_lines(report, slugs); a line's "have" is what the startup's saved facts say.
@@ -139,6 +152,8 @@
       } else if (btn) btn.textContent = btn.textContent + ' ▾';
     });
   }
+  // New want lines arrived: the cells fill; when the table is sorted by that column the rows move too.
+  function wantsIn(report) { if (sorts[report] && sorts[report].key === 'want') drawTable(lists[report]); else paintWants(); }
   function loadWants(report) {
     const data = lists[report];
     const slugs = ((data && data.firms) || []).concat(extras[report] || []).map((f) => f.slug);
@@ -164,7 +179,7 @@
         const j = r && r.ok ? await r.json().catch(() => null) : null;
         if (!j || j.error) break;
         if (j.busy) { if (++busy > 10) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
-        if (j.step) { const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) paintWants(); } }
+        if (j.step) { const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) wantsIn(report); } }
         if (j.done) break;
       }
     } finally { running[report] = false; }
@@ -226,7 +241,11 @@
     const data = lists[report], SV = window.MiSave, firms = (data && Array.isArray(data.firms)) ? data.firms : [];
     if (!SV) return firms.map((f) => ({ f: f, state: '' }));
     const ord = SV.order(firms, extras[report] || [], saves[report] || []);
-    return term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
+    const rows = term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
+    return SV.sortRows(rows, sorts[report], {
+      activity: (f) => { const r = window.RegretActivity, a = r && f.activity ? r.fromText(f.activity) : null; return a ? a.rank : null; },
+      want: (f) => pairsOf((wants[report] || {})[f.slug]).length
+    });
   }
   function closeLegend() {
     const lg = document.getElementById('mi-legend'), b = document.getElementById('mi-fitbtn');
@@ -267,13 +286,24 @@
   }
   function loadAndRun(report) {
     loadWants(report).then((w) => {
-      if (w) { delete w.__pending; wants[report] = w; if (current === report) paintWants(); }
+      if (w) { delete w.__pending; wants[report] = w; if (current === report) wantsIn(report); }
       runMatch(report);
     });
   }
   tabsEl.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.mi-tab');
     if (b) show(b.getAttribute('data-r'));
+  });
+  // A header: sort by it, again to flip, once more to go back to the engine's order. Focus stays on the header.
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.mi-sort');
+    if (!b || !current || !window.MiSave) return;
+    const key = b.getAttribute('data-sort'), n = window.MiSave.nextSort(sorts[current], key);
+    if (n) sorts[current] = n; else delete sorts[current];
+    openFirm[current] = null;
+    drawTable(lists[current]);
+    const again = panel.querySelector('.mi-sort[data-sort="' + key + '"]');
+    if (again) again.focus();
   });
   panel.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('#mi-fitbtn');

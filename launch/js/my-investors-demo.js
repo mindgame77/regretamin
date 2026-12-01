@@ -371,3 +371,14 @@ window.MI_DEMO.saves = {
   const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   window.MI_DEMO.find = (t) => all.filter((f) => fold(f.name).indexOf(fold(t)) !== -1).slice(0, 12);
 })();
+
+// Step 5 demo: the three signal numbers the engine now sends (invented), so the hover text shows the firm's own numbers. A firm with no numbers shows the plain text.
+(function () {
+  let i = 0;
+  Object.keys(window.MI_DEMO.lists).forEach((r) => (window.MI_DEMO.lists[r].firms || []).forEach((f) => {
+    if (!(f.signals || []).length) return;
+    i++;
+    if (i % 3 === 0) return;                       // every third one has no numbers (no row in the signals table)
+    f.deals_now = 10 + i * 4; f.deals_prev = 2 + i; f.led_now = 3 + i * 2;
+  }));
+})();

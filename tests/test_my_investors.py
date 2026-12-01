@@ -18,6 +18,7 @@ MATCH = os.path.join(MIGS, '20261130210000_my_investors_matching.sql')
 FORGET = os.path.join(MIGS, '20261130210100_my_investors_forget.sql')
 SAVE = os.path.join(MIGS, '20261130220000_my_investors_save.sql')
 FASTER = os.path.join(MIGS, '20261130230000_my_investors_engine_faster.sql')
+NUMS = os.path.join(MIGS, '20261130240000_my_investors_engine_signal_numbers.sql')
 OLD = {}        # what the engine answered before the speed migration, for the same-answer tests
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
@@ -122,6 +123,8 @@ def db():
                      conn.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0])
     conn.execute(open(FASTER).read())
     conn.execute(open(FASTER).read())           # applying twice is harmless
+    conn.execute(open(NUMS).read())
+    conn.execute(open(NUMS).read())             # applying twice is harmless
     yield conn
     conn.close()
     with psycopg.connect(DSN, autocommit=True) as c:
@@ -650,13 +653,23 @@ def test_the_private_switch_is_still_the_first_thing_that_runs():
     assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # step 4 loads nothing without ?mi=1
 
 
+def _plain(j):
+    """The answer without the three signal numbers the last migration added to each firm."""
+    j = json.loads(json.dumps(j))
+    for f in j.get('firms', []):
+        for k in ('deals_now', 'deals_prev', 'led_now'):
+            assert k in f, k
+            f.pop(k)
+    return j
+
+
 def test_the_speed_migration_gives_the_same_answers(db):
     """Same firms, same lights, same numbers, same order, before and after, for every listed firm, for four countries (one has none)."""
     for ctry, (cfg, slugs, lst, one, rf, rf3) in OLD.items():
-        assert db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0] == lst, ctry
-        assert [db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0] for sl in slugs] == one, ctry
-        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0] == rf, ctry
-        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0] == rf3, ctry
+        assert _plain(db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0]) == lst, ctry
+        assert [_plain(db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0]) for sl in slugs] == one, ctry
+        assert _plain(db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0]) == rf, ctry
+        assert _plain(db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0]) == rf3, ctry
     assert any(len(o[2]['firms']) > 0 for o in OLD.values())     # the check is not empty
 
 
@@ -667,3 +680,25 @@ def test_the_speed_migration_replaces_two_functions_and_nothing_else():
         assert bad not in sql, bad
     assert 'gc as (' in sql and '_mi_in_geo(prm.c, q.x)' in sql
     assert '_mi_in_geo(prm.c, s.st_country)' not in sql          # no per-row call any more
+
+
+def test_each_firm_carries_the_numbers_of_its_signals(db):
+    """deals_now, deals_prev and led_now are v2_firm_signals' own numbers (what the live list sends); null for a firm with no row."""
+    cfg = OLD['US'][0]
+    db.execute('update v2_firm_signals set deals_now = 14, deals_prev = 3, led_now = 9 where firm_id = 101')
+    firms = {f['slug']: f for f in db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0]['firms']}
+    one = db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, next(iter(firms)))).fetchone()[0]['firms'][0]
+    assert {'deals_now', 'deals_prev', 'led_now'} <= set(one)
+    rows = db.execute('select fs.slug, g.deals_now, g.deals_prev, g.led_now from firm_summary fs left join v2_firm_signals g on g.firm_id = fs.firm_id where fs.listed').fetchall()
+    both = db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, [r[0] for r in rows])).fetchone()[0]['firms']
+    got = {f['slug']: (f['deals_now'], f['deals_prev'], f['led_now']) for f in both}
+    for slug, a, b, c in rows:
+        assert got[slug] == (a, b, c), slug
+    assert any(v[0] is not None for v in got.values()) and any(v[0] is None for v in got.values())
+
+
+def test_the_numbers_migration_adds_keys_and_nothing_else():
+    sql = open(NUMS).read().lower()
+    assert sql.count('create or replace function') == 2
+    for bad in ('create table', 'alter table', 'insert into', 'update ', 'delete from', 'drop ', 'grant ', 'revoke '):
+        assert bad not in sql, bad
