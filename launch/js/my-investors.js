@@ -12,8 +12,8 @@
   const ROOT = window.REGRET_ROOT || '';
   const q = new URLSearchParams(location.search);
   const demo = q.get('mi-demo') === '1';
-  // PRIVATE TEST SWITCH, until launch: the startup tabs exist only when the address has ?mi=1. One constant; remove it (the next line and the line after) at launch.
-  const MI_PRIVATE_SWITCH = true;
+  // Live since 1 Dec 2026. The switch stays as the one way to take the tabs back to private (?mi=1 only): set it to true.
+  const MI_PRIVATE_SWITCH = false;
   if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;   // nothing below runs: no DOM, no stylesheet, no request; the page is the live page
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

@@ -2,7 +2,7 @@
    "They want / You have" as the Investors page tab). Frame: MI3-report-firms-list. Rules: claude/my-investors-rules.md.
    Its own file: launch/js/ready-report.js and launch/js/ready.js are not changed. This file waits for the report to be drawn,
    asks mi_list(report), and only if the answer is a list (owner + paid research) puts the section into #firms.
-   Without the paid research, or without ?mi=1, nothing here runs and the report is as it was.
+   Without the paid research nothing here changes the report.
    Rows do not open. "+N more" and "See all" leave the report for /investors/ with the startup's tab selected. */
 (function (root) {
   'use strict';
@@ -41,7 +41,7 @@
   const safe = (u) => (/^https?:\/\//i.test(String(u || '')) ? u : '');
   // The Investors page, with this startup's tab selected (and the row open for "+N more").
   function link(base, report, slug) {
-    const p = ['mi=1']; if (base.demo) p.push('mi-demo=1');
+    const p = []; if (base.demo) p.push('mi-demo=1');
     p.push('startup=' + encodeURIComponent(report)); if (slug) p.push('firm=' + encodeURIComponent(slug));
     return '/investors/?' + p.join('&');
   }
@@ -82,8 +82,8 @@
 
   // ---- page part: browser only
   const q = new URLSearchParams(location.search);
-  // PRIVATE TEST SWITCH, until launch: same as the Investors page. Read once, now: the report page rewrites its own address later.
-  const MI_PRIVATE_SWITCH = true;
+  // Live since 1 Dec 2026. Same switch as the Investors page: true takes the section back to private (?mi=1 only). Read once, now: the report page rewrites its own address later.
+  const MI_PRIVATE_SWITCH = false;
   if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;   // nothing below runs: no stylesheet, no request, no change to the page
   const ROOT = root.REGRET_ROOT || '', C = root.REGRET || {}, demo = q.get('mi-demo') === '1';
   const reportAt = q.get('report') || '';
