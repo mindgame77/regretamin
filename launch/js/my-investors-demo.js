@@ -29,7 +29,11 @@ window.MI_DEMO = {
      "geo5": 18,
      "says_url": null,
      "activity": "Active",
-     "signals": ["fund", "top", "lead"]
+     "signals": [
+      "fund",
+      "top",
+      "lead"
+     ]
     },
     {
      "slug": "demo-gold-2",
@@ -59,7 +63,10 @@ window.MI_DEMO = {
      "geo5": 16,
      "says_url": null,
      "activity": "Active",
-     "signals": ["up", "spec"]
+     "signals": [
+      "up",
+      "spec"
+     ]
     },
     {
      "slug": "demo-green-2",
@@ -200,6 +207,139 @@ window.MI_DEMO = {
      "says_url": null,
      "activity": "Low activity",
      "signals": []
+    }
+   ]
+  }
+ },
+ "wants": {
+  "demo-report-a": {
+   "demo-gold": [
+    {
+     "id": 1,
+     "quote": "We look for teams who have already sold to a customer and watched it renew",
+     "summary": "Wants teams with a paying, renewing customer",
+     "who": "Pat Example",
+     "year": 2025,
+     "src": "https://example.test/pod-1",
+     "type": "Podcast",
+     "have": [
+      "40 customers, 9 renewed"
+     ]
+    },
+    {
+     "id": 2,
+     "quote": "Founders who built the thing themselves",
+     "summary": "Wants technical founders",
+     "who": "Pat Example",
+     "year": 2024,
+     "src": "https://example.test/news-2",
+     "type": "News",
+     "have": [
+      "First version written by the founders"
+     ]
+    },
+    {
+     "id": 3,
+     "quote": "Early revenue, even small",
+     "summary": "Wants early revenue",
+     "who": "Pat Example",
+     "year": null,
+     "src": "https://example.test/site-3",
+     "type": "Firm website",
+     "have": [
+      "12K a month in revenue"
+     ]
+    },
+    {
+     "id": 4,
+     "quote": "We do not back hardware",
+     "summary": "Does not back hardware",
+     "who": "Pat Example",
+     "year": 2023,
+     "src": "https://example.test/site-4",
+     "type": "Firm website",
+     "have": null
+    }
+   ],
+   "demo-gold-2": [
+    {
+     "id": 5,
+     "quote": "Revenue before the seed round",
+     "summary": "Wants revenue before seed",
+     "who": "Sam Sample",
+     "year": 2025,
+     "src": "https://example.test/n-5",
+     "type": "News",
+     "have": [
+      "12K a month in revenue"
+     ]
+    }
+   ],
+   "demo-green": [
+    {
+     "id": 6,
+     "quote": null,
+     "summary": "Likes founders with deep domain experience",
+     "who": "Sam Sample",
+     "year": 2024,
+     "src": "https://example.test/n-6",
+     "type": "News",
+     "have": [
+      "Nine years in the field"
+     ]
+    }
+   ],
+   "demo-green-2": [
+    {
+     "id": 7,
+     "quote": "Ready to lead a first cheque",
+     "summary": "Ready to lead first cheques",
+     "who": "Alex Demo",
+     "year": 2025,
+     "src": "https://example.test/n-7",
+     "type": "News",
+     "have": null
+    }
+   ],
+   "demo-blue": [
+    {
+     "id": 8,
+     "quote": null,
+     "summary": "Backs climate and energy teams",
+     "who": "Alex Demo",
+     "year": null,
+     "src": "https://example.test/n-8",
+     "type": "Firm website",
+     "have": null
+    }
+   ],
+   "demo-q": [],
+   "demo-red": [
+    {
+     "id": 9,
+     "quote": "We invest in the future of work",
+     "summary": "Invests in the future of work",
+     "who": "Pat Example",
+     "year": 2024,
+     "src": "https://example.test/n-9",
+     "type": "News",
+     "have": null
+    }
+   ]
+  },
+  "demo-report-b": {
+   "demo-eu-1": [
+    {
+     "id": 10,
+     "quote": "Two founders, one technical",
+     "summary": "Wants a technical co-founder",
+     "who": "Eu Example",
+     "year": 2025,
+     "src": "https://example.test/e-1",
+     "type": "Podcast",
+     "have": [
+      "Two founders, one technical"
+     ]
     }
    ]
   }
