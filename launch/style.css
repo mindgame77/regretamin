@@ -198,6 +198,7 @@ body.ppopen{overflow:hidden}
 .ipi:hover{color:var(--ink2)}.ipi:focus-visible{outline:2px solid var(--vio);outline-offset:2px;border-radius:2px}
 .ipi svg{width:12px;height:12px;display:block}
 .ipq{margin:8px 0 0;font-weight:400;font-size:15px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.ipr > .ipq:first-child { margin-top: 0; }
 .iprs .ash{margin-top:2px}
 .it{border-top:1px solid var(--line);padding:12px 0;line-height:1.45;font-size:15px;color:var(--ink2)}.it b{color:var(--ink)}.it.act{background:#FFF6F4;border-left:3px solid #C4281C;padding-left:12px;border-radius:0 8px 8px 0}.it .pill{font-size:12.5px;padding:3px 10px;margin-right:8px}
 .kvs{margin-top:10px}.kv{display:grid;grid-template-columns:200px 1fr;gap:16px;border-top:1px solid var(--line);padding:11px 0;font-size:15px}.kv .k{color:var(--mute)}

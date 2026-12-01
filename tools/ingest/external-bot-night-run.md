@@ -46,7 +46,7 @@ Do not send `v2_lp_commitments` or `v2_news_items`.
 
 Each fact is `{firm_id, box, table, fact:{source_url, source_level, source_date, source_type, ...}}`. The other fact fields are the columns for that table in section F.
 
-A new row stays hidden until the Checker passes it. Do not send display name, page slug, firm status, or founder feedback. One example for each door that was closed. The investor quote is an exact excerpt, 150 characters or less.
+A new row stays hidden until the Checker passes it. Do not send display name, page slug, firm status, or founder feedback. One example for each door that was closed. Investor quotes (`v2_investor_principles`): 15 words or less = exact word-for-word quote (`quote`); over 15 words = summary 7 words max (`summary`). Real investment criteria only, prefer interviews, verified on the live `source_url`. Keep any real statement telling founders how the firm thinks, invests, or works with founders (philosophy, culture, stage/sector focus, check size, team values); skip/archive as weak only pure filler slogans, single-company deal blurbs, general macro commentary, or personal bios with nothing about founders or investing.
 
 ```json
 {"firm_id":41,"box":"F5","table":"v2_investor_principles","fact":{"investor_name":"Example Person","investor_title":"General Partner","summary":"Looks for founders who know the customer.","quote":"We back founders who know the customer.","published_at":"2026-01-15","source_url":"https://example.com/quote","source_level":"2","source_date":"2026-11-01","source_type":"Firm website"}}

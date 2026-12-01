@@ -1050,7 +1050,9 @@
     const quote = investorQuote(x.quote);
     const name = String(x.investor_name == null ? '' : x.investor_name).trim();
     const url = safeUrl(x.source_url);
-    if (!summary || !quote || !name || summary === quote || !url || !/^https:\/\//i.test(url)) return null;
+    if (!name || !url || !/^https:\/\//i.test(url)) return null;
+    if (!summary && !quote) return null;
+    if (summary && quote && summary === quote) return null;
     return {
       investor_name: name,
       investor_title: String(x.investor_title == null ? '' : x.investor_title).trim(),
@@ -1068,9 +1070,18 @@
     const year = investorYear(x.published_at);
     const who = [x.investor_name, x.investor_title, year].filter(Boolean).join(' · ');
     const icon = '<a class="ipi" href="' + esc(x.source_url) + '" target="_blank" rel="noopener" aria-label="' + esc(IV.source || 'Source') + '"><svg viewBox="0 0 256 256" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="' + LINK_SIMPLE + '"/></svg></a>';
-    const quote = open ? '<p class="ipq">“' + esc(x.quote) + '”</p>' : '';
+    const summary = x.summary
+      ? '<p class="ips"><span class="iplab">' + esc(IV.summary || 'Summary:') + '</span> ' + esc(x.summary) + '</p>'
+      : '';
+    const quote = (x.quote && (open || !x.summary))
+      ? '<p class="ipq">“' + esc(x.quote) + '”</p>'
+      : '';
     const band = (Number(i) % 2 === 0) ? ' ipr-a' : ' ipr-b';
-    return '<div class="ipr' + band + '"><p class="ips"><span class="iplab">' + esc(IV.summary || 'Summary:') + '</span> ' + esc(x.summary) + '</p><p class="ipa"><span class="ipwho">' + esc(who) + '</span>' + icon + '</p>' + quote + '</div>';
+    const attr = '<p class="ipa"><span class="ipwho">' + esc(who) + '</span>' + icon + '</p>';
+    // Quote-only: quote above attribution on the card and in Show all. Both-filled and
+    // summary-only keep summary + attribution, with the quote only in Show all when both are filled.
+    if (!x.summary && x.quote) return '<div class="ipr' + band + '">' + quote + attr + '</div>';
+    return '<div class="ipr' + band + '">' + summary + attr + quote + '</div>';
   }
   function investorTitle() {
     const s = (CFG.sections.list || []).find(x => x.key === 'investors');

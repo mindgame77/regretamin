@@ -109,7 +109,7 @@ test('no rows: no section, chip, or nav entry', () => {
   for (const items of [
     undefined,
     [],
-    [row(1, { summary: '   ', quote: 'A real quote that is not empty.' })],
+    [row(1, { summary: '   ', quote: '   ' })],
     [row(1, { quote: 'Summary line 1 stays a takeaway.' })],
     [row(1, { source_url: 'http://a16z.com/not-https' })],
     [row(1, { source_url: 'notaurl' })],
@@ -152,5 +152,92 @@ test('attribution can wrap and nothing in the row is cropped', () => {
   assert.match(css, /\.ipq\{[^}]*overflow-wrap:anywhere/);
   assert.match(css, /\.iplab\{[^}]*text-transform:uppercase[^}]*color:var\(--mute\)/);
   assert.match(css, /\.ipi svg\{width:12px;height:12px/);
+  assert.match(css, /\.ipr\s*>\s*\.ipq:first-child\s*\{\s*margin-top:\s*0/);
   assert.doesNotMatch(css, /\.ips\{[^}]*line-clamp|\.ipq\{[^}]*line-clamp|\.ipr\{[^}]*overflow:hidden|\.ipr\{[^}]*cursor:pointer/);
+});
+
+test('both-filled rows: summary on the card, summary plus one quote in Show all', () => {
+  const { pageHtml, open } = quotesInPopup([row(1)]);
+  assert.equal(count(pageHtml, 'class="ipr '), 1);
+  assert.equal(count(pageHtml, 'class="ips"'), 1);
+  assert.equal(count(pageHtml, 'class="ipq"'), 0);
+  assert.match(pageHtml, /<span class="iplab">Summary:<\/span> Summary line 1 stays a takeaway\./);
+  assert.match(pageHtml, /Investor 1 · General Partner · 2016/);
+  assert.doesNotMatch(pageHtml, /Exact quote body 1/);
+  const pageParts = pageHtml.split('class="ipr ').slice(1);
+  assert.match(pageParts[0], /class="ips"[\s\S]*class="ipa"/);
+  assert.doesNotMatch(pageParts[0], /class="ipq"/);
+
+  assert.equal(count(open, 'class=\"ipr '), 1);
+  assert.equal(count(open, 'class="ips"'), 1);
+  assert.equal(count(open, 'class="ipq"'), 1);
+  assert.match(open, /<span class="iplab">Summary:<\/span> Summary line 1 stays a takeaway\./);
+  assert.match(open, /<p class="ipq">“Exact quote body 1 is longer than the summary and is not the summary\.”<\/p>/);
+  const openFirst = open.split('class="ipr ').slice(1)[0];
+  const quoteAt = openFirst.indexOf('class="ipq"');
+  const attrAt = openFirst.indexOf('class="ipa"');
+  assert.ok(attrAt >= 0 && quoteAt > attrAt, 'quote comes after attribution in Show all');
+  assert.doesNotMatch(openFirst.slice(quoteAt), /class="ipq"[\s\S]*class="ipq"/);
+});
+
+test('quote-only rows: quote above attribution on the card and in Show all, no Summary label, no duplicate quote', () => {
+  const items = [row(1, { summary: '   ', quote: 'We back founders who know the customer.' })];
+  const { pageHtml, open } = quotesInPopup(items);
+  for (const html of [pageHtml, open]) {
+    assert.equal(count(html, 'class=\"ipr '), 1);
+    assert.equal(count(html, 'class="ipq"'), 1);
+    assert.equal(count(html, 'class="ips"'), 0);
+    assert.doesNotMatch(html, /Summary:|iplab/);
+    assert.match(html, /<p class="ipq">“We back founders who know the customer\.”<\/p>/);
+    assert.match(html, /Investor 1 · General Partner · 2016/);
+    const first = html.split('class="ipr ').slice(1)[0];
+    const quoteAt = first.indexOf('class="ipq"');
+    const attrAt = first.indexOf('class="ipa"');
+    assert.ok(quoteAt >= 0 && attrAt > quoteAt, 'quote comes before attribution');
+    assert.doesNotMatch(first.slice(attrAt), /class="ipq"/);
+  }
+  const secs = pageSecs(page(items));
+  assert.ok(secs.find(s => s.key === 'investors'));
+});
+
+test('summary-only rows: Summary plus attribution on the card and in Show all, no quote block', () => {
+  const items = [row(1, { quote: '   ', summary: 'Looks for customer-obsessed founding teams.' })];
+  const { pageHtml, open } = quotesInPopup(items);
+  for (const html of [pageHtml, open]) {
+    assert.equal(count(html, 'class=\"ipr '), 1);
+    assert.equal(count(html, 'class="ips"'), 1);
+    assert.equal(count(html, 'class="ipq"'), 0);
+    assert.match(html, /<span class="iplab">Summary:<\/span> Looks for customer-obsessed founding teams\./);
+    assert.match(html, /Investor 1 · General Partner · 2016/);
+    assert.doesNotMatch(html, /class="ipq"|“/);
+  }
+});
+
+test('mixed quote-only, summary-only, and both-filled rows all render', () => {
+  const items = [
+    row(1),
+    row(2, { summary: '', quote: 'Back teams that stay close to users.' }),
+    row(3, { quote: '', summary: 'Wants durable founder-led companies.' }),
+  ];
+  const { pageHtml, open } = quotesInPopup(items);
+  assert.equal(count(pageHtml, 'class=\"ipr '), 3);
+  assert.equal(count(pageHtml, 'class="ips"'), 2);
+  assert.equal(count(pageHtml, 'class="ipq"'), 1);
+  assert.match(pageHtml, /Summary line 1 stays a takeaway/);
+  assert.match(pageHtml, /<p class="ipq">“Back teams that stay close to users\.”<\/p>/);
+  assert.match(pageHtml, /Wants durable founder-led companies\./);
+  assert.doesNotMatch(pageHtml, /Exact quote body 1/);
+
+  assert.equal(count(open, 'class=\"ipr '), 3);
+  assert.equal(count(open, 'class="ips"'), 2);
+  assert.equal(count(open, 'class="ipq"'), 2);
+  assert.match(open, /Exact quote body 1 is longer than the summary and is not the summary/);
+  assert.match(open, /<p class="ipq">“Back teams that stay close to users\.”<\/p>/);
+  assert.match(open, /Wants durable founder-led companies\./);
+  const parts = open.split('class="ipr ').slice(1);
+  assert.equal(count(parts[0], 'class="ipq"'), 1);
+  assert.equal(count(parts[1], 'class="ipq"'), 1);
+  assert.equal(count(parts[2], 'class="ipq"'), 0);
+  assert.doesNotMatch(parts[1], /Summary:|class="ips"/);
+  assert.doesNotMatch(parts[2], /class="ipq"/);
 });
