@@ -41,6 +41,41 @@
     return hit.concat(more);
   }
 
+  // ---- Sorting the column headers (step 5, items 6). The rules are the live list's: first press of a text column sorts A to Z, of a number
+  // column biggest first; the same header again flips it; blanks stay last both ways. One more: a third press goes back to the engine's order.
+  const TEXT_FIRST = { name: true, place: true, fit: true };      // fit: gold first
+  // cur: { key, asc } or null. Returns the new state: a different key starts that key; the same key flips; a flipped key clears.
+  function nextSort(cur, key) {
+    if (!cur || cur.key !== key) return { key: key, asc: !!TEXT_FIRST[key] };
+    if (cur.asc === !!TEXT_FIRST[key]) return { key: key, asc: !cur.asc };
+    return null;
+  }
+  const textOf = (f, key) => String(key === 'name' ? f.name : [f.city, f.state && f.country === 'US' ? f.state : ''].filter(Boolean).join(', ') || f.country || '');
+  // rows: order(...)/search(...) output. sort: { key, asc } or null (then rows come back as they are, the engine's order).
+  // by: { activity(f) -> rank number or null, want(f) -> count } for the two columns that need data this file does not hold.
+  // The groups of the rules file stay: saved, then the rest, then crossed out; found rows after the tab's own; each group sorts inside itself.
+  function sortRows(rows, sort, by) {
+    if (!sort || !sort.key) return rows;
+    const dir = sort.asc ? 1 : -1, k = sort.key, by2 = by || {};
+    const grp = (x) => (x.state === 'saved' ? 0 : x.state === 'crossed' ? 3 : x.found ? 2 : 1);
+    const val = (f) => {
+      if (k === 'name' || k === 'place') { const t = textOf(f, k); return t ? t : null; }
+      if (k === 'fit') return RANK[f.light] || null;                          // gold, green, blue, question mark, red; no light last
+      if (k === 'activity') { const r = by2.activity ? by2.activity(f) : null; return r == null ? null : r; }
+      if (k === 'want') { const n = by2.want ? by2.want(f) : 0; return n > 0 ? n : null; }
+      const n = Number(f[k]); return Number.isFinite(n) ? n : null;          // stage2, stage5, sector5, geo5: a 0 is a number
+    };
+    const cmpName = (a, b) => String(a.f.name || '').localeCompare(String(b.f.name || ''));
+    return rows.map((x, i) => ({ x: x, i: i })).sort((A, B) => {
+      const g = grp(A.x) - grp(B.x);
+      if (g) return g;
+      const a = val(A.x.f), b = val(B.x.f);
+      if (a == null || b == null) { if (a == null && b == null) return cmpName(A.x, B.x) || A.i - B.i; return a == null ? 1 : -1; }
+      const d = typeof a === 'string' ? a.localeCompare(b) : a - b;
+      return d ? d * dir : (cmpName(A.x, B.x) * (k === 'activity' ? dir : 1)) || A.i - B.i;
+    }).map((o) => o.x);
+  }
+
   // The two buttons. A pressed bookmark means saved, a pressed cross means crossed out; pressing either again clears it.
   const BM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
   const XX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -60,6 +95,6 @@
     return out;
   }
 
-  const api = { order: order, search: search, matches: matches, fold: fold, cell: cell, next: next, apply: apply };
+  const api = { order: order, search: search, matches: matches, fold: fold, cell: cell, next: next, apply: apply, nextSort: nextSort, sortRows: sortRows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MiSave = api;
 })(typeof window !== 'undefined' ? window : this);

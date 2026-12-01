@@ -6,7 +6,7 @@
 .mi-tab.on{height:38px;margin-bottom:-1px;background:var(--viobg);color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 #F0861E;z-index:2}
 .mi-panel{position:relative}
 .mi-table{border:1.5px solid var(--line);border-radius:0 14px 14px 14px;background:#fff;overflow:hidden}
-.mi-row{display:grid;grid-template-columns:40px minmax(250px,1.3fr) 44px minmax(150px,.7fr) 74px 74px 84px 74px minmax(220px,1.2fr) 170px;column-gap:10px;gap:8px;align-items:center;min-height:44px;padding:0 18px 0 12px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.mi-row{display:grid;grid-template-columns:40px minmax(250px,1.3fr) 70px minmax(150px,.7fr) 74px 74px 84px 74px minmax(220px,1.2fr) 170px;column-gap:10px;gap:8px;align-items:center;min-height:44px;padding:0 18px 0 12px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
 .mi-row:last-child{border-bottom:0}
 div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-row .fnm{color:inherit;text-decoration:none}
@@ -61,3 +61,16 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-oa{color:var(--mute);margin-left:4px}
 .mi-oh{background:#E2F6EC;color:#0A6B43;border-radius:8px;padding:4px 10px;font-weight:600}
 @media (max-width:900px){.mi-table{overflow-x:scroll}.mi-row{min-width:1100px}}
+
+/* Step 5: sortable column headers (same look as the live list's header buttons) */
+.mi-row.mi-h .mi-sort{border:0;background:none;padding:0;margin:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mi-row.mi-h .mi-sort:hover,.mi-row.mi-h .mi-sort.sorted{color:var(--ink)}
+.mi-row.mi-h .mi-sort.sorted{font-weight:600}
+.mi-row.mi-h .mi-sort .arrow{color:var(--vio)}
+.mi-row.mi-h .mi-sort:focus-visible{outline:2px solid var(--vio);outline-offset:3px;border-radius:3px}
+
+/* Step 5: a firm's logo as the live list draws it; the Fit header holds its sort button and the legend's ? */
+.mi-row img.flg{border:1px solid #C9D1CE;background:#fff;object-fit:contain;padding:3px}
+.mi-row.mi-h .mi-fit{gap:2px}
+.mi-row.mi-h .mi-fitbtn{padding:2px 6px}
+.mi-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

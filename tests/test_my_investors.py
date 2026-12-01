@@ -18,6 +18,9 @@ MATCH = os.path.join(MIGS, '20261130210000_my_investors_matching.sql')
 FORGET = os.path.join(MIGS, '20261130210100_my_investors_forget.sql')
 SAVE = os.path.join(MIGS, '20261130220000_my_investors_save.sql')
 FASTER = os.path.join(MIGS, '20261130230000_my_investors_engine_faster.sql')
+NUMS = os.path.join(MIGS, '20261130240000_my_investors_engine_signal_numbers.sql')
+LINESFIX = os.path.join(MIGS, '20261201040000_my_investors_lines_read_only_fix.sql')
+FILT = os.path.join(MIGS, '20261201060000_my_investors_filters_my_firms.sql')
 OLD = {}        # what the engine answered before the speed migration, for the same-answer tests
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
@@ -104,7 +107,7 @@ def db():
     conn.execute(open(TABS).read())
     conn.execute(open(TABS).read())
     conn.execute("insert into auth.users (id) values (%s),(%s)", (OWNER, OTHER))
-    for m in (MATCH, FORGET, SAVE):
+    for m in (MATCH, FORGET, SAVE, LINESFIX):
         conn.execute(open(m).read())
         conn.execute(open(m).read())            # applying twice is harmless
     conn.execute(FIXTURE)
@@ -122,6 +125,10 @@ def db():
                      conn.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0])
     conn.execute(open(FASTER).read())
     conn.execute(open(FASTER).read())           # applying twice is harmless
+    conn.execute(open(NUMS).read())
+    conn.execute(open(NUMS).read())             # applying twice is harmless
+    conn.execute(open(FILT).read())
+    conn.execute(open(FILT).read())             # applying twice is harmless
     yield conn
     conn.close()
     with psycopg.connect(DSN, autocommit=True) as c:
@@ -650,13 +657,23 @@ def test_the_private_switch_is_still_the_first_thing_that_runs():
     assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # step 4 loads nothing without ?mi=1
 
 
+def _plain(j):
+    """The answer without the three signal numbers the last migration added to each firm."""
+    j = json.loads(json.dumps(j))
+    for f in j.get('firms', []):
+        for k in ('deals_now', 'deals_prev', 'led_now'):
+            assert k in f, k
+            f.pop(k)
+    return j
+
+
 def test_the_speed_migration_gives_the_same_answers(db):
     """Same firms, same lights, same numbers, same order, before and after, for every listed firm, for four countries (one has none)."""
     for ctry, (cfg, slugs, lst, one, rf, rf3) in OLD.items():
-        assert db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0] == lst, ctry
-        assert [db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0] for sl in slugs] == one, ctry
-        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0] == rf, ctry
-        assert db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0] == rf3, ctry
+        assert _plain(db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0]) == lst, ctry
+        assert [_plain(db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, sl)).fetchone()[0]) for sl in slugs] == one, ctry
+        assert _plain(db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs)).fetchone()[0]) == rf, ctry
+        assert _plain(db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, slugs[:3][::-1])).fetchone()[0]) == rf3, ctry
     assert any(len(o[2]['firms']) > 0 for o in OLD.values())     # the check is not empty
 
 
@@ -667,3 +684,167 @@ def test_the_speed_migration_replaces_two_functions_and_nothing_else():
         assert bad not in sql, bad
     assert 'gc as (' in sql and '_mi_in_geo(prm.c, q.x)' in sql
     assert '_mi_in_geo(prm.c, s.st_country)' not in sql          # no per-row call any more
+
+
+def test_each_firm_carries_the_numbers_of_its_signals(db):
+    """deals_now, deals_prev and led_now are v2_firm_signals' own numbers (what the live list sends); null for a firm with no row."""
+    cfg = OLD['US'][0]
+    db.execute('update v2_firm_signals set deals_now = 14, deals_prev = 3, led_now = 9 where firm_id = 101')
+    firms = {f['slug']: f for f in db.execute('select _mi_rows(%s::jsonb, null)', (cfg,)).fetchone()[0]['firms']}
+    one = db.execute('select _mi_rows(%s::jsonb, %s)', (cfg, next(iter(firms)))).fetchone()[0]['firms'][0]
+    assert {'deals_now', 'deals_prev', 'led_now'} <= set(one)
+    rows = db.execute('select fs.slug, g.deals_now, g.deals_prev, g.led_now from firm_summary fs left join v2_firm_signals g on g.firm_id = fs.firm_id where fs.listed').fetchall()
+    both = db.execute('select _mi_rows_for(%s::jsonb, %s)', (cfg, [r[0] for r in rows])).fetchone()[0]['firms']
+    got = {f['slug']: (f['deals_now'], f['deals_prev'], f['led_now']) for f in both}
+    for slug, a, b, c in rows:
+        assert got[slug] == (a, b, c), slug
+    assert any(v[0] is not None for v in got.values()) and any(v[0] is None for v in got.values())
+
+
+def test_the_numbers_migration_adds_keys_and_nothing_else():
+    sql = open(NUMS).read().lower()
+    assert sql.count('create or replace function') == 2
+    for bad in ('create table', 'alter table', 'insert into', 'update ', 'delete from', 'drop ', 'grant ', 'revoke '):
+        assert bad not in sql, bad
+
+
+# ---- step 5: the six filters, My firms, and the read-only rule -------------------------------------------------------------------------------
+def _filter(db, slugs, region=(), mregion=(), industry=(), stage=(), status=(), signals=(), dy=None, uid=OWNER, report=REPORT):
+    as_user(db, uid)
+    return db.execute('select mi_filter(%s,%s,%s,%s,%s,%s,%s,%s,%s)', (report, list(slugs), list(region), list(mregion), list(industry), list(stage), list(status), list(signals), dy)).fetchone()[0]
+
+
+def _filter_fixture(db):
+    db.execute("update firm_summary set industry_labels = '{}', stage_labels = '{}'")
+    db.execute("update firm_summary set industry_labels = array['Fintech','AI'], stage_labels = array['Seed','Series A'] where slug = 'green-big'")
+    db.execute("update firm_summary set industry_labels = array['ai'], stage_labels = array['Seed'] where slug = 'low-recent'")
+    db.execute("update firm_summary set industry_labels = array['Health'], stage_labels = array['Pre-seed'] where slug = 'old-low'")
+    db.execute("delete from v2_map_firm_places")
+    db.execute("insert into v2_map_firm_places (firm_id, region) values (101,'US West'),(102,'US East'),(104,null)")
+    db.execute("update v2_firm_signals set deals_now = null, deals_prev = null, led_now = null, signals = '{}'")
+    db.execute("insert into v2_firm_signals (firm_id, deals_now, signals) values (102, 5, array['up','lead']), (103, 30, array['lead']) on conflict (firm_id) do update set deals_now = excluded.deals_now, signals = excluded.signals")
+    db.execute("update v2_firm_signals set deals_now = 12, signals = array['lead','fund'] where firm_id = 101")
+
+
+ALL = ['green-big', 'low-recent', 'old-low', 'old-idle', 'says-only', 'no-geo', 'london-eu']
+
+
+def test_filters_no_filter_keeps_every_firm_and_the_gate_holds(db):
+    _filter_fixture(db)
+    assert _filter(db, ALL)['slugs'] == sorted(ALL)
+    assert _filter(db, ALL, uid=None) is None and _filter(db, ALL, uid=OTHER) is None and _filter(db, ALL, report=REPORT_UNPAID) is None
+    assert _filter(db, ['no-such-firm', 'unlisted'])['slugs'] == []                     # only listed firms
+
+
+def test_filters_each_of_the_six(db):
+    _filter_fixture(db)
+    f = lambda **k: _filter(db, ALL, **k)['slugs']
+    assert f(region=['north_america']) == sorted(['green-big', 'low-recent', 'old-low', 'old-idle', 'says-only'])
+    assert f(mregion=['US West']) == ['green-big']
+    assert f(mregion=['US West', 'US East']) == ['green-big', 'low-recent']
+    assert f(mregion=['Not disclosed']) == ['old-idle']                                   # a firm with no map region
+    assert f(industry=['ai']) == ['green-big', 'low-recent']                              # case does not matter
+    assert f(industry=['AI', 'health']) == ['green-big', 'low-recent', 'old-low']         # several: any of them
+    assert f(stage=['seed']) == ['green-big', 'low-recent']
+    assert f(signals=['lead']) == ['green-big', 'low-recent', 'old-low']
+    assert f(signals=['lead', 'up']) == ['low-recent']                                    # several signals: all of them
+    assert f(signals=['nonsense']) == sorted(ALL)                                         # an unknown signal is ignored
+    assert f(dy='lt5') == sorted(set(ALL) - {'green-big', 'low-recent', 'old-low'})       # a firm with no signals row counts 0 deals
+    assert f(dy='5') == ['green-big', 'low-recent', 'old-low']
+    assert f(dy='10') == ['green-big', 'old-low']
+    assert f(dy='25') == ['old-low']
+    assert f(dy='999') == sorted(ALL)
+    # Investor status: 3 = three or more deals this year or last, 2 = one or two, 1 = older deals or none dated, 0 = nothing at all
+    assert f(status=['3']) == ['green-big']
+    assert f(status=['2']) == sorted(['low-recent', 'old-low', 'says-only', 'no-geo', 'london-eu'])
+    assert f(status=['1']) == ['old-idle']
+    assert f(status=['2', '1']) == sorted(['low-recent', 'old-low', 'says-only', 'no-geo', 'london-eu', 'old-idle'])
+
+
+def test_filters_together_are_all_of_them(db):
+    _filter_fixture(db)
+    assert _filter(db, ALL, industry=['ai'], signals=['lead'], dy='10')['slugs'] == ['green-big']
+    assert _filter(db, ALL, industry=['ai'], stage=['pre-seed'])['slugs'] == []
+
+
+def test_filters_follow_the_live_list_rule_text():
+    sql = open(FILT).read()
+    for part in ("s.region = any(prm.regions)", "lower(x) = any(prm.industries)", "lower(x) = any(prm.stages)", "coalesce(g.signals, '{}'::text[]) @> prm.signals",
+                 "when 'lt5' then coalesce(g.deals_now, 0) < 5", "between prm.y0 and prm.y", "when z.deals_this_year >= 3 then 3 when z.deals_this_year >= 1 then 2"):
+        assert part in sql, part
+
+
+def test_a_saved_firm_joins_my_firms(db):
+    as_user(db, OWNER)
+    db.execute('delete from watchlist')
+    db.execute('select mi_save(%s,%s,%s)', (REPORT, 'green-big', 'saved'))
+    assert db.execute("select count(*) from watchlist where profile_id = %s and firm_id = 101", (OWNER,)).fetchone()[0] == 1
+    db.execute('select mi_save(%s,%s,%s)', (REPORT, 'low-recent', 'crossed'))                 # crossed out is not saved
+    assert db.execute("select count(*) from watchlist where firm_id = 102").fetchone()[0] == 0
+    db.execute('select mi_save(%s,%s,%s)', (REPORT, 'green-big', None))                       # clearing leaves My firms alone
+    assert db.execute("select count(*) from watchlist where firm_id = 101").fetchone()[0] == 1
+    db.execute('select mi_save(%s,%s,%s)', (REPORT, 'green-big', 'saved'))                    # twice is harmless
+    assert db.execute("select count(*) from watchlist where firm_id = 101").fetchone()[0] == 1
+    assert db.execute('select mi_save(%s,%s,%s)', (REPORT, 'green-big', 'saved')).fetchone()[0]['state'] == 'saved'
+
+
+def test_saving_still_works_when_my_firms_refuses(db):
+    as_user(db, OWNER)
+    db.execute("create or replace function public.watch_fund(p_slug text) returns jsonb language plpgsql as $$ begin raise exception 'no'; end $$")
+    try:
+        out = db.execute('select mi_save(%s,%s,%s)', (REPORT, 'old-low', 'saved')).fetchone()[0]
+        assert out['state'] == 'saved'
+        assert db.execute("select count(*) from mi_saves where state = 'saved'").fetchone()[0] >= 1
+    finally:
+        db.execute("create or replace function public.watch_fund(p_slug text) returns jsonb language plpgsql security definer as $$ begin insert into public.watchlist (profile_id, firm_id) select auth.uid(), firm_id from public.firm_summary where slug = p_slug on conflict do nothing; return jsonb_build_object('saved', true); end $$")
+        db.execute('select mi_save(%s,%s,%s)', (REPORT, 'old-low', None))
+
+
+def test_the_migration_changes_only_what_it_says():
+    sql = open(FILT).read().lower()
+    assert sql.count('create or replace function') == 2
+    for bad in ('create table', 'alter table', 'drop ', 'truncate', 'insert into watchlist', 'insert into public.watchlist', 'create or replace function public.watch_fund', 'create or replace function public.my_firms'):
+        assert bad not in sql, bad
+
+
+# Every function the API runs as a read must work in a read-only transaction (the API runs STABLE functions in one).
+# mi_lines failed on live because it called _mi_startup, which inserts.
+# (mi_todo is VOLATILE and runs on the server for /api/mi-match, never as a read from the page; the catalog test below covers every STABLE function.)
+READS = [
+    ('mi_tabs()', ()),
+    ('mi_list(%s)', (REPORT,)),
+    ('mi_firm(%s, %s)', (REPORT, 'green-big')),
+    ('mi_find(%s, %s)', (REPORT, 'green')),
+    ('mi_saves(%s)', (REPORT,)),
+    ('mi_lines(%s, %s)', (REPORT, ['green-big', 'low-recent'])),
+    ('mi_filter(%s, %s, %s, %s, %s, %s, %s, %s, %s)', (REPORT, ALL, [], [], ['ai'], [], [], ['lead'], '5')),
+]
+
+
+@pytest.mark.parametrize('call,args', READS)
+def test_every_read_function_works_in_a_read_only_transaction(db, call, args):
+    as_user(db, OWNER)
+    with db.transaction():
+        db.execute('set transaction read only')
+        out = db.execute('select ' + call, args).fetchone()[0]
+    assert out is not None, call
+    as_user(db, OTHER)                                      # and somebody else's report: nothing, and still no error
+    with db.transaction():
+        db.execute('set transaction read only')
+        db.execute('select ' + call, args).fetchone()
+
+
+def test_the_stable_functions_of_mine_do_not_write(db):
+    """Every STABLE mi_ / _mi_ function: no write in its body, and no call to a VOLATILE function of mine (the mi_lines mistake)."""
+    fns = db.execute(r"""select p.proname, p.provolatile, pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                          where n.nspname = 'public' and (p.proname like 'mi\_%' or p.proname like '\_mi\_%')""").fetchall()
+    assert len(fns) >= 15
+    volatile = {name for name, vol, _ in fns if vol == 'v'}
+    assert {'mi_save', '_mi_startup'} <= volatile
+    for name, vol, d in fns:
+        if vol != 's':
+            continue
+        body = re.sub(r'--[^\n]*', '', d.split('AS $', 1)[1]).lower()
+        assert not re.search(r'\b(insert\s+into|update\s+\w+\s+set|delete\s+from)\b', body), name + ' writes'
+        for v in volatile:
+            assert not re.search(r'\b' + re.escape(v.lower()) + r'\s*\(', body), name + ' is STABLE but calls ' + v
