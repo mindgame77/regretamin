@@ -136,19 +136,22 @@
     const hit = matched(lines), top = hit.length ? hit[0] : lines[0];
     const text = top.quote && fits(quoted(top), room) ? quoted(top) : top.summary;
     const more = hit.length - 1;                      // "+N more" counts statements, not facts
-    return '<span class="mi-wl"><span class="mi-lab">WANT</span><span class="mi-wt">' + esc(text) + '</span>'
-      + (hit.length ? '<span class="mi-lab mi-lab-y">HAVE</span><b class="mi-ht">' + esc(hit[0].have[0]) + '</b>' : '') + '</span>'
+    // The whole text is a button: it opens the row with every statement in full (founder, 30 Nov: the cut-off text must be readable).
+    return '<button type="button" class="mi-wl mi-wbtn" aria-expanded="false" title="Show the full text"><span class="mi-lab">WANT</span><span class="mi-wt">' + esc(text) + '</span>'
+      + (hit.length ? '<span class="mi-lab mi-lab-y">HAVE</span><b class="mi-ht">' + esc(hit[0].have[0]) + '</b>' : '') + '</button>'
       + (more > 0 ? '<button type="button" class="mi-more" aria-expanded="false">+' + more + ' more</button>' : '');
   }
-  // One row per statement. A statement that answers to several facts shows once, with every fact beside it.
+  // One row per statement, every statement of the firm, in full. Matched ones first (the server orders them so), each with every fact
+  // beside it; a statement with no match shows without "you have".
   function openHtml(slug, name, lines) {
-    return '<div class="mi-open" role="region" aria-label="All matches for ' + esc(name) + '" data-for="' + esc(slug) + '">' + matched(lines).map((l) => {
+    return '<div class="mi-open" role="region" aria-label="What ' + esc(name) + ' says" data-for="' + esc(slug) + '">' + (lines || []).map((l0) => {
+      const l = Object.assign({}, l0, { have: (Array.isArray(l0.have) ? l0.have : []).filter((h, i, a) => a.indexOf(h) === i) });
       const meta = [l.who, l.year].filter(Boolean).join(' · ');
       return '<div class="mi-orow"><span class="mi-ol">They want</span><span class="mi-oq">' + esc(l.quote ? '“' + l.quote + '”' : l.summary) + '</span>'
         + (meta ? '<span class="mi-om">' + esc(meta) + '</span>' : '')
         + (l.src && /^https?:\/\//i.test(l.src) ? '<a class="mi-os" href="' + esc(l.src) + '" target="_blank" rel="noopener">' + esc((l.type || 'Source') + ' ↗') + '</a>' : '')
-        + '<span class="mi-oa" aria-hidden="true">→</span><span class="mi-ol">you have</span>'
-        + l.have.map((h) => '<span class="mi-oh">' + esc(h) + '</span>').join('') + '</div>';
+        + (l.have.length ? '<span class="mi-oa" aria-hidden="true">→</span><span class="mi-ol">you have</span>'
+            + l.have.map((h) => '<span class="mi-oh">' + esc(h) + '</span>').join('') : '') + '</div>';
     }).join('') + '</div>';
   }
   function paintWants() {
@@ -159,11 +162,12 @@
       if (!cell) return;
       const room = Math.max(60, cell.clientWidth - 150);                // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
       cell.innerHTML = wantCellHtml(w[slug], room);
-      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && matched(w[slug]).length > 1;
+      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && (w[slug] || []).length > 0;
       if (next && next.classList.contains('mi-open')) next.remove();
-      const btn = cell.querySelector('.mi-more');
-      if (btn && isOpen) {
-        btn.setAttribute('aria-expanded', 'true'); btn.textContent = btn.textContent + ' ▴';
+      const btn = cell.querySelector('.mi-more'), wb = cell.querySelector('.mi-wbtn');
+      if (wb) wb.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (isOpen) {
+        if (btn) { btn.setAttribute('aria-expanded', 'true'); btn.textContent = btn.textContent + ' ▴'; }
         const nm = row.querySelector('.fnm b');
         row.insertAdjacentHTML('afterend', openHtml(slug, nm ? nm.textContent : slug, w[slug]));
       } else if (btn) btn.textContent = btn.textContent + ' ▾';
@@ -234,7 +238,7 @@
     if (im && im.tagName === 'IMG' && im.classList.contains('flg')) im.outerHTML = '<span class="flg flg-i" aria-hidden="true">' + esc(im.getAttribute('data-ini') || '') + '</span>';
   }, true);
   panel.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.mi-more');
+    const b = e.target.closest && e.target.closest('.mi-more, .mi-wbtn');
     if (!b) return;
     const row = b.closest('.mi-row'), slug = row && row.getAttribute('data-slug');
     openFirm[current] = openFirm[current] === slug ? null : slug;

@@ -77,3 +77,8 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 
 /* Step 5, round 3: "Says so" sits in the Sector cell */
 .mi-says{font:inherit;font-size:12px;color:var(--mut,#5d6b67);white-space:nowrap}
+
+/* The want cell's text is a button that opens the row: no button chrome, a pointer and a soft hover so it reads as clickable. */
+.mi-wbtn{appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mi-wbtn:hover{background:var(--viobg,#F1F4F3)}
+.mi-wbtn:focus-visible{outline:2px solid var(--ink,#10201C);outline-offset:1px}
