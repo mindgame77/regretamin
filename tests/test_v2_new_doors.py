@@ -50,7 +50,11 @@ def test_docs_have_one_example_per_new_door():
             "v2_firm_former_names",
         ):
             assert table in text
-        assert "150" in text
+        if path == BRIEF:
+            assert "15 words or less" in text
+            assert "summary 7 words max" in text
+        else:
+            assert "150" in text
 
 
 def test_team_shows_founders_and_current_leader():
