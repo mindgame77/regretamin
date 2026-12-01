@@ -435,7 +435,7 @@ def launch_firms():
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/ready.js', 'js/ready-report.js', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
+    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/ready.js', 'js/ready-report.js', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
     for f in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'favicon.ico'): shutil.copy(os.path.join(HERE, f), OUT)
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
@@ -529,6 +529,7 @@ def main():
         '/dates.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/firms.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/my-investors.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/my-investors.css\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/map.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/founders.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/top100.js\n  Cache-Control: public, max-age=0, must-revalidate\n'

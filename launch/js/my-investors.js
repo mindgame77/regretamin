@@ -42,11 +42,27 @@
     const ini = String(f.name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
     return '<span class="flg flg-i" aria-hidden="true">' + esc(ini) + '</span>';
   }
+  // The live page's own Activity cell (launch/js/firms.js activityHtml): the same markup inside a .frow wrapper (display:contents,
+  // see my-investors.css), so the live styles draw the dot, the word and the signal icons. The signal list is the live one;
+  // a one-line export from firms.js would remove this copy (asked in the step 2 report).
+  const SIGNALS = [
+    ['up', '\uD83D\uDE80', 'Speeding up', 'At least 10 more deals in the last 12 months than in the 12 months before.'],
+    ['down', '\uD83D\uDCC9', 'Slowing down', 'At least 10 fewer deals in the last 12 months than in the 12 months before.'],
+    ['top', '', 'Top 100', 'On the Regretamin Top Firms list for the year.'],
+    ['chain', '\uD83D\uDD17', 'Top firms follow it', 'Five or more top-100 firms invested after it, at least twice each.'],
+    ['lead', '\uD83C\uDFC6', 'Leads rounds', 'Led at least half of its deals in the last 12 months (10 deals or more).'],
+    ['spec', '\uD83C\uDFAF', 'Specialist', 'More than half of its deals are in one sector.'],
+    ['fund', '\uD83D\uDCB0', 'Fresh fund', 'Closed a new fund in the last 12 months.']
+  ];
+  function signals(f) {
+    const have = Array.isArray(f.signals) ? f.signals : [];
+    return SIGNALS.filter((g) => have.indexOf(g[0]) !== -1).map((g) => '<span class="fsigw" role="img" aria-label="' + esc(g[2]) + '" title="' + esc(g[2] + '. ' + g[3]) + '">'
+      + (g[1] ? '<span class="fsig" aria-hidden="true">' + g[1] + '</span>' : '<span class="fsig f100" aria-hidden="true">100</span>') + '</span>').join('');
+  }
   function activity(f) {
     const rule = window.RegretActivity;
     const a = rule && f.activity ? rule.fromText(f.activity) : null;
-    if (a) return '<span class="fact"><span class="alab ' + a.cls + '">' + esc(a.text) + '</span></span>';
-    return '<span class="fact">' + (f.activity ? '<span class="alab act-new">' + esc(f.activity) + '</span>' : '') + '</span>';
+    return '<span class="frow mi-act"><span class="fact">' + (a ? '<span class="alab ' + a.cls + '">' + esc(a.text) + '</span>' : '') + signals(f) + '</span></span>';
   }
   const num = (n) => (n == null || Number(n) === 0) ? '<span class="mi-zero">0</span>' : esc(Number(n).toLocaleString('en-US'));
   function rowHtml(f, i) {
@@ -71,6 +87,10 @@
     return '<div class="mi-legend" id="mi-legend" role="dialog" aria-label="What the Fit lights mean" hidden>'
       + LIGHTS.map((l) => '<div class="mi-lrow"><span class="mi-lic">' + dot(l[0]) + '</span><span>' + esc(l[1]) + '</span></div>').join('') + '</div>';
   }
+
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet'; sheet.href = ROOT + 'my-investors.css?v=' + (document.querySelector('script[src*="my-investors.js"]') || { src: '' }).src.split('v=')[1];
+  document.head.appendChild(sheet);
 
   // ---- DOM: the tabs and the table live between the filters and the live list.
   const tabsEl = document.createElement('div');
@@ -98,7 +118,12 @@
   }
   function show(report) {
     current = report || null;
-    pg.classList.toggle('mi-on', !!current);
+    ['firms-list', 'firms-none', 'firms-sentinel', 'firms-more', 'firms-miss'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (current) { if (el.dataset.miHid == null) { el.dataset.miHid = el.hidden ? '1' : '0'; } el.style.display = 'none'; }
+      else { el.style.display = ''; delete el.dataset.miHid; }
+    });
     panel.hidden = !current;
     drawTabs();
     if (!current) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } return; }
@@ -120,6 +145,12 @@
     if (!b) return;
     const lg = document.getElementById('mi-legend'), open = lg.hidden;
     lg.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {                                    // directly under the Fit header: its left edge sits so the arrow points at the button
+      const pr = panel.getBoundingClientRect(), br = b.getBoundingClientRect(), hr = b.closest('.mi-h').getBoundingClientRect();
+      const left = Math.max(0, br.left - pr.left + br.width / 2 - 22);
+      lg.style.left = left + 'px'; lg.style.top = (hr.bottom - pr.top + 8) + 'px';
+      lg.style.setProperty('--mi-arrow', Math.max(8, br.left - pr.left + br.width / 2 - left - 6) + 'px');
+    }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegend(); });
   document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('.mi-panel')) closeLegend(); });

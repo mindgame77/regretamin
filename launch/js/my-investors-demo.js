@@ -29,7 +29,7 @@ window.MI_DEMO = {
      "geo5": 18,
      "says_url": null,
      "activity": "Active",
-     "signals": []
+     "signals": ["fund", "top", "lead"]
     },
     {
      "slug": "demo-gold-2",
@@ -59,7 +59,7 @@ window.MI_DEMO = {
      "geo5": 16,
      "says_url": null,
      "activity": "Active",
-     "signals": []
+     "signals": ["up", "spec"]
     },
     {
      "slug": "demo-green-2",
