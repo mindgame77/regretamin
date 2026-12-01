@@ -13,6 +13,7 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIGS = os.path.join(ROOT, 'supabase', 'migrations')
 ENGINE = os.path.join(MIGS, '20261130180000_my_investors_engine.sql')
+TABS = os.path.join(MIGS, '20261130200000_my_investors_tabs.sql')
 LOAD = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
         '20261129125927_ready_picker_speed.sql', '20261129125939_ready_research_recover.sql', '20261129135211_ready_picker_weights.sql']
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
@@ -95,6 +96,8 @@ def db():
     _load(conn, '20261118140000_one_activity_label_added_checked.sql')
     conn.execute(open(ENGINE).read())
     conn.execute(open(ENGINE).read())            # applying twice is harmless
+    conn.execute(open(TABS).read())
+    conn.execute(open(TABS).read())
     conn.execute(FIXTURE)
     for rid, uid, country, paid in ((REPORT, OWNER, 'US', True), (REPORT_UNPAID, OWNER, 'US', False)):
         conn.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (rid, uid, 'done', json.dumps(_report(country))))
@@ -239,3 +242,34 @@ def test_no_country_means_no_list(db):
     db.execute("insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,'research',-15)", (bal, nc))
     out = mi_list(db, report=nc)
     assert out['firms'] == [] and out['geo'] is None          # no country, no tie: nothing is guessed
+
+
+def test_tabs_one_per_startup_newest_paid(db):
+    sql = open(TABS).read().lower()
+    for bad in ('drop table', 'drop function', 'alter table', 'create table', 'insert into', 'delete from', 'truncate'):
+        assert bad not in sql, bad
+    me, other = str(uuid.uuid4()), str(uuid.uuid4())
+    bal = db.execute('insert into check_balances (user_id) values (%s) returning id', (me,)).fetchone()[0]
+
+    def mk(uid, name, paid, when):
+        rid = str(uuid.uuid4())
+        rep = _report(); rep['company']['name'] = name
+        db.execute("insert into ready_reports (id, user_id, status, result, created_at) values (%s,%s,'done',%s::jsonb, now() - %s::interval)", (rid, uid, json.dumps(rep), when))
+        if paid:
+            db.execute("insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,'research',-15)", (bal, rid))
+        return rid
+    old_paid = mk(me, 'Demo Alpha', True, '5 days')
+    new_paid = mk(me, 'demo alpha ', True, '2 days')          # same startup, newer version, name case and spaces differ
+    mk(me, 'Demo Alpha', False, '1 day')                      # newest, but research not paid: not followed
+    beta = mk(me, 'Demo Beta', True, '3 days')
+    mk(me, 'Demo Gamma', False, '1 day')                      # never paid: no tab
+    mk(other, 'Demo Delta', True, '1 day')                    # somebody else's
+    as_user(db, me)
+    tabs = db.execute('select mi_tabs()').fetchone()[0]
+    assert [t['name'].strip().lower() for t in tabs] == ['demo alpha', 'demo beta']      # newest first
+    assert [t['report'] for t in tabs] == [new_paid, beta]
+    assert old_paid not in [t['report'] for t in tabs]
+    as_user(db, None)
+    assert db.execute('select mi_tabs()').fetchone()[0] == []
+    assert not db.execute("select has_function_privilege('anon', 'public.mi_tabs()', 'execute')").fetchone()[0]
+    assert db.execute("select has_function_privilege('authenticated', 'public.mi_tabs()', 'execute')").fetchone()[0]

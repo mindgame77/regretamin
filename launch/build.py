@@ -14,7 +14,7 @@ E = html.escape
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = os.path.join(ROOT, 'site-launch')
 def _v(f):  # query on the script/link. The file path does not change, so _headers makes the CDN revalidate.
     return hashlib.sha1(open(os.path.join(HERE, f), 'rb').read()).hexdigest()[:10]
-V = {k: _v(f) for k, f in (('company', 'js/company.js'), ('app', 'js/app.js'), ('search', 'js/search.js'), ('dates', 'js/dates.js'), ('firms', 'js/firms.js'), ('map', 'js/map.js'), ('founders', 'js/founders.js'), ('top100', 'js/top100.js'), ('ga', 'js/ga.js'), ('track', 'js/track.js'), ('css', 'style.css'))}
+V = {k: _v(f) for k, f in (('company', 'js/company.js'), ('app', 'js/app.js'), ('search', 'js/search.js'), ('dates', 'js/dates.js'), ('firms', 'js/firms.js'), ('myinv', 'js/my-investors.js'), ('map', 'js/map.js'), ('founders', 'js/founders.js'), ('top100', 'js/top100.js'), ('ga', 'js/ga.js'), ('track', 'js/track.js'), ('css', 'style.css'))}
 COPY = json.load(open(os.path.join(HERE, 'copy.json')))
 S = COPY['site']
 NOINDEX = os.environ.get('REGRET_NOINDEX') == '1'
@@ -96,7 +96,7 @@ def phone_menu(root, active):
 
 def page(path, body, root, title=S['brand'], company=False, active='', head='', modals='both', firms=False):
     n = S['nav']
-    scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script>' if firms else '')
+    scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script><script defer src="{root}my-investors.js?v={V["myinv"]}"></script>' if firms else '')
     nav = (f'<nav><a class="logo" href="{root}"><img src="{root}logo.svg" alt=""><span class="lg"><span>{S["brand"]}</span><span class="lgt">{S["brand_tag"]}</span></span></a><div class="r">'
            f'{nav_links(S, root, "main", active)}'
            f'<span class="ivw" id="invw" hidden><button type="button" class="ivb" id="invbtn" aria-label="{S["invite"]["box_aria"]}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
@@ -435,7 +435,7 @@ def launch_firms():
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/ready.js', 'js/ready-report.js', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
+    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/ready.js', 'js/ready-report.js', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
     for f in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'favicon.ico'): shutil.copy(os.path.join(HERE, f), OUT)
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
@@ -443,6 +443,7 @@ def main():
     shutil.copytree(os.path.join(HERE, 'assets', 'vendor'), os.path.join(OUT, 'assets', 'vendor'))  # pdfmake, loaded only when Download PDF is pressed
     shutil.copytree(os.path.join(HERE, 'assets', 'founders'), os.path.join(OUT, 'assets', 'founders'))  # the Founders view: shapes and where each university and company sits (tools/map/gen_founders.cjs)
     shutil.copytree(os.path.join(HERE, 'assets', 'logos'), os.path.join(OUT, 'assets', 'logos'))  # university and company logos for the Founders view; firm logos (f-<slug>.png)
+    if NOINDEX: shutil.copy(os.path.join(HERE, 'js', 'my-investors-demo.js'), os.path.join(OUT, 'my-investors-demo.js'))  # invented data, preview builds only
     open(os.path.join(OUT, 'assets', 'logos', 'firms.json'), 'w').write(json.dumps(FLOGOS, separators=(',', ':')))  # which firms have a logo
     shutil.copytree(os.path.join(HERE, 'assets', 'flags'), os.path.join(OUT, 'assets', 'flags'))  # small country flags for the Top 100 view
     shutil.copytree(os.path.join(HERE, 'assets', 'map'), os.path.join(OUT, 'assets', 'map'))  # backgrounds and coordinates for /map/ (tools/map/gen_assets.cjs)
@@ -527,6 +528,8 @@ def main():
         '/search.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/dates.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/firms.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/my-investors.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/my-investors.css\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/map.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/founders.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/top100.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
