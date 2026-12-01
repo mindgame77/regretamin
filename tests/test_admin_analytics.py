@@ -61,7 +61,7 @@ def test_tracking_script_uses_the_existing_visitor_id_and_stops_when_hidden():
 
 def test_privacy_page_says_we_count_visits_ourselves():
     p = json.loads(read('launch', 'copy.json'))['site']['legal']['privacy']
-    assert 'count visits ourselves' in p and 'November 30, 2026' in p
+    assert 'count visits ourselves' in p and 'December 1, 2026' in p
     assert 'anonymous statistics' in p and 'To object' in p and 'We do not store your IP address' in p
 
 

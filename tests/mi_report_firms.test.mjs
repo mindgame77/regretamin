@@ -11,7 +11,7 @@ test('only the first 6 rows, numbered; "See N more firms" counts the rest', () =
   const h = M.sectionHtml({ firms: Array.from({ length: 10 }, (_, i) => firm(i + 1)) }, {}, opts());
   assert.equal((h.match(/class="rm-row"/g) || []).length, 6);
   assert.match(h, /See 4 more firms/);
-  assert.match(h, /href="\/investors\/\?mi=1&amp;startup=rep-1"/);
+  assert.match(h, /href="\/investors\/\?startup=rep-1"/);
 });
 test('6 firms or fewer: no footer; an empty list draws nothing', () => {
   assert.doesNotMatch(M.sectionHtml({ firms: [firm(1), firm(2)] }, {}, opts()), /See all/);
@@ -31,7 +31,7 @@ test('want cell: quote if it fits, else summary; +N more links to the firm row o
   const lines = [{ quote: 'We back X', summary: 'Backs X', have: ['40 teams'], src: 'https://e.com/a', type: 'Podcast' }, { summary: 'second', have: ['y'] }];
   const w = M.wantHtml(lines, () => true, {}, 'rep-1', 'f1');
   assert.match(w, /“We back X”/); assert.match(w, /40 teams/);
-  assert.match(w, /href="\/investors\/\?mi=1&amp;startup=rep-1&amp;firm=f1">\+1 more/);
+  assert.match(w, /href="\/investors\/\?startup=rep-1&amp;firm=f1">\+1 more/);
   assert.match(M.wantHtml(lines, () => false, {}, 'rep-1', 'f1'), /WANT<\/span> <span class="rm-wt">Backs X/);
   const one = M.wantHtml([lines[0]], () => true, {}, 'rep-1', 'f1');
   assert.match(one, /Source/); assert.doesNotMatch(one, /more/);
@@ -40,4 +40,4 @@ test('unsafe source addresses are not linked; text is escaped', () => {
   const w = M.wantHtml([{ summary: '<b>x</b>', src: 'javascript:alert(1)', have: [] }], () => true, {}, 'r', 's');
   assert.doesNotMatch(w, /javascript:/); assert.match(w, /&lt;b&gt;/);
 });
-test('demo links keep mi-demo', () => assert.match(M.link({ demo: true }, 'r', 's'), /mi=1&mi-demo=1&startup=r&firm=s/));
+test('demo links keep mi-demo', () => assert.match(M.link({ demo: true }, 'r', 's'), /\?mi-demo=1&startup=r&firm=s/));

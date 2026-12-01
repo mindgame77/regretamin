@@ -1,6 +1,6 @@
 /* My investors, step 4: Save. The bookmark and the cross in the last column, the order (saved first, crossed last), saved firms that are
    not on the list, and search over the startup's tab. Pure functions with no page access, so they can be tested; launch/js/my-investors.js
-   draws with them. Loaded only while the private switch is on. Rules: claude/my-investors-rules.md ("Order", "Saved firms and search"). */
+   draws with them. Loaded by my-investors.js. Rules: claude/my-investors-rules.md ("Order", "Saved firms and search"). */
 (function (root) {
   const RANK = { gold: 1, green: 2, blue: 3, q: 4, red: 5 };
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

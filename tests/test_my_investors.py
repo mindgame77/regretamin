@@ -653,9 +653,10 @@ def test_node_save_tests_pass():
     assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-1500:]
 
 
-def test_the_private_switch_is_still_the_first_thing_that_runs():
+def test_the_switch_is_off_and_still_the_first_thing_that_runs():
     js = open(os.path.join(ROOT, 'launch', 'js', 'my-investors.js')).read()
-    assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # step 4 loads nothing without ?mi=1
+    assert js.index("if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;") < js.index('document.createElement')      # set to true, nothing loads without ?mi=1
+    assert 'const MI_PRIVATE_SWITCH = false;' in js      # live since 1 Dec 2026
 
 
 def _plain(j):
