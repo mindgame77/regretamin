@@ -41,3 +41,11 @@ test('unsafe source addresses are not linked; text is escaped', () => {
   assert.doesNotMatch(w, /javascript:/); assert.match(w, /&lt;b&gt;/);
 });
 test('demo links keep mi-demo', () => assert.match(M.link({ demo: true }, 'r', 's'), /\?mi-demo=1&startup=r&firm=s/));
+
+// The database client's answers have then() but no catch(): calling .catch straight on sb.rpc(...) throws, and the section never asks for its list (live, 1 Dec).
+test('no .catch straight on a database call', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../launch/js/my-investors-report.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /sb\.rpc\([^;]*?\}\)\.catch\(/);
+  assert.match(src, /Promise\.resolve\(sb\.rpc\('mi_list'/);
+});

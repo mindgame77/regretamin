@@ -109,7 +109,7 @@
     if (demo && root.MI_DEMO) { report = report || Object.keys(root.MI_DEMO.lists)[0]; d = root.MI_DEMO.lists[report]; }
     else {
       if (!sb || !report) return;
-      const r = await sb.rpc('mi_list', { p_report: report }).catch(() => null);   // owner-only and paid-research only: anything else is not a list
+      const r = await Promise.resolve(sb.rpc('mi_list', { p_report: report })).catch(() => null);   // owner-only and paid-research only: anything else is not a list
       d = r && !r.error && r.data ? r.data : null;
     }
     if (!d || !Array.isArray(d.firms) || !d.firms.length) return;                  // no research: the locked presentation stays as it is
@@ -117,7 +117,7 @@
     const slugs = d.firms.slice(0, SHOWN).map((f) => f.slug);
     if (demo && root.MI_DEMO) wants = (root.MI_DEMO.wants || {})[report] || {};
     else {
-      const w = await sb.rpc('mi_lines', { p_report: report, p_slugs: slugs }).catch(() => null);
+      const w = await Promise.resolve(sb.rpc('mi_lines', { p_report: report, p_slugs: slugs })).catch(() => null);
       if (w && !w.error && w.data) (w.data.firms || []).forEach((f) => { wants[f.slug] = f.lines || []; });
     }
     logos = await loadLogos();
