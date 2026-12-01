@@ -437,6 +437,54 @@ def test_deleting_the_report_removes_the_facts_and_nobody_elses(db):
     assert _q(db, 'select count(*) from mi_facts where startup_id = %s', sidb) == 0 and _q(db, 'select count(*) from mi_fact_matches where startup_id = %s', sidb) == 0
 
 
+def _mk_user(db):
+    u = str(uuid.uuid4()); db.execute('insert into auth.users (id) values (%s)', (u,)); db.execute('insert into check_balances (user_id) values (%s)', (u,))
+    return u
+
+
+def test_forget_other_paid_report_left_changes_nothing_when_not_the_facts_report(db):
+    u = _mk_user(db)
+    old, new = _version(db, u, 'Keep Co', '9 days'), _version(db, u, 'Keep Co', '1 day')
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', new, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    sid = _q(db, 'select id from mi_startups where user_id = %s', u)
+    db.execute('delete from ready_reports where id = %s', (old,))                 # not the report the facts were made from
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(new)
+    assert _q(db, 'select count(*) from mi_facts where startup_id = %s', sid) == 1
+
+
+def test_forget_facts_report_deleted_clears_facts_and_remakes_from_newest_left(db):
+    u = _mk_user(db)
+    v1 = _version(db, u, 'Remake Co', '9 days')
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v1, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    v2 = _version(db, u, 'Remake Co', '1 day')                                   # a newer version, facts still from v1
+    sid = _q(db, 'select id from mi_startups where user_id = %s', u)
+    db.execute("insert into mi_fact_matches (fact_id, principle_id, text_hash, startup_id) select id, 1, 'h', startup_id from mi_facts where startup_id = %s", (sid,))
+    db.execute("insert into mi_line_checked (startup_id, principle_id, text_hash, facts_upto) values (%s, 1, 'h', now())", (sid,))
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(v1)
+    db.execute('delete from ready_reports where id = %s', (v1,))
+    assert _q(db, 'select count(*) from mi_startups where id = %s', sid) == 1                    # the startup stays
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) is None
+    for t in ('mi_facts', 'mi_fact_matches', 'mi_line_checked'):
+        assert _q(db, f'select count(*) from {t} where startup_id = %s', sid) == 0, t
+    out = _q(db, 'select mi_apply_facts(%s, %s::jsonb)', v2, json.dumps([_fact('y', 'You have Y', 'quote y')]))   # remade from the newest left
+    assert not (out or {}).get('skipped')
+    assert _q(db, 'select facts_report from mi_startups where id = %s', sid) == uuid.UUID(v2)
+
+
+def test_forget_last_paid_report_deletes_the_startup_but_unpaid_does_not_count(db):
+    u = _mk_user(db)
+    paid = _version(db, u, 'Last Co', '5 days')
+    unpaid = str(uuid.uuid4())
+    db.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (unpaid, u, 'done', json.dumps({**_report(), 'company': {'name': 'Last Co'}})))
+    as_user(db, u)
+    _q(db, 'select mi_apply_facts(%s, %s::jsonb)', paid, json.dumps([_fact('x', 'You have X', 'quote x')]))
+    db.execute('delete from ready_reports where id = %s', (paid,))                # only an unpaid report of that name is left
+    assert _q(db, 'select count(*) from mi_startups where user_id = %s', u) == 0
+    assert _q(db, 'select count(*) from mi_facts f join mi_startups s on s.id = f.startup_id where s.user_id = %s', u) == 0
+
+
 def test_node_facts_tests_pass():
     import subprocess
     r = subprocess.run(['node', '--test', os.path.join(ROOT, 'launch', 'functions', 'api', '_mi', 'facts.test.mjs')], capture_output=True, text=True)
