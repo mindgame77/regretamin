@@ -87,6 +87,8 @@
   if (MI_PRIVATE_SWITCH && q.get('mi') !== '1') return;   // nothing below runs: no stylesheet, no request, no change to the page
   const ROOT = root.REGRET_ROOT || '', C = root.REGRET || {}, demo = q.get('mi-demo') === '1';
   const reportAt = q.get('report') || '';
+  // The report's id: in the address at load, or put there by the report page once the report is drawn (after an upload, after the research).
+  const reportNow = () => reportAt || new URLSearchParams(root.location.search).get('report') || '';
   const ver = (document.querySelector('script[src*="my-investors-report.js"]') || { src: '' }).src.split('v=')[1] || '';
   const loadJs = (src) => new Promise((ok) => { const e = document.createElement('script'); e.src = src; e.onload = () => ok(true); e.onerror = () => ok(false); document.head.appendChild(e); });
   let sb = null, logos = new Set(), meter = null, busy = false;
@@ -103,7 +105,7 @@
     });
   }
   async function build(sec) {
-    let report = reportAt, d = null, wants = {};
+    let report = reportNow(), d = null, wants = {};
     if (demo && root.MI_DEMO) { report = report || Object.keys(root.MI_DEMO.lists)[0]; d = root.MI_DEMO.lists[report]; }
     else {
       if (!sb || !report) return;
@@ -133,6 +135,7 @@
   function look() {
     const sec = document.getElementById('firms');
     if (!sec || sec.getAttribute('data-mi') || busy || sec.querySelector('.rr-lockc')) return;   // a locked section is the report without the research
+    if (!demo && !reportNow()) return;                                                            // no id in the address yet: look again at the next change of the page
     sec.setAttribute('data-mi', '1'); busy = true; build(sec).catch(() => {}).then(() => { busy = false; });
   }
   const sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = ROOT + 'my-investors-report.css?v=' + ver; document.head.appendChild(sheet);
