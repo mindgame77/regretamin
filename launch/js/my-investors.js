@@ -30,7 +30,7 @@
   const LABEL = {}; LIGHTS.forEach((l) => { LABEL[l[0]] = l[1]; });
   const dot = (k) => k === 'q' ? '<span class="mi-dot mi-q" aria-hidden="true">?</span>' : '<span class="mi-dot mi-' + k + '" aria-hidden="true"></span>';
 
-  // The light is only a light, never a link. For a question mark the Sector cell says "Says so" as plain text: it leads nowhere (founder, 30 Nov).
+  // The light is only a light, never a link. For a question mark the Sector cell says "Stated" as plain text: it leads nowhere (founder, 30 Nov).
   function fitCell(f) {
     if (!f.light || !LABEL[f.light]) return '<span class="mi-fit"></span>';
     const label = LABEL[f.light];
@@ -38,7 +38,7 @@
   }
   function sectorCell(f) {
     if (f.light === 'q') {
-      return '<span class="mi-c"><span class="mi-says">Says so</span></span>';   // plain text, not a link (founder, 30 Nov)
+      return '<span class="mi-c"><span class="mi-says">Stated</span></span>';   // plain text, not a link; the word is the founder's choice (30 Nov)
     }
     return '<span class="mi-c">' + num(f.sector5) + '</span>';
   }
@@ -144,6 +144,7 @@
   // One row per statement, every statement of the firm, in full. Matched ones first (the server orders them so), each with every fact
   // beside it; a statement with no match shows without "you have".
   function openHtml(slug, name, lines) {
+    if (!lines || !lines.length) return '<div class="mi-open" role="region" aria-label="What ' + esc(name) + ' says" data-for="' + esc(slug) + '"><div class="mi-orow"><span class="mi-ol">No statements from this firm yet.</span></div></div>';
     return '<div class="mi-open" role="region" aria-label="What ' + esc(name) + ' says" data-for="' + esc(slug) + '">' + (lines || []).map((l0) => {
       const l = Object.assign({}, l0, { have: (Array.isArray(l0.have) ? l0.have : []).filter((h, i, a) => a.indexOf(h) === i) });
       const meta = [l.who, l.year].filter(Boolean).join(' · ');
@@ -162,7 +163,7 @@
       if (!cell) return;
       const room = Math.max(60, cell.clientWidth - 150);                // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
       cell.innerHTML = wantCellHtml(w[slug], room);
-      const next = row.nextElementSibling, isOpen = openFirm[current] === slug && (w[slug] || []).length > 0;
+      const next = row.nextElementSibling, isOpen = openFirm[current] === slug;   // any row opens, also one with no statements
       if (next && next.classList.contains('mi-open')) next.remove();
       const btn = cell.querySelector('.mi-more'), wb = cell.querySelector('.mi-wbtn');
       if (wb) wb.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
@@ -238,9 +239,14 @@
     if (im && im.tagName === 'IMG' && im.classList.contains('flg')) im.outerHTML = '<span class="flg flg-i" aria-hidden="true">' + esc(im.getAttribute('data-ini') || '') + '</span>';
   }, true);
   panel.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.mi-more, .mi-wbtn');
-    if (!b) return;
-    const row = b.closest('.mi-row'), slug = row && row.getAttribute('data-slug');
+    // The whole row opens it (founder, 30 Nov). The name still goes to the firm's page, the bookmark saves and the cross moves it down:
+    // a click on any link or on any other button is theirs, not the row's.
+    if (!e.target.closest) return;
+    const own = e.target.closest('.mi-more, .mi-wbtn');
+    if (!own && e.target.closest('a, button, input, label, .mi-open')) return;
+    const row = e.target.closest('.mi-table > .mi-row[data-slug]');
+    if (!row) return;
+    const slug = row.getAttribute('data-slug');
     openFirm[current] = openFirm[current] === slug ? null : slug;
     paintWants();
   });

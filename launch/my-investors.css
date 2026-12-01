@@ -82,3 +82,7 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-wbtn{appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .mi-wbtn:hover{background:var(--viobg,#F1F4F3)}
 .mi-wbtn:focus-visible{outline:2px solid var(--ink,#10201C);outline-offset:1px}
+
+/* The whole row opens it. */
+.mi-table>.mi-row[data-slug]{cursor:pointer}
+.mi-table>.mi-row[data-slug] a,.mi-table>.mi-row[data-slug] button{cursor:pointer}
