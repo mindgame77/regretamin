@@ -126,18 +126,23 @@
       return String(r) + units[i][1];
     }
   }
-  function socPill(a, withName) {
-    if (!a || !SOC_SVG[a.platform] || !/^https:\/\//i.test(a.url || '') || compactCount(a.followers) === '') return '';
-    const base = (SOC.names || {})[a.platform] || a.platform, c = compactCount(a.followers);
+  // noCount: a firm account linked from the firm's own site shows with its name when no count is known (Alex, 2 Dec 2026).
+  // Team members' pills still need a count.
+  function socPill(a, withName, noCount) {
+    if (!a || !SOC_SVG[a.platform] || !/^https:\/\//i.test(a.url || '')) return '';
+    const c = compactCount(a.followers);
+    if (c === '' && !noCount) return '';
+    if (c === '') withName = true;
+    const base = (SOC.names || {})[a.platform] || a.platform;
     const region = typeof a.region === 'string' ? a.region.trim() : '';
     const name = region ? (SOC.regional || '{platform} · {region}').replace('{platform}', base).replace('{region}', region) : base;
-    const aria = (SOC.aria || '{platform}: {count}').replace('{platform}', name).replace('{count}', c);
+    const aria = c === '' ? name : (SOC.aria || '{platform}: {count}').replace('{platform}', name).replace('{count}', c);
     return '<a class="sc soc" href="' + esc(a.url) + '" target="_blank" rel="noopener" aria-label="' + esc(aria) + '" title="' + esc(name) + '">' +
       '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + SOC_SVG[a.platform] + '</svg>' +
-      (withName ? esc(name) + ' ' : (region ? esc(region) + ' ' : '')) + '<b>' + esc(c) + '</b></a>';
+      (withName ? esc(name) + (c === '' ? '' : ' ') : (region ? esc(region) + ' ' : '')) + (c === '' ? '' : '<b>' + esc(c) + '</b>') + '</a>';
   }
   function socialPills(P) {
-    return ((P.firm || {}).social || []).map(a => socPill(a)).filter(Boolean).join('');
+    return ((P.firm || {}).social || []).map(a => socPill(a, false, true)).filter(Boolean).join('');
   }
   function contactBits(P) {
     const firm = (P && P.firm) || {};

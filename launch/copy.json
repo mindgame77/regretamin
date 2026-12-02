@@ -1229,7 +1229,7 @@
    "stages": "Stages",
    "avg_check": "AVG CHECK",
    "social": {
-    "_note": "Social pills under the meta line: follower count only, accounts linked from the firm's own website (firm_page.firm.social). No data: no row.",
+    "_note": "Social pills under the meta line: accounts linked from the firm's own website (firm_page.firm.social), with the follower count when known and the platform name when not.",
     "row": "Social accounts",
     "aria": "{platform}: {count}",
     "regional": "{platform} · {region}",
