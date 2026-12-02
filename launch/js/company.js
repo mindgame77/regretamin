@@ -2765,7 +2765,7 @@
       if (!g || grid.querySelector('#where')) return;
       const spots = d.places.map(p => ({ n: Number(p.n) || 0, s: g.places && g.places[p.p] })).filter(x => x.s && x.n > 0);
       if (!spots.length) return;
-      const placed = spots.reduce((a, x) => a + x.n, 0), big = spots[0].n, rest = Math.max(0, (Number(d.known) || 0) - placed);
+      const big = spots[0].n;  // the line under the map ("Where N of their M startups are based…") was removed, founder, 1 Dec
       // The world picture is small, so its circles are smaller: neighbours (the three US regions) stay apart.
       const rad = n => Math.round(level === 'world' ? 3 + Math.sqrt(n / big) * 12 : 4 + Math.sqrt(n / big) * 18);
       const pos = x => 'left:' + (x.s.x / g.w * 100).toFixed(2) + '%;top:' + (x.s.y / g.h * 100).toFixed(2) + '%';
@@ -2774,7 +2774,6 @@
       const cand = spots.slice(0, 5);
       const words = x => esc(x.s.n) + '<span>' + x.n.toLocaleString('en-US') + (x.n === 1 ? ' startup' : ' startups') + '</span>';
       const label = x => '<b style="visibility:hidden">' + words(x) + '</b>';
-      const out = ' elsewhere';  // other countries, or towns the map has no place for
       const href = ROOT + '?view=flow' + (level === 'world' ? '' : '&zoom=' + level);  // Money flow: Trends is the opening view since 27 Nov
       const card = document.createElement('article');
       card.className = 'mod';
@@ -2783,8 +2782,6 @@
         + '<div class="wbox"><span class="wmap" style="aspect-ratio:' + g.w + '/' + g.h + '"><img src="' + ROOT + 'assets/map/' + level + '-land.svg' + MAPV + '" alt="" loading="lazy">'
         + spots.map(x => '<i title="' + esc(x.s.n) + ' · ' + x.n.toLocaleString('en-US') + (x.n === 1 ? ' startup' : ' startups') + '" style="' + pos(x) + ';width:' + rad(x.n) * 2 + 'px;height:' + rad(x.n) * 2 + 'px"></i>').join('')
         + cand.map(label).join('') + '</span></div>'
-        + '<p class="wnote">Where ' + placed.toLocaleString('en-US') + ' of their ' + (Number(d.startups) || placed).toLocaleString('en-US') + ' startups are based.'
-        + (rest ? ' ' + rest.toLocaleString('en-US') + ' more ' + (rest === 1 ? 'is' : 'are') + out + '.' : '') + '</p>'
         + '<a class="ash" href="' + href + '">Open the map</a>';
       grid.insertBefore(card, thirdRow(grid));
       evenCards(root);
