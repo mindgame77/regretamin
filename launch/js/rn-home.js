@@ -88,7 +88,7 @@
   // Sign in (kind 'in') and sign up (kind 'up'): Google or an email link, no password.
   function auth(W, kind, o) {
     o = o || {}; const up = kind === 'up';
-    return `<section class="rh-center"><div class="rh-panel"><h1 class="rh-h">${esc(up ? W.signup_title : W.signin_title)}</h1><form class="rh-form" id="rh-auth" novalidate>`
+    return `<section class="rh-center"><div class="rh-panel"><h1 class="rh-h">${esc(up && o.invited ? W.invited_title : up ? W.signup_title : W.signin_title)}</h1>${up && o.invited ? `<p class="rh-p">${esc(W.invited_sub)}</p>` : ''}<form class="rh-form" id="rh-auth" novalidate>`
       + `<button type="button" class="rh-g" id="rh-google">${G}<span>${esc(up ? W.signup_google : W.signin_google)}</span></button>`
       + `<div class="rh-or"><i></i>${esc(W.or)}<i></i></div>`
       + `<label class="rh-lbl" for="rh-email">${esc(W.email_label)}</label><input class="rh-in" id="rh-email" type="email" autocomplete="email" placeholder="${esc(W.email_ph)}" value="${esc(o.email || '')}">`

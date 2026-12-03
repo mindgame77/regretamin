@@ -38,8 +38,8 @@
     const cl = words.credits_left || ['{n} credit left', '{n} credits left'], inv = esc(words.invite || 'Invite friends');
     const mine = `<a class="rn-cr" id="left" href="/plans/" data-one="${esc(cl[0])}" data-many="${esc(cl[1])}"></a><a class="rn-gift" id="rn-inv" href="/account/invite/" aria-label="${inv}" title="${inv}">${GIFT}<span class="rn-gl">${inv}</span></a>`;
     const acct = o.hooks
-      ? `<a href="${esc(o.signin || '/login/')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="signout">${out}</a></span>`
-      : o.signed ? `${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="rn-so">${out}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
+      ? `<a href="${esc(o.signin || '/?signin=1')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="signout">${out}</a></span>`
+      : o.signed ? `${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="rn-so">${out}</a>` : `<a href="${esc(o.signin || '/?signin=1')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
       + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>`
       + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;

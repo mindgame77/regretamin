@@ -6,7 +6,9 @@
   const ANON = 'regretamin.anon';
   function anonId() { let a = localStorage.getItem(ANON); if (!a) { a = crypto.randomUUID(); localStorage.setItem(ANON, a); } return a; }
   const syncBody = () => document.body.classList.toggle('ppopen', !!document.querySelector('.ov:not([hidden])'));
-  const open = (id) => { const ov = document.getElementById(id); if (!ov) return; document.querySelectorAll('.ov').forEach(o => o.hidden = true); ov.hidden = false; const pw = $('#pwmsg'); if (pw) pw.textContent = ''; syncBody(); };
+  // One sign-in for the whole site (founder, 3 Dec): the home page's sign-in screen. It brings the visitor back to this page afterwards.
+  const goSign = () => { location.href = '/?signin=1&next=' + encodeURIComponent(location.pathname + location.search + location.hash); };
+  const open = (id) => { if (id === 'signup') return goSign(); const ov = document.getElementById(id); if (!ov) return; document.querySelectorAll('.ov').forEach(o => o.hidden = true); ov.hidden = false; const pw = $('#pwmsg'); if (pw) pw.textContent = ''; syncBody(); };
   if (new URLSearchParams(location.search).get('pricing') === '1') { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => open('paywall')); } // from /pricing/
   const closeOv = (o) => { if (o) { o.hidden = true; syncBody(); } };
   // Close any popup with x, Esc or a click on the backdrop
@@ -35,9 +37,9 @@
   })();
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-open],[data-close],[data-buy]'); if (!t) return;
-    if (t.dataset.open && !document.getElementById(t.dataset.open)) return; // real /plans/ or /login/ link when that popup is not on this page
+    if (t.dataset.open === 'signup') { e.preventDefault(); return goSign(); }
+    if (t.dataset.open && !document.getElementById(t.dataset.open)) return; // real /plans/ link when that popup is not on this page
     e.preventDefault();
-    if (t.dataset.open === 'signup') signupMode('new');
     if (t.dataset.open) open(t.dataset.open);
     if (t.dataset.close !== undefined) closeOv(t.closest('.ov'));
     if (t.dataset.buy) buy(t.dataset.buy);
@@ -51,26 +53,6 @@
   }
   // Copy and plans come from launch/copy.json (window.REGRET.copy). fmt fills {name}; pl picks [one, many] by count.
   const T = C.copy.js, B = C.copy.site.billing, SU = C.copy.site.signup;
-  // New-account card vs existing-account sign-in. Same Google button and email link either way.
-  // The +4 shows only on the new-account card. Signing in does not grant credits.
-  function signupMode(mode) {
-    const card = document.querySelector('.sgcard'); if (!card || !SU) return;
-    const inn = mode === 'in';
-    card.classList.toggle('signin', inn);
-    const h = $('#suh'); if (h) h.textContent = inn ? SU.sign_title : SU.title;
-    const s = $('#sus'); if (s) s.textContent = inn ? SU.sign_sub : SU.sub;
-    const a = $('#sufootnew'), b = $('#sufootin'); if (a) a.hidden = inn; if (b) b.hidden = !inn;
-    const sg = $('#signup'); if (sg) sg.classList.remove('buy');
-    const iv = !inn && !!invCode() && !!SU.invited_title;   // a friend's link: "A friend invited you." and +50
-    card.classList.toggle('invited', iv);
-    if (iv) {
-      if (h) h.textContent = SU.invited_title; if (s) s.textContent = SU.invited_sub;
-      const bb = card.querySelector('.sg4 b'); if (bb) bb.textContent = SU.invited_badge;
-    } else { const bb = card.querySelector('.sg4 b'); if (bb && bb.textContent === SU.invited_badge) bb.textContent = '+4'; }
-  }
-  const sul = (id, mode) => { const b = document.getElementById(id); if (b) b.onclick = (e) => { e.preventDefault(); signupMode(mode); }; };
-  sul('sulinkin', 'in'); sul('sulinknew', 'new');
-  if (invCode() && window.REGRET_AU === undefined && document.getElementById('signup')) setTimeout(() => { signupMode('new'); open('signup'); }, 0);   // arrived from a friend's link, not signed in
   // Stripe billing portal (Account "Manage" and the "You already have a plan" link); out = element for the failure message
   async function portal(out) {
     out.textContent = '';
@@ -584,7 +566,7 @@
     const out = inPay ? $('#pmsg2') : inOut ? $('#outmsg') : $('#pwmsg');
     if (!s.session) { // a purchase does not rewrite the Sign in popup ("Sign in to buy" / "No card needed")
       if (oc) return openOut(kind);
-      location.href = ROOT + 'login/';
+      goSign();
       return;
     }
     return checkout(kind, null, out);
