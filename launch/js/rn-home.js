@@ -52,7 +52,7 @@
   };
   // Where each tile goes (founder, 3 Dec): Deals -> the Money flow map, VC firms -> Top 100, Startups -> Founders, Legal cases -> the general map
   // (its opening view, Trends). The map lives at /map/ since the switch-on.
-  const MAPS = { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' };
+  const MAPS = { deals: '/map/?view=flow', firms: '/map/?view=top&chart=active', startups: '/map/?view=founders', cases: '/map/?view=hot' };   // 'hot' is the Trends view
   function tiles(stats) {
     return ['deals', 'firms', 'startups', 'cases'].map((k) => {
       const s = stats[k], t = TILES[k];
@@ -82,7 +82,7 @@
         + `<div class="rh-go">${button(W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`)
       + `<figure class="rh-quote">${o.photo ? `<img src="${esc(o.photo)}" alt="${esc(W.quote_by)}" width="56" height="56">` : `<span class="rh-ph" aria-hidden="true">${esc(String(W.quote_by || '').trim().slice(0, 1))}</span>`}<div><blockquote>“${esc(W.quote)}”</blockquote><figcaption>— ${esc(W.quote_by)}</figcaption></div></figure>`
       + `</div></section>`
-      + `<section class="rh-dr"><div class="rh-drin"><div class="rh-drh"><h2>${esc((real(stats.firms.n) ? fill(W.dragons, { n: num(stats.firms.n) }) : W.dragons_plain)).replace(/\. And /, '.<br class="rh-br"> And ')}</h2><p>${esc(W.dragons_sub)}</p>${['deals', 'firms', 'startups', 'cases'].some((k) => real(stats[k].d)) ? `<div class="rh-mono">${TRI} ${esc(W.added)}</div>` : ''}</div><div class="rh-tiles">${tiles(stats)}</div></div></section>`;
+      + `<section class="rh-dr"><div class="rh-drin"><div class="rh-drh"><h2>${esc((real(stats.firms.n) ? fill(W.dragons, { n: num(stats.firms.n) }) : W.dragons_plain)).replace(/\. And /, '.<br class="rh-br"> And ').replace(real(stats.firms.n) ? num(stats.firms.n) : '\u0000', (n) => `<span class="rh-n">${n}</span>`)}</h2><p>${esc(W.dragons_sub)}</p>${['deals', 'firms', 'startups', 'cases'].some((k) => real(stats[k].d)) ? `<div class="rh-mono">${TRI} ${esc(W.added)}</div>` : ''}</div><div class="rh-tiles">${tiles(stats)}</div></div></section>`;
   }
 
   // Sign in (kind 'in') and sign up (kind 'up'): Google or an email link, no password.
