@@ -1,0 +1,35 @@
+{
+ "_about": "One phrase per score range, written by the founder. 'phrase' null = not written yet. The picture is assets/scores/<range>.png (0-1.png ... 9-10.png); a missing picture shows the phrase alone.",
+ "ranges": {
+  "0-1": {
+   "phrase": null
+  },
+  "1-2": {
+   "phrase": null
+  },
+  "2-3": {
+   "phrase": null
+  },
+  "3-4": {
+   "phrase": null
+  },
+  "4-5": {
+   "phrase": null
+  },
+  "5-6": {
+   "phrase": null
+  },
+  "6-7": {
+   "phrase": null
+  },
+  "7-8": {
+   "phrase": null
+  },
+  "8-9": {
+   "phrase": null
+  },
+  "9-10": {
+   "phrase": null
+  }
+ }
+}
