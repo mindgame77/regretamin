@@ -51,7 +51,11 @@
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rn-small">${esc(W.ask_none)}</p>`;
     const lo = rd.ask_lo != null ? rd.ask_lo : rd.ask, hi = rd.ask_hi != null ? rd.ask_hi : rd.ask;
-    const top = Math.max(...pts.map((p) => p[1]), hi == null ? 0 : hi), step = niceStep(top), ymax = Math.ceil(top / step) * step || step;
+    // The scale covers 95 in 100 rounds (and the ask). A few giant rounds would otherwise press every other dot onto the bottom line
+    // (first real report, 3 Dec: two rounds of $300M and $480M among 460). Those above the scale are counted under the chart, not drawn.
+    const sorted = pts.map((p) => p[1]).sort((u, v) => u - v), p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    const top = Math.max(p95, hi == null ? 0 : hi * 1.25), step = niceStep(top), ymax = Math.ceil(top / step) * step || step;
+    const shown = pts.filter((p) => p[1] <= ymax), off = pts.length - shown.length, rad = shown.length > 150 ? 0.55 : shown.length > 60 ? 0.75 : 1;
     const X0 = 52, X1 = 872, Y0 = 300, Y1 = 20, y = (a) => Y0 - (Y0 - Y1) * (a / ymax);
     const t0 = day(pts.reduce((m, p) => (p[0] < m ? p[0] : m), pts[0][0])), t1 = day(pts.reduce((m, p) => (p[0] > m ? p[0] : m), pts[0][0]));
     const x = (iso) => X0 + (X1 - X0) * (t1 === t0 ? 0.5 : (day(iso) - t0) / (t1 - t0));
@@ -60,14 +64,14 @@
     const grid = axisY.map((a) => `<line x1="${X0}" x2="${X1}" y1="${y(a).toFixed(1)}" y2="${y(a).toFixed(1)}" stroke="#DDE6E2"/><text x="42" y="${(y(a) + 5).toFixed(1)}" text-anchor="end" class="rn-cx">${esc(money(a))}</text>`).join('');
     const d0 = new Date(t0), ticks = []; for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)); m.getTime() <= t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 3, 1))) ticks.push(m);
     const xl = ticks.map((m) => { const tx = Math.max(X0, X0 + (X1 - X0) * ((m.getTime() - t0) / ((t1 - t0) || 1))); return `<text x="${tx.toFixed(1)}" y="328" text-anchor="middle" class="rn-cx">${MON[m.getUTCMonth()]} ’${String(m.getUTCFullYear()).slice(2)}</text>`; }).join('');
-    const dots = pts.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="9" class="rn-cd"/>`).join('');
+    const dots = shown.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${(9 * rad).toFixed(1)}" class="rn-cd"${rad < 1 ? ' style="stroke-width:1.8"' : ''}/>`).join('');
     let band = '';
     if (lo != null && hi != null) {
       const yh = y(hi), yl = y(lo), bh = Math.max(yl - yh, 16), yt = yh - (bh - (yl - yh)) / 2;
       band = `<line x1="${X0}" x2="${X1}" y1="${yh.toFixed(1)}" y2="${yh.toFixed(1)}" class="rn-ca"/>` + (yl - yh > 1 ? `<line x1="${X0}" x2="${X1}" y1="${yl.toFixed(1)}" y2="${yl.toFixed(1)}" class="rn-ca"/>` : '')
         + `<path d="M882 ${yt.toFixed(1)} h8 v${bh.toFixed(1)} h-8" class="rn-cbr"/>${String(W.ask_label || '').split(/\s+/, 2).map((w, i) => `<text x="898" y="${(yt + bh / 2 - 2 + i * 18).toFixed(1)}" class="rn-ct">${esc(w)}</text>`).join('')}`;
     }
-    return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${grid}${xl}${band}${dots}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
+    return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${grid}${xl}${band}${dots}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}${off ? ' ' + esc(fill(off === 1 ? W.ask_off_one : W.ask_off, { n: off, cap: money(ymax) })) : ''}</p></div>`;
   }
   function peers(p, W) {
     if (!p) return `<p class="rn-small">${esc(W.peers_none)}</p>`;

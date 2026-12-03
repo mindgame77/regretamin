@@ -66,7 +66,8 @@ export function deckOf(report) {
 
 // ---- Competitors, who tried, the rest ----------------------------------------------------------------------------------------
 function competitorsOf(research) {
-  const str = (x) => (typeof x === 'string' ? x : x && (x.text || x.v || x.t) || '');
+  // The research writes news and strong points as { what, src } (seen on the first real report, 3 Dec); older shapes stay readable.
+  const str = (x) => (typeof x === 'string' ? x : x && (x.what || x.text || x.v || x.t) || '');
   return list(research && research.competitors).slice(0, 5).map((c) => ({
     name: text(c.name, 80), line: text(c.what, 240) || null, site: https(c.site), move: text(c.move, 200) || null,
     has: [c.raised && c.raised.text ? c.raised.text : '', ...list(c.strong).map(str), ...list(c.facts).map((f) => f && f.v)].map((x) => text(x, 200)).filter(Boolean).slice(0, 4),
@@ -75,10 +76,18 @@ function competitorsOf(research) {
 }
 // A company is drawn only when we know what happened to it (one of the three statuses) AND hold a source link. Never one without both.
 const STATUSES = ['Acquired', 'Changed direction', 'Shut down'];
+// A founder of a company that tried this before. The research gives names (plain strings); when it gives no address of its own, the link
+// opens a LinkedIn search for that name and company, so the reader can find and ask them. It is a search, never a guessed profile address.
+function founderOf(f, company) {
+  const name = text(typeof f === 'string' ? f : f && f.name, 80);
+  if (!name) return { name: '', url: null };
+  const own = https(f && typeof f === 'object' ? f.url : null);
+  return { name, url: own || 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent((name + ' ' + (text(company, 80) || '')).trim()) };
+}
 function triedOf(research) {
   return list(research && research.tried).filter((t) => t && STATUSES.includes(t.status) && https(t.src) && text(t.name)).slice(0, 3).map((t) => ({
     name: text(t.name, 80), years: text(t.years, 30) || null, status: t.status,
-    happened: text(t.happened, 300), src: https(t.src), founders: list(t.founders).slice(0, 3).map((f) => ({ name: text(f && f.name, 80), url: https(f && f.url) })) }));
+    happened: text(t.happened, 300), src: https(t.src), founders: list(t.founders).slice(0, 3).map((f) => founderOf(f, t.name)).filter((f) => f.name) }));
 }
 
 // ---- The page --------------------------------------------------------------------------------------------------------------

@@ -106,7 +106,9 @@
   "credits_left": [
    "{n} credit left",
    "{n} credits left"
-  ]
+  ],
+  "ask_off": "{n} bigger rounds, above {cap}, are not drawn.",
+  "ask_off_one": "{n} bigger round, above {cap}, is not drawn."
  },
  "todo": [
   "toolbar_title",
