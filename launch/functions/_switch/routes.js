@@ -9,7 +9,6 @@
 //   /?pricing=1       the pricing popup -> /plans/
 //   /home-new/        the private address of steps 3 to 5 -> /
 //   /ready/           the old upload page: with ?report=<id> the new report, otherwise the home page
-//   /account/score/   the old list of pitch reports -> /
 export function redirectFor(input) {
   const u = new URL(input, 'https://regretamin.com');
   const p = u.pathname.replace(/\/index\.html$/, '/'), q = u.searchParams, s = u.search;
@@ -24,6 +23,5 @@ export function redirectFor(input) {
   if (dir === '/login/') return '/?signin=1' + (s ? '&' + s.slice(1) : '');
   if (dir === '/home-new/') return '/' + s;
   if (dir === '/ready/') return /[?&]report=[^&]/.test(s) ? '/report-new/' + s : '/';
-  if (dir === '/account/score/') return '/';
   return null;
 }

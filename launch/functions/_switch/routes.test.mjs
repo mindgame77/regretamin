@@ -30,7 +30,7 @@ test('the old addresses lead to the new pages', () => {
   assert.equal(R('/ready/?demo=finished-8'), '/');
   assert.equal(R('/ready/?report=11111111-2222-3333-4444-555555555555'), '/report-new/?report=11111111-2222-3333-4444-555555555555');
   assert.equal(R('/ready/?report=abc&pdf=1'), '/report-new/?report=abc&pdf=1');
-  assert.equal(R('/account/score/'), '/');
+  assert.equal(R('/account/score/'), null);   // My score is a real page again (3 Dec): the list of the account's reports
 });
 test('the new report pages and every other page are left alone', () => {
   for (const u of ['/report-new/?report=a', '/report-phone/?report=a', '/map/?view=flow', '/investors/', '/vc/a16z/', '/privacy/', '/account/', '/api/report', '/api/report-status'])

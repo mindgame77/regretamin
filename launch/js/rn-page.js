@@ -1,6 +1,7 @@
 /* The new report page's controller (onboarding step 2): reads the address (?report=<id>), the sign-in and the pictures, asks
    /api/report-view for the page data, draws it with rn-report.js, and moves the deck window. It starts nothing and charges nothing. */
 (function () {
+  let PDF_ASKED = false;
   const C = window.REGRET || {};
   const sb = C.url && C.key && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
   const RN = window.RN, R = window.RNReport;
@@ -65,6 +66,8 @@
     on('#rn-prev', () => { extras.deck.off = back.length ? back.pop() : Math.max(0, extras.deck.off - fits()); paint(); });
     root.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => { back = []; extras.deck.off = R.firstOf(R.lineOf(view.deck.tiles), Number(b.dataset.tile)); paint(); }));
     on('#rn-pdf', (e) => savePdf(e.currentTarget));
+    // "Download PDF" in the account's list of reports opens the report with ?pdf=1: the download starts by itself, once.
+    if (new URLSearchParams(location.search).get('pdf') === '1' && !PDF_ASKED) { PDF_ASKED = true; const b = document.getElementById('rn-pdf'); if (b) setTimeout(() => b.click(), 300); }
     on('#rn-ai', async (e) => { const b = e.currentTarget, t = b.textContent; try { await navigator.clipboard.writeText(R.aiText(view, WORDS)); b.textContent = W.ai_done; setTimeout(() => { b.textContent = t; }, 2000); } catch (x) { /* no clipboard: nothing to say */ } });
     const f = root.querySelector('#rn-fb');
     if (f) f.addEventListener('submit', async (e) => {
