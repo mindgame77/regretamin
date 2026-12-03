@@ -86,7 +86,7 @@ export function limitResearch(research) {
     limits: { competitors: LIMITS.competitors, tried: LIMITS.tried, competitors_cut: cutC + (Number(r.competitors_more) || 0), tried_cut: cutT, tried_no_status: tried.length - withStatus.length } };
 }
 // Added to the question the research asks (the shared prompt is not edited): the three statuses, and at most three.
-export const TRIED_NOTE = `\n\nFor "tried_before": set "outcome" to exactly one of "Acquired", "Changed direction" or "Shut down", and leave the company out when none of the three is what the source says. Give at most 3 companies.`;
+export const TRIED_NOTE = `\n\nFor "tried_before": set "outcome" to exactly one of "Acquired", "Changed direction" or "Shut down", and leave the company out when none of the three is what the source says. Give at most 3 companies. For each also give "backers": the names of up to 5 of its investors, only the ones a page from your search results names; an empty list when no page names them. Never guess an investor.`;
 
 // The founders' own history (founder, 3 Dec: a founder gave his LinkedIn, had sold a company, and the report neither looked it up nor
 // showed it). LinkedIn itself cannot be opened; the research searches the web for the founders the deck names instead. Added to the

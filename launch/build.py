@@ -88,8 +88,8 @@ def rn_header():
     mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{q(cl[0])}" data-many="{q(cl[1])}" data-buy="{q(RNW["buy_short"])}"></a>'
             f'<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="{inv}" title="{inv}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
             f'<div class="rn-ivbox" id="invbox" hidden><b>{q(RNW["invite_box_title"])}</b><p>{q(RNW["invite_box_text"])}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="{q(RNW["invite_link_aria"])}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="{q(RNW["copied_btn"])}">{q(RNW["copy_btn"])}</button></div></div></span>'
-            f'<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>{q(RNW["account"])}</span>{CHEV}</button>'
-            f'<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>'
+            f'<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-hav" id="av"></span><span>{q(RNW["account"])}</span>{CHEV}</button>'
+            f'<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-hav rn-hav2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>'
             + f'<span class="rn-mlab">{q(RNW["account_label"])}</span>' + ''.join(f'<a href="{q(h)}">{q(t)}</a>' for t, h in RNW['account_menu'])
             + f'<a href="/plans/" data-open="paywall">{q(RNW["buy_more"])}</a><div class="rn-sep"></div><a href="#" id="signout">{OUT}{q(RNW["sign_out"])}</a></div></span>')
     acct = f'<a href="/?signin=1" id="signin" class="rn-si" data-open="signup">{q(RNW["sign_in"])}</a><span id="acct" hidden>{mine}</span>'

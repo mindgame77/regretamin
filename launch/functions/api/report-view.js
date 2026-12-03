@@ -5,7 +5,7 @@
 //  - the report must be a finished new-flow report AND paid as 'full': the database says so from credit_log (report_paid), not a
 //    field of the row, which its owner can edit. Not paid = 404 and nothing else: no part of an unpaid report is sent.
 import { switchState, mayUse, isNewFlowDone } from './_report/job.js';
-import { buildView } from './_report/view.js';
+import { buildView, backerNames } from './_report/view.js';
 import { rangeKey, choose, valid, show } from './_report/phrases.js';
 import { PICS } from './_report/phrase_pics.js';
 
@@ -55,5 +55,9 @@ export async function onRequestPost(ctx) {
       pick = valid(kept, key, PICS) ? kept : choose(key, PICS, fromId(id));
     }
   }
-  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines }), id });
+  // Investor names of competitors and of those who tried before, matched to the firms we hold, so each can open its page (read-only;
+  // null when the function is not installed: the names show as plain text).
+  const names = backerNames(row.result);
+  const slugs = names.length ? await rpc('report_firm_slugs', { p_names: names }) : null;
+  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines }, slugs && typeof slugs === 'object' ? slugs : null), id });
 }

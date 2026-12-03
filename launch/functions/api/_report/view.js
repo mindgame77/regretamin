@@ -78,15 +78,46 @@ export function deckOf(report) {
   return { slides: num(report.company && report.company.slides) || null, tiles: out };
 }
 
+// Investors named for a competitor or for a company that tried before: at most 5 (founder, 3 Dec). A name is given as text or as
+// { name, slug }. An investor we hold opens its page: the slug comes with the row (our own data) or from the names the database matched
+// (report_firm_slugs: lower-case name -> slug, listed firms only, one firm per name). A name we do not hold stays plain text.
+export const BACKERS_MAX = 5;
+const nameOf = (b) => text(typeof b === 'string' ? b : b && b.name, 80);
+function backersOf(items, slugs) {
+  const seen = new Set(), out = [];
+  for (const b of list(items)) {
+    const name = nameOf(b), key = (name || '').toLowerCase(); if (!name || seen.has(key)) continue; seen.add(key);
+    const slug = text(b && typeof b === 'object' ? b.slug : null, 80) || text(slugs && slugs[key], 80) || null;
+    out.push({ name, slug: slug && /^[a-z0-9][a-z0-9-]*$/.test(slug) ? slug : null });
+    if (out.length === BACKERS_MAX) break;
+  }
+  return out;
+}
+// The investor names of a report that have no page yet, for the lookup (report-view.js asks the database once).
+export function backerNames(report) {
+  const rs = (report && report.research) || {}, out = new Set();
+  for (const c of list(rs.competitors)) for (const b of list(c && c.backers && c.backers.list).slice(0, BACKERS_MAX)) if (!(b && b.slug)) { const n = nameOf(b); if (n) out.add(n); }
+  for (const t of list(rs.tried)) for (const b of list(t && t.backers).slice(0, BACKERS_MAX)) { const n = nameOf(b); if (n) out.add(n); }
+  return [...out].slice(0, 60);
+}
+// What this deck's own founders have, of the three things the "founders who raised" cards count (founder, 3 Dec: a green check when they
+// have it). Only from what the reading or the founder lookup found: a special thing or the strongest thing of that kind, a top university,
+// a company the lookup found. True or null (not known); never a guess, never "they lack it".
+export function founderHas(report) {
+  const r = report || {}, kinds = new Set(list(r.special).map((x) => String(x && x.kind || '').toLowerCase()));
+  if (r.lead && r.lead.kind) kinds.add(String(r.lead.kind).toLowerCase());
+  const before = list(r.research && r.research.founders_before).length > 0;
+  return { uni: kinds.has('university') || null, co: kinds.has('past employer') || null, built: kinds.has('earlier company') || before || null };
+}
 // ---- Competitors, who tried, the rest ----------------------------------------------------------------------------------------
-function competitorsOf(research) {
+function competitorsOf(research, slugs) {
   // The research writes news and strong points as { what, src } (seen on the first real report, 3 Dec); older shapes stay readable.
   const str = (x) => (typeof x === 'string' ? x : x && (x.what || x.text || x.v || x.t) || '');
   return list(research && research.competitors).slice(0, 5).map((c) => ({
     name: text(c.name, 80), line: text(c.what, 240) || null, site: https(c.site), move: text(c.move, 200) || null,
     has: [c.raised && c.raised.text ? c.raised.text : '', ...list(c.strong).map(str), ...list(c.facts).map((f) => f && f.v)].map((x) => text(x, 200)).filter(Boolean).slice(0, 4),
     news: list(c.news).slice(0, 2).map((n) => ({ text: text(str(n), 220), src: https(n && n.src) })).filter((n) => n.text),
-    backers: { ours: !!(c.backers && c.backers.ours), list: list(c.backers && c.backers.list).slice(0, 6).map((b) => ({ name: text(b && b.name, 80), slug: text(b && b.slug, 80) || null })).filter((b) => b.name) } }));
+    backers: { ours: !!(c.backers && c.backers.ours), list: backersOf(c.backers && c.backers.list, slugs) } }));
 }
 // A company is drawn only when we know what happened to it (one of the three statuses) AND hold a source link. Never one without both.
 const STATUSES = ['Acquired', 'Changed direction', 'Shut down'];
@@ -98,20 +129,21 @@ function founderOf(f, company) {
   const own = https(f && typeof f === 'object' ? f.url : null);
   return { name, url: own || 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent((name + ' ' + (text(company, 80) || '')).trim()) };
 }
-function triedOf(research) {
+function triedOf(research, slugs) {
   return list(research && research.tried).filter((t) => t && STATUSES.includes(t.status) && https(t.src) && text(t.name)).slice(0, 3).map((t) => ({
     name: text(t.name, 80), years: text(t.years, 30) || null, status: t.status,
-    happened: text(t.happened, 300), src: https(t.src), founders: list(t.founders).slice(0, 3).map((f) => founderOf(f, t.name)).filter((f) => f.name) }));
+    happened: text(t.happened, 300), src: https(t.src), founders: list(t.founders).slice(0, 3).map((f) => founderOf(f, t.name)).filter((f) => f.name),
+    backers: backersOf(t.backers, slugs) }));   // blank when the research found none
 }
 
 // ---- The page --------------------------------------------------------------------------------------------------------------
-export function buildView(id, report, numbers, phrase, firms) {
+export function buildView(id, report, numbers, phrase, firms, slugs) {
   const r = report || {}, co = r.company || {}, rs = r.research || {}, nb = numbers || {};
   const score = num(r.scores && r.scores.deck);
   const peers = nb.peers && num(nb.peers.known) >= 5 ? {
     rounds: num(nb.peers.rounds), months: num(nb.peers.months), known: num(nb.peers.known),
     uni: Math.round(100 * (num(nb.peers.uni) || 0) / nb.peers.known), co: Math.round(100 * (num(nb.peers.co) || 0) / nb.peers.known), built: Math.round(100 * (num(nb.peers.built) || 0) / nb.peers.known),
-    unis: list(nb.peers.unis).slice(0, 3).map((x) => text(x, 80)), cos: list(nb.peers.cos).slice(0, 3).map((x) => text(x, 80)) } : null;
+    unis: list(nb.peers.unis).slice(0, 3).map((x) => text(x, 80)), cos: list(nb.peers.cos).slice(0, 3).map((x) => text(x, 80)), mine: founderHas(r) } : null;
   // The ask chart's rounds come from the database for the deck's real stage, the same rounds as the founders block (report_view_numbers).
   const nr = nb.rounds, rounds = nr ? { n: num(nr.n), p25: num(nr.p25), p50: num(nr.p50), p75: num(nr.p75), p90: num(nr.p90),
     amounts: list(nr.amounts).map(num).filter((x) => x != null).slice(0, 400),
@@ -128,8 +160,8 @@ export function buildView(id, report, numbers, phrase, firms) {
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },
     raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },
     deck: deckOf(r),
-    competitors: competitorsOf(rs),
-    tried: triedOf(rs),
+    competitors: competitorsOf(rs, slugs),
+    tried: triedOf(rs, slugs),
     company: text(co.name, 80) || null,
   };
 }

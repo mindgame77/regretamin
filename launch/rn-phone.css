@@ -50,3 +50,4 @@
 .rp-excrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-twelve{font:600 28px Geist,sans-serif;color:#10201C;white-space:nowrap;line-height:1}.rp-twelve small{font:400 14px Geist,sans-serif;color:#5F6F6A}
 
 .rp-found{margin-top:8px}.rp-found b{color:#10201C;font-weight:600}.rp-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}
+.rp-box.rp-mine{position:relative;border-color:#0A6B43;box-shadow:inset 0 0 0 1px #0A6B43;overflow:visible}.rp-has{position:absolute;top:-10px;right:-8px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#0A6B43;border:3px solid #fff;color:#fff}.rp-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rp-lab2{margin:12px 0 4px;font:500 11px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#44544F}
