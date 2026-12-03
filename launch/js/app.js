@@ -132,7 +132,7 @@
       retry(); return;
     }
     if (!b.signed_in && cached() && PAINT_TRY < 2) { retry(); return; } // cached session still being restored: don't flash signed-out yet
-    $('#left').textContent = pl(b.left, T.nav_left, { n: b.left, free: b.signed_in ? '' : T.free });
+    hd('#left').textContent = pl(b.left, T.nav_left, { n: b.left, free: b.signed_in ? '' : T.free });
     hdr(b.signed_in);
     document.querySelectorAll('[data-out]').forEach(x => x.hidden = b.signed_in);
     if (!b.signed_in) { PAINT_TRY = 0; ACCT = null; document.querySelectorAll('[data-in]').forEach(x => x.hidden = true); return; }
