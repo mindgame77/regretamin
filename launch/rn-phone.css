@@ -1,0 +1,47 @@
+/* The phone report (onboarding step 5, board 4): one card at a time. Loaded after rn.css; only the .rp-* classes and the page's own body class. */
+.rn-phone{min-height:100vh;display:flex;flex-direction:column}.rn-phone #rn-root{flex:1;display:flex;flex-direction:column;align-items:center;min-height:0}
+.rp{width:100%;max-width:480px;height:max(600px,calc(100dvh - 76px - 64px));display:flex;flex-direction:column;box-sizing:border-box;font-family:Geist,sans-serif;color:#10201C}
+.rp-top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 10px;font:600 16px Geist,sans-serif}.rp-pos{font:500 13px 'Geist Mono',monospace;letter-spacing:.04em;color:#5F6F6A}
+.rp-bar{margin:0 20px;height:4px;border-radius:2px;background:#DDE6E2}.rp-bar i{display:block;height:4px;border-radius:2px;background:#10201C;transition:width .2s}
+.rp-card{flex:1;min-height:0;margin:14px 16px 0;border:1px solid #DDE6E2;border-radius:28px;padding:20px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.rp-scroll{overflow-y:auto;overscroll-behavior:contain}
+.rp-cream{background:#FFF0DC}.rp-green{background:#E2F6EC}.rp-grey{background:#F3F7F5}.rp-blue{background:#E8F1FA}.rp-lilac{background:#EFEBFA}
+.rp-nav{display:flex;gap:12px;padding:12px 20px 16px}.rp-nav .rn-btn{flex:1;border-radius:22px}.rp-nav .rn-btn-dark{flex:1.4}
+/* card parts */
+.rp-label{font:500 13px 'Geist Mono',monospace;letter-spacing:.04em;color:#5F6F6A;text-transform:uppercase}
+.rp-head{display:flex;flex-direction:column;gap:2px}.rp-title{font:600 19px/1.2 Geist,sans-serif;letter-spacing:-.01em}.rp-sub{font:400 14px Geist,sans-serif;color:#5F6F6A}
+.rp-head .rn-subh{display:flex;align-items:center;gap:10px;margin:0}.rp-head .rn-chip{flex:none;width:36px;height:36px;border-radius:18px;background:#fff;border:1px solid #DDE6E2;display:flex;align-items:center;justify-content:center}
+.rp-head .rn-subh h3,.rp-head .rn-subh span:last-child{font:600 19px/1.2 Geist,sans-serif;letter-spacing:-.01em;margin:0}
+.rp-box{background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:14px 16px;flex:none}
+.rp-pic{display:block;width:210px;height:210px;max-width:60%;max-height:26dvh;border-radius:20px;object-fit:cover;align-self:center;flex:none}
+.rp-phrase{margin:0;font:600 56px/1 Geist,sans-serif;letter-spacing:-.05em;overflow-wrap:anywhere}.rp-ph2{font-size:40px}.rp-ph3{font-size:28px;letter-spacing:-.03em}
+.rp-line{margin:0;font:400 18px/1.4 Geist,sans-serif}.rp-line b{font-weight:600}
+.rp-tiles{display:flex;gap:8px}.rp-tile{flex:1;min-width:0;background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:12px 6px;text-align:center}
+.rp-tile b{display:block;font:600 28px/1 Geist,sans-serif;white-space:nowrap}.rp-tile small{font:500 15px Geist,sans-serif}.rp-tile span{display:block;margin-top:5px;min-height:34px;font:400 13px/1.3 Geist,sans-serif;color:#5F6F6A}
+.rp-t-score b{color:#B5560A}.rp-t-fit b{color:#1B7A4B}.rp-t-red b{color:#B42318}
+.rp-acts{display:flex;gap:8px;margin-top:auto}.rp-acts .rn-btn{flex:1;padding:0 8px;font-size:15px;font-weight:600}
+.rp-pill{display:inline-block;padding:5px 11px;border-radius:14px;font:600 13px Geist,sans-serif;background:#fff;color:#10201C;border:1px solid #DDE6E2;white-space:nowrap}.rp-pill-g{background:#E6F4EC;color:#1B7A4B}
+.rp-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rp-foot{margin-top:14px}
+.rp-big{margin:0 0 6px;font:500 19px/1.4 Geist,sans-serif}.rp-mid{margin:0;font:500 16px/1.4 Geist,sans-serif}.rp-text{margin:0 0 4px;font:400 14px/1.4 Geist,sans-serif}.rp-small{margin:0;font:400 15px/1.4 Geist,sans-serif;color:#5F6F6A}
+.rp-grey{color:#5F6F6A}.rp-pct{font:600 26px Geist,sans-serif}.rp-red{color:#B42318}
+.rp-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rp-fact{background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:12px 14px}
+.rp-lab{display:block;margin-bottom:4px;font:500 12px 'Geist Mono',monospace;letter-spacing:.05em;color:#5F6F6A;text-transform:uppercase}.rp-fact b{font:600 17px/1.3 Geist,sans-serif;overflow-wrap:anywhere}
+.rp-list{padding:4px 16px}.rp-firm{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #DDE6E2}.rp-firm:last-child{border-bottom:0}
+.rp-fi{flex:none;width:38px;height:38px;border-radius:10px;background:#10201C;color:#fff;display:flex;align-items:center;justify-content:center;font:600 14px Geist,sans-serif}
+.rp-firm>div{flex:1;min-width:0}.rp-firm b{display:block;font:600 16px Geist,sans-serif;overflow-wrap:anywhere}.rp-firm span:not(.rp-fi):not(.rp-pill){display:block;font:400 13px Geist,sans-serif;color:#5F6F6A}
+.rp-more{display:flex;align-items:center;gap:10px;margin-top:auto}.rp-more b{font:600 15px Geist,sans-serif}.rp-card>.rn-btn{width:100%}
+.rp-avs{display:flex}.rp-avs i{width:30px;height:30px;margin-left:-8px;border-radius:50%;background:#fff;border:1px solid #DDE6E2;display:flex;align-items:center;justify-content:center;font:600 11px Geist,sans-serif;font-style:normal}.rp-avs i:first-child{margin-left:0}.rp-avs .rp-avn{background:#10201C;color:#fff}
+.rp-chart{display:block;width:100%;height:auto}.rp-cx{font:400 11px Geist,sans-serif;fill:#5F6F6A}.rp-cd{fill:#fff;stroke:#10201C;stroke-width:2}.rp-ca{fill:#F0861E;fill-opacity:.35;stroke:#F0861E}.rp-ct{font:600 12px Geist,sans-serif;fill:#B5560A}.rp-cap{margin:6px 0 0;font:400 14px/1.4 Geist,sans-serif;color:#5F6F6A}
+.rp-ent{display:flex;gap:10px;align-items:flex-start}.rp-ent>div{flex:1;min-width:0}.rp-ent b{display:block;font:600 16px/1.25 Geist,sans-serif}.rp-ent p{margin:5px 0 0;font:400 14px/1.4 Geist,sans-serif}.rp-ent p.rp-grey{font-size:13px;margin-top:4px}
+.rp-m-r,.rp-m-a,.rp-m-g{flex:none;width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font:700 12px Geist,sans-serif}
+.rp-m-r{background:#FDECEA;color:#B42318}.rp-m-a{background:#FFF0DC;color:#B5560A}.rp-m-g{background:#E6F4EC;color:#1B7A4B;font-size:14px}
+.rp-who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.rp-who b{font:600 21px Geist,sans-serif;letter-spacing:-.02em}.rp-who>div{display:flex;flex-direction:column}.rp-who span.rp-grey{font:400 13px Geist,sans-serif}
+.rp-av{flex:none;width:44px;height:44px;border-radius:12px;background:#10201C;color:#fff;display:flex;align-items:center;justify-content:center;font:600 18px Geist,sans-serif}
+.rp-gap{height:10px}.rp-gap:last-child{display:none}.rp-links{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px;font:600 15px Geist,sans-serif}.rp-links a{color:#10201C}
+.rp-q{display:flex;gap:12px;align-items:flex-start}.rp-q span{flex:none;width:28px;height:28px;border-radius:14px;background:#10201C;color:#F0861E;font:600 13px 'Geist Mono',monospace;display:flex;align-items:center;justify-content:center}
+.rp-fq{display:block;margin:0}.rp-fq .rn-photo{display:inline-block;width:64px;height:64px;border-radius:50%;overflow:hidden;border:1px solid #DDE6E2;vertical-align:middle;margin-right:12px}.rp-fq .rn-photo img,.rp-fq .rn-photo span{width:100%;height:100%;object-fit:cover;display:flex;align-items:center;justify-content:center}
+.rp-fq>div{display:inline-block;vertical-align:middle}.rp-fq .rn-qt{margin:12px 0 0;font:italic 500 16px/1.4 Geist,sans-serif}.rp-fq .rn-qb{font:400 13px 'Geist Mono',monospace;color:#5F6F6A}
+.rp-fq figcaption{display:inline-block;vertical-align:middle}.rp-fq blockquote{display:block}
+.rp-fb{display:flex;flex-direction:column;gap:12px}.rp-fb textarea{width:100%;box-sizing:border-box;min-height:130px;border:1.5px solid #7C8C86;border-radius:10px;padding:14px 16px;font:400 16px/1.4 Geist,sans-serif;color:#10201C;background:#fff;resize:vertical}
+.rp-fb .rn-btn{width:100%}
+.rp-state{max-width:480px;margin:48px auto;padding:0 20px;font-size:18px;line-height:1.45}

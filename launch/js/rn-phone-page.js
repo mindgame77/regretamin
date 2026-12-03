@@ -1,0 +1,71 @@
+/* The phone report's controller (onboarding step 5): reads the address (?report=<id>) and the sign-in, asks /api/report-view for the same
+   page data as the desktop report, and shows it one card at a time (rn-phone.js). It starts nothing and charges nothing. */
+(function () {
+  const C = window.REGRET || {};
+  const sb = C.url && C.key && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
+  const RN = window.RN, R = window.RNReport, PH = window.RNPhone;
+  const read = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
+  const SITE = read('rn-words'), OWN = read('rn-phone');
+  const WORDS = { words: Object.assign({}, SITE.words, OWN.words), fixed: SITE.fixed };
+  const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
+  const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
+  const id = new URLSearchParams(location.search).get('report') || '';
+  let view = null, list = [], at = 0, draft = '';
+
+  const say = (text) => { root.innerHTML = `<p class="rp-state" role="status">${RN.esc(text)}</p>`; };
+  const fromHash = () => { const n = parseInt((location.hash.match(/^#card-(\d+)$/) || [])[1], 10); return Number.isFinite(n) ? n - 1 : 0; };
+  const show = (n, push) => {
+    at = Math.min(Math.max(0, n), list.length - 1);
+    root.innerHTML = PH.frame(list, at, WORDS);
+    if (push) { try { history.replaceState(null, '', '#card-' + (at + 1)); } catch (e) {} }
+    wire();
+  };
+  const build = () => { list = PH.cards(view, WORDS, { photo: C.photo || null, draft }); };
+
+  let lib = null;
+  const loadLib = () => (window.pdfMake ? Promise.resolve(window.pdfMake) : (lib = lib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/assets/vendor/pdfmake-0.2.23.min.js'; s.onload = () => ok(window.pdfMake); s.onerror = () => { lib = null; no(new Error('pdfmake')); }; document.head.appendChild(s); })));
+  async function savePdf(btn) {   // the same PDF as the desktop report: made from the same view
+    btn.disabled = true;
+    try {
+      const pm = await loadLib(), base = location.origin + '/assets/fonts/';
+      pm.fonts = { Geist: { normal: base + 'Geist-Regular.ttf', bold: base + 'Geist-SemiBold.ttf', italics: base + 'Geist-Regular.ttf', bolditalics: base + 'Geist-SemiBold.ttf' },
+        GeistMono: { normal: base + 'GeistMono-Regular.ttf', bold: base + 'GeistMono-Regular.ttf', italics: base + 'GeistMono-Regular.ttf', bolditalics: base + 'GeistMono-Regular.ttf' } };
+      const slug = String(view.company || 'report').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'report';
+      await new Promise((ok, no) => { try { pm.createPdf(R.pdfDoc(view, WORDS)).download(`regretamin-${slug}-${new Date().toISOString().slice(0, 10)}.pdf`, ok); } catch (e) { no(e); } setTimeout(ok, 20000); });
+    } catch (e) { window.print(); } finally { btn.disabled = false; }
+  }
+
+  function wire() {
+    const on = (sel, fn) => { const el = root.querySelector(sel); if (el) el.addEventListener('click', fn); };
+    on('#rp-prev', () => show(at - 1, true)); on('#rp-next', () => show(at + 1, true));
+    on('#rn-pdf', (e) => savePdf(e.currentTarget));
+    on('#rn-ai', async (e) => { const b = e.currentTarget, t = b.textContent; try { await navigator.clipboard.writeText(R.aiText(view, WORDS)); b.textContent = W.ai_done; setTimeout(() => { b.textContent = t; }, 1800); } catch (er) { /* the browser refused */ } });
+    const f = root.querySelector('#rn-fb');
+    if (f) {
+      const t = root.querySelector('#rn-fbt'); t.addEventListener('input', () => { draft = t.value; });
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); const txt = t.value.trim(), m = root.querySelector('#rn-fbm'); if (!txt || !sb) return;
+        const { error } = await sb.from('ready_feedback').insert({ report_id: id, missing: txt.slice(0, 4000) });
+        m.textContent = error ? '' : W.feedback_thanks; if (!error) { t.value = ''; draft = ''; }
+      });
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!list.length || /^(TEXTAREA|INPUT)$/.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'ArrowRight') show(at + 1, true); else if (e.key === 'ArrowLeft') show(at - 1, true);
+  });
+
+  async function start() {
+    if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) { head.innerHTML = RN.header(W, { signed: false }); return say(W.not_found); }
+    const { data } = await sb.auth.getSession(); const ses = data && data.session;
+    head.innerHTML = RN.header(W, { signed: !!ses });
+    if (!ses) return say(W.signed_out);
+    say(W.loading);
+    const q = await fetch('/api/report-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ id }) }).catch(() => null);
+    if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // the same words for a switch that is off, a report that is not paid, one that is not yours
+    view = (await q.json()).view;
+    build(); show(fromHash(), false);
+  }
+  document.getElementById('rn-ft').innerHTML = RN.footer(W);
+  start().then(() => RN.wireHeader(document), () => RN.wireHeader(document));
+})();
