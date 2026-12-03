@@ -5,31 +5,31 @@
    nothing is spelled out here except the six fixed headers' places. */
 (function (root) {
   const P = root.RN || (typeof require !== 'undefined' ? require('./rn-parts.js') : null);
-  const { esc, fill, link, button, firmRow, founderQuote } = P;
+  const { esc, fill, link, button } = P;
   const usd = (n) => (n == null ? '' : n >= 1e6 ? '$' + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M' : n >= 1e3 ? '$' + Math.round(n / 1e3) + 'K' : '$' + Math.round(n));
   const num = (n) => Number(n).toLocaleString('en-US');
   const H = (words, key) => words.fixed[key];
   const section = (n, key, words, inner) => `<section class="rn-sec" id="${key}" aria-label="${esc(H(words, key))}"><div class="rn-sh"><span class="rn-num">${String(n).padStart(2, '0')}</span><h2>${esc(H(words, key))}</h2></div>${inner}</section>`;
 
   // ---- result ---------------------------------------------------------------------------------------------------------------
-  // The phrase of the score's range and its picture. A range with no phrase yet shows the plain sentence; a missing picture shows
-  // the phrase alone (no empty frame).
+  // The phrase of the score's range and its picture, the picture on the left of the phrase (the board's square). A range with no phrase
+  // yet shows the plain sentence; a missing picture shows the phrase alone (no empty frame).
   function result(v, W) {
     const r = v.result, ph = r.phrase;
     const phrase = ph && ph.text ? ph.text : (r.score != null ? fill(W.score_fallback, { n: Math.round(r.score * 10) / 10 }) : '');
     const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : '';
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
-    const tile = (cls, n, label) => `<div class="rn-tile ${cls}"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
-    return `<section class="rn-result${pic ? '' : ' rn-nopic'}" aria-label="Result">${pic}<div class="rn-rbody"><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}`
-      + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score)}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
+    const tile = (cls, n, label, unit) => `<div class="rn-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
+    return `<section class="rn-result${pic ? '' : ' rn-nopic'}" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}</div>`
+      + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? ' /10' : '')}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
   }
 
   // ---- what's exceptional ---------------------------------------------------------------------------------------------------
   function exceptional(v, W) {
     const e = v.exceptional;
     const card = (c) => `<div class="rn-card rn-exc"><span class="rn-pill">${esc(c.kind || '')}</span><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
-    const short = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
-    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}"><h2 class="rn-bt">${esc(W.fixed.exceptional)}</h2><div class="rn-cards">${e.cards.map(card).join('')}</div>${short}</section>`;
+    const none = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
+    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div>${none}</section>`;
   }
 
   // ---- facts: always Stage, Country, Sectors, Ask ---------------------------------------------------------------------------
@@ -40,31 +40,55 @@
   }
 
   // ---- Your raise -----------------------------------------------------------------------------------------------------------
+  // The ask chart: each similar round is a ring dot (date along the bottom, amount up the side); the founder's ask is a band across the
+  // chart with a bracket on the right. The deck holds one ask, so the band is as thin as the ask; a range (ask_lo, ask_hi) draws as a band.
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  const niceStep = (max) => { const raw = max / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
   function askChart(rd, W) {
-    if (!rd || !rd.amounts || rd.amounts.length < 5) return `<p class="rn-small">${esc(W.ask_none)}</p>`;
-    const a = rd.amounts, ask = rd.ask, lo = Math.min(a[0], ask == null ? a[0] : ask), hi = Math.max(a[a.length - 1], ask == null ? 0 : ask);
-    const w = 936, h = 200, x = (n) => 24 + (w - 48) * (hi === lo ? 0.5 : (n - lo) / (hi - lo));
-    const dots = a.map((n, i) => `<circle cx="${x(n).toFixed(1)}" cy="${(70 + (i % 5) * 14).toFixed(0)}" r="4.5" class="rn-cd"/>`).join('');
-    const band = rd.p25 != null && rd.p75 != null ? `<rect x="${x(rd.p25).toFixed(1)}" y="40" width="${Math.max(2, x(rd.p75) - x(rd.p25)).toFixed(1)}" height="120" class="rn-cb"/>` : '';
-    const mark = ask != null ? `<line x1="${x(ask).toFixed(1)}" x2="${x(ask).toFixed(1)}" y1="24" y2="176" class="rn-ca"/><text x="${x(ask).toFixed(1)}" y="18" text-anchor="middle" class="rn-ct">${esc(usd(ask))}</text>` : '';
-    const axis = [lo, rd.p50, hi].filter((n) => n != null).map((n) => `<text x="${x(n).toFixed(1)}" y="${h - 6}" text-anchor="middle" class="rn-cx">${esc(usd(n))}</text>`).join('');
-    return `<div class="rn-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(W.ask_title)}">${band}${dots}${mark}${axis}</svg><p class="rn-small">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
+    const pts = rd && rd.points ? rd.points : [];
+    if (pts.length < 5) return `<p class="rn-small">${esc(W.ask_none)}</p>`;
+    const lo = rd.ask_lo != null ? rd.ask_lo : rd.ask, hi = rd.ask_hi != null ? rd.ask_hi : rd.ask;
+    const top = Math.max(...pts.map((p) => p[1]), hi == null ? 0 : hi), step = niceStep(top), ymax = Math.ceil(top / step) * step || step;
+    const X0 = 52, X1 = 872, Y0 = 300, Y1 = 20, y = (a) => Y0 - (Y0 - Y1) * (a / ymax);
+    const t0 = day(pts.reduce((m, p) => (p[0] < m ? p[0] : m), pts[0][0])), t1 = day(pts.reduce((m, p) => (p[0] > m ? p[0] : m), pts[0][0]));
+    const x = (iso) => X0 + (X1 - X0) * (t1 === t0 ? 0.5 : (day(iso) - t0) / (t1 - t0));
+    const axisY = []; for (let a = 0; a <= ymax + 1e-6; a += step) axisY.push(a);
+    const money = (a) => (a === 0 ? '$0M' : a >= 1e6 ? '$' + (Math.round(a / 1e5) / 10).toString().replace(/\.0$/, '') + 'M' : '$' + Math.round(a / 1e3) + 'K');
+    const grid = axisY.map((a) => `<line x1="${X0}" x2="${X1}" y1="${y(a).toFixed(1)}" y2="${y(a).toFixed(1)}" stroke="#DDE6E2"/><text x="42" y="${(y(a) + 5).toFixed(1)}" text-anchor="end" class="rn-cx">${esc(money(a))}</text>`).join('');
+    const d0 = new Date(t0), ticks = []; for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)); m.getTime() <= t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 3, 1))) ticks.push(m);
+    const xl = ticks.map((m) => { const tx = Math.max(X0, X0 + (X1 - X0) * ((m.getTime() - t0) / ((t1 - t0) || 1))); return `<text x="${tx.toFixed(1)}" y="328" text-anchor="middle" class="rn-cx">${MON[m.getUTCMonth()]} ’${String(m.getUTCFullYear()).slice(2)}</text>`; }).join('');
+    const dots = pts.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="9" class="rn-cd"/>`).join('');
+    let band = '';
+    if (lo != null && hi != null) {
+      const yh = y(hi), yl = y(lo), bh = Math.max(yl - yh, 16), yt = yh - (bh - (yl - yh)) / 2;
+      band = `<line x1="${X0}" x2="${X1}" y1="${yh.toFixed(1)}" y2="${yh.toFixed(1)}" class="rn-ca"/>` + (yl - yh > 1 ? `<line x1="${X0}" x2="${X1}" y1="${yl.toFixed(1)}" y2="${yl.toFixed(1)}" class="rn-ca"/>` : '')
+        + `<path d="M882 ${yt.toFixed(1)} h8 v${bh.toFixed(1)} h-8" class="rn-cbr"/>${String(W.ask_label || '').split(/\s+/, 2).map((w, i) => `<text x="898" y="${(yt + bh / 2 - 2 + i * 18).toFixed(1)}" class="rn-ct">${esc(w)}</text>`).join('')}`;
+    }
+    return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${grid}${xl}${band}${dots}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
   }
   function peers(p, W) {
     if (!p) return `<p class="rn-small">${esc(W.peers_none)}</p>`;
-    const c = (pill, pct, text, names) => `<div class="rn-card"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}</div>`;
+    const c = (pill, pct, text, names) => `<div class="rn-card rn-peer"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}</div>`;
     return `<div class="rn-cards">${c(W.peer_uni, p.uni, W.peer_uni_t, p.unis)}${c(W.peer_co, p.co, W.peer_co_t, p.cos)}${c(W.peer_built, p.built, W.peer_built_t, [])}</div>`;
   }
-  function raise(v, W, logos) {
+  // The firms table is the live My investors row (js/my-investors-report.js and its stylesheet), drawn by RN.firmTable; under it the dark
+  // "more" row: the stack of the next firms' initials, the "+N" chip, the words and the red button.
+  function moreRow(v, W) {
+    const f = v.raise.firms, rest = f.fit != null ? Math.max(0, f.fit - f.rows.length - f.avatars.length) : 0;
+    const stack = f.avatars.length ? `<span class="rn-avs">${f.avatars.map((n) => `<i>${esc(P.initials(n))}</i>`).join('')}${rest > 0 ? `<i class="rn-avn">+${rest}</i>` : ''}</span>` : '';
+    return `<div class="rn-seeall"><div class="rn-seel">${stack}<b>${esc(W.fit_more)}</b></div>${button(f.fit != null ? fill(W.fit_all, { n: f.fit }) : W.fit_all_none, { kind: 'red', href: `${v.raise.investors_path}?report=${encodeURIComponent(v.id)}` })}</div>`;
+  }
+  function raise(v, W, x) {
     const r = v.raise, rows = r.firms.rows;
-    const table = rows.length ? `<div class="rn-table" role="table"><div class="rn-th" role="row"><span></span><span>${esc(W.col_firm)}</span><span>${esc(W.col_fit)}</span><span>${esc(W.col_want)}</span><span>${esc(W.col_status)}</span></div>${rows.map((f, i) => firmRow(f, i, W, logos)).join('')}`
-      + `<div class="rn-seeall"><span class="rn-avs">${r.firms.avatars.map((n) => `<i>${esc(P.initials(n))}</i>`).join('')}</span><b>${esc(W.fit_more)}</b>${button(r.firms.fit != null ? fill(W.fit_all, { n: r.firms.fit }) : W.fit_all_none, { kind: 'red', href: `${r.investors_path}?report=${encodeURIComponent(v.id)}` })}</div></div>` : '';
-    return `<div class="rn-block rn-cream">${table}</div><h3 class="rn-bt2">${esc(W.ask_title)}</h3><div class="rn-whitebox">${askChart(r.rounds, W)}</div><h3 class="rn-bt2">${esc(W.peers_title)}</h3>${peers(r.peers, W)}`;
+    const table = rows.length ? P.firmTable(rows, { report: v.id, logos: x && x.logos, rule: x && x.rule, after: moreRow(v, W) }) : '';
+    return `<div class="rn-block rn-cream">${table}<div class="rn-sub">${P.subhead('ask', W.ask_title)}<div class="rn-whitebox">${askChart(r.rounds, W)}</div></div>`
+      + `<div class="rn-sub">${P.subhead('founders', W.peers_title)}${peers(r.peers, W)}</div></div>`;
   }
 
   // ---- Your deck: every slide's comments are one long line, in slide order, and the window shows a batch of it. The buttons move the
   // comments (Next on by one batch, Previous back by the same); a slide's tile jumps the comments to that slide. A slide with nothing to
-  // fix has one line of its own, so every tile has somewhere to jump to.
+  // fix has one line of its own, so every tile has somewhere to jump to ("Whole deck" with nothing has none: its tile shows the start).
   const BATCH = 3;   // comments in the window
   const tileName = (t, W) => (t.n ? String(t.n) : t.key === 'whole' ? W.deck_whole : W.not_in_deck);
   function lineOf(tiles) {
@@ -72,37 +96,53 @@
     tiles.forEach((t, ti) => {
       const before = out.length;
       [['red', t.red], ['amber', t.amber], ['good', t.good]].forEach(([kind, items]) => items.forEach((it) => out.push({ tile: ti, kind, it })));
-      if (out.length === before) out.push({ tile: ti, empty: true });
+      if (out.length === before && t.key !== 'whole') out.push({ tile: ti, empty: true });
     });
     return out;
   }
   const firstOf = (line, ti) => Math.max(0, line.findIndex((e) => e.tile === ti));
+  const MARK = { red: ['rn-m-r', '●'], amber: ['rn-m-a', '●'], good: ['rn-m-g', '✓'], empty: ['rn-m-g', '✓'] };
   function deck(v, W, st, pics) {
     const tiles = v.deck.tiles; if (!tiles.length) return '';
-    const line = lineOf(tiles), off = Math.min(Math.max(0, st.off || 0), line.length - 1), win = line.slice(off, off + BATCH), on = win[0].tile;
+    const line = lineOf(tiles), off = Math.min(Math.max(0, st.off || 0), Math.max(0, line.length - 1)), win = line.slice(off, off + BATCH);
     const worst = (t) => (t.red.length ? 'r' : t.amber.length ? 'a' : t.good.length ? 'g' : 'n');
-    const strip = tiles.map((t, k) => `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${win.some((e) => e.tile === k)}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span></span><span class="rn-cnt">${t.red.length ? `<i class="rn-c-r">${t.red.length}</i>` : ''}${t.amber.length ? `<i class="rn-c-a">${t.amber.length}</i>` : ''}${t.good.length ? `<i class="rn-c-g">${t.good.length}</i>` : ''}</span></button>`).join('');
-    const entry = (e) => { const t = tiles[e.tile], slide = `<span class="rn-slidepill">${esc(t.n ? fill(W.slide_pill, { n: t.n }) : tileName(t, W))}</span>`;
-      if (e.empty) return `<li class="rn-it rn-it-empty">${slide}<p class="rn-small">${esc(W.deck_empty)}</p></li>`;
-      const it = e.it; return `<li class="rn-it rn-it-${e.kind}">${slide}<b>${esc(it.what)}</b>${it.fix ? `<p>${esc(it.fix)}</p>` : ''}${it.why ? `<p class="rn-small">${esc(it.why)}</p>` : ''}</li>`; };
+    const cnt = (cls, n) => (n ? `<i class="${cls}">${n}</i>` : '');
+    const strip = tiles.map((t, k) => `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${win.some((e) => e.tile === k)}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span>${t.n && pics && pics[t.n] ? '' : '<span class="rn-bars"><u></u><u></u></span>'}</span><span class="rn-cnt">${cnt('rn-c-r', t.red.length)}${cnt('rn-c-a', t.amber.length)}${cnt('rn-c-g', t.good.length)}</span></button>`).join('');
+    const entry = (e) => { const m = MARK[e.empty ? 'empty' : e.kind];
+      if (e.empty) return `<div class="rn-dc"><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(W.deck_empty)}</b></div></div>`;
+      const it = e.it; return `<div class="rn-dc"><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(it.what)}</b></div>${it.fix || it.why ? `<p>${esc(it.fix || '')}${it.why ? ` <span class="rn-grey-t">${esc(it.why)}</span>` : ''}</p>` : ''}</div>`; };
+    // the comments of one slide go under one heading; a line between slides
+    const groups = []; win.forEach((e) => { const g = groups[groups.length - 1]; if (g && g.tile === e.tile) g.items.push(e); else groups.push({ tile: e.tile, items: [e] }); });
+    const body = groups.map((g) => { const t = tiles[g.tile]; return `<div class="rn-dg"><h3>${esc(t.n ? fill(W.slide_pill, { n: t.n }) : tileName(t, W))}</h3>${g.items.map(entry).join('')}</div>`; }).join('');
     return `<div class="rn-block rn-blue"><div class="rn-strip"><div class="rn-win" id="rn-win">${strip}</div></div>`
-      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: off === 0 })}${button(W.deck_next, { id: 'rn-next', disabled: off + BATCH >= line.length })}</div>`
-      + `<div class="rn-panel" id="rn-panel" data-off="${off}" data-slide="${on}"><ul>${win.map(entry).join('')}</ul></div></div>`;
+      + `<div class="rn-panel" id="rn-panel" data-off="${off}" data-slide="${win.length ? win[0].tile : 0}">${body}<div class="rn-fade"></div>`
+      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: off === 0, chip: '↑', chipLeft: true })}${button(W.deck_next, { id: 'rn-next', kind: 'dark', disabled: off + BATCH >= line.length, chip: '↓' })}</div></div></div>`;
   }
 
-  // ---- Competitors, who tried -----------------------------------------------------------------------------------------------
+  // ---- Competitors, who tried (one lilac block with the questions to ask), rows of four columns ------------------------------------
+  const initial = (n) => String(n || '').trim().slice(0, 1).toUpperCase();
   function competitors(v, W) {
     if (!v.competitors.length) return `<p class="rn-small">${esc(W.comp_none)}</p>`;
-    return `<div class="rn-comps">${v.competitors.map((c) => `<div class="rn-card rn-comp"><div class="rn-row"><span class="rn-fi">${esc(P.initials(c.name))}</span><b class="rn-h3">${esc(c.name)}</b></div>${c.line ? `<p>${esc(c.line)}</p>` : ''}`
-      + (c.has.length ? `<span class="rn-lab">${esc(W.comp_has)}</span><ul>${c.has.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
-      + (c.news.length ? `<span class="rn-lab">${esc(W.comp_news)}</span><ul>${c.news.map((n) => `<li>${esc(n.text)}${n.src ? ' ' + link(n.src, W.source || 'Source', W) : ''}</li>`).join('')}</ul>` : '')
-      + (c.backers.list.length ? `<span class="rn-lab">${esc(W.comp_backed)}</span><p>${esc(c.backers.list.map((b) => b.name).join(', '))}</p>` : '') + '</div>').join('')}</div>`;
+    const col = (label, inner) => `<div><div class="rn-lab rn-lab-b">${esc(label)}</div>${inner}</div>`;
+    return `<div class="rn-rows">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who"><span class="rn-av">${esc(initial(c.name))}</span><b>${esc(c.name)}</b></div>${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
+      + col(W.comp_has, c.has.length ? `<b class="rn-b16">${esc(c.has[0])}</b>${c.has.length > 1 ? `<p class="rn-grey-t">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '')
+      + col(W.comp_news, c.news.length ? c.news.map((n) => `<p>${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '')
+      + col(W.comp_backed, c.backers.list.length ? `<p class="rn-grey-t">${esc(c.backers.list.map((b) => b.name).join(', '))}</p>` : '') + '</div>').join('')}</div>`;
   }
+  const STATUS = { 'Acquired': 'rn-s-a', 'Changed direction': 'rn-s-c', 'Shut down': 'rn-s-s' };
   function tried(v, W) {
     if (!v.tried.length) return `<p class="rn-small">${esc(W.tried_none)}</p>`;
-    return `<div class="rn-comps">${v.tried.map((t) => `<div class="rn-card rn-comp"><div class="rn-row"><b class="rn-h3">${esc(t.name)}</b>${t.status ? `<span class="rn-pill rn-grey">${esc(t.status)}</span>` : ''}</div>${t.years ? `<span class="rn-lab">${esc(t.years)}</span>` : ''}<p>${esc(t.happened)}</p>`
-      + (t.src ? `<p>${link(t.src, W.tried_read, W)}</p>` : '') + t.founders.filter((f) => f.url).map((f) => `<p>${link(f.url, f.name, W)}</p>`).join('') + '</div>').join('')}</div>`
-      + `<div class="rn-block rn-grey"><h3 class="rn-bt2">${esc(W.ask_founders)}</h3><ol>${W.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ol></div>`;
+    return `<div class="rn-rows">${v.tried.map((t) => `<div class="rn-crow"><div><div class="rn-who"><span class="rn-av">${esc(initial(t.name))}</span><b>${esc(t.name)}</b></div>${t.years ? `<p class="rn-years">${esc(t.years)}</p>` : ''}</div>`
+      + `<div><div class="rn-status ${STATUS[t.status] || ''}"><i></i>${esc(t.status)}</div><p class="rn-grey-t">${esc(t.happened)}</p></div>`
+      + `<div class="rn-links">${t.src ? link(t.src, W.tried_read, W, 'rn-ul') : ''}${t.founders.filter((f) => f.url).map((f) => link(f.url, f.name, W, 'rn-ul')).join('')}</div></div>`).join('')}</div>`;
+  }
+  const askFounders = (W) => `<div class="rn-askf">${P.subhead('askf', W.ask_founders)}<ol>${W.questions.map((q, i) => `<li><span>${i + 1}</span>${esc(q)}</li>`).join('')}</ol></div>`;
+  const lilac = (v, W) => `<div class="rn-block rn-lilac">${competitors(v, W)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${askFounders(W)}</div>`;
+
+  // ---- your feedback: the founder's photo and quote, then the box ----------------------------------------------------------------
+  function feedback(W, x) {
+    return P.founderQuote(W, x && x.photo)
+      + `<form class="rn-fb" id="rn-fb"><textarea id="rn-fbt" rows="4" maxlength="4000" placeholder="${esc(W.feedback_prompt)}" aria-label="${esc(W.feedback_prompt)}"></textarea><div class="rn-fbr">${button(W.feedback_send, { kind: 'dark', id: 'rn-fbs' })}</div><p class="rn-small" id="rn-fbm" aria-live="polite"></p></form>`;
   }
 
   // ---- the page -------------------------------------------------------------------------------------------------------------
@@ -111,9 +151,9 @@
     const Ww = Object.assign({}, W.words, { fixed: W.fixed });
     const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}</span></div>`;
     return `${toolbar}<div class="rn-body">${result(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
-      + section(1, 'raise', Ww, raise(v, Ww, x.logos)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics)) 
-      + section(3, 'competitors', Ww, competitors(v, Ww) + `<h3 class="rn-bt2" id="tried">${esc(Ww.fixed.tried)}</h3>` + tried(v, Ww))
-      + section(4, 'feedback', Ww, `${founderQuote(Ww)}<form class="rn-fb" id="rn-fb"><textarea id="rn-fbt" rows="4" maxlength="4000" placeholder="${esc(Ww.feedback_prompt)}" aria-label="${esc(Ww.feedback_prompt)}"></textarea>${button(Ww.feedback_send, { kind: 'dark', id: 'rn-fbs' })}<p class="rn-small" id="rn-fbm" aria-live="polite"></p></form>`) + '</div>';
+      + section(1, 'raise', Ww, raise(v, Ww, x)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics))
+      + section(3, 'competitors', Ww, lilac(v, Ww))
+      + section(4, 'feedback', Ww, feedback(Ww, x)) + '</div>';
   }
 
   // ---- Copy for AI and Download PDF: both built from the view's blocks, nothing else --------------------------------------------
@@ -136,6 +176,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

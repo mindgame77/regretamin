@@ -30,19 +30,23 @@ export function exceptionalOf(report, opt = {}) {
 }
 
 // ---- Your raise: five firms --------------------------------------------------------------------------------------------------
-export function raiseFirms(report, research, fitN) {
-  const tip = new Map(list(research && research.investors).map((t) => [t && t.slug, t]));
-  const firms = list(report && report.firms).filter((f) => f && f.slug && f.tier !== 'held' && f.tier !== 'feedback' && f.tier !== 'long');
-  const rows = firms.slice(0, RAISE_FIRMS).map((f) => {
-    const t = tip.get(f.slug) || {}, wants = list(t.wants);
-    return { slug: f.slug, name: text(f.name, 80), city: text(f.city, 60) || null, country: text(f.country, 3) || null, tier: text(f.tier, 20) || null,
-      want: wants[0] ? { text: text(wants[0].text, 200), have: text(wants[0].have, 200) || null, src: https(wants[0].src) } : null,
-      more_wants: Math.max(0, wants.length - 1),
-      badges: list(t.badges).slice(0, 2).map((b) => ({ k: text(b.k, 12), v: text(b.v, 40) })),
-      apply: https(t.apply) };
+// The rows are the My investors list itself (mi_list, best first, the same lights, signals and activity) and its "They want / You have"
+// lines (mi_lines), so the page draws the same row as the live table. Only the five shown rows carry lines; only gold and green fit.
+const FIT_LIGHTS = ['gold', 'green'];
+export function raiseFirms(miList, miLines, fitN) {
+  const all = list(miList && miList.firms).filter((f) => f && f.slug && FIT_LIGHTS.includes(f.light));
+  const byslug = new Map(list(miLines && miLines.firms).map((g) => [g && g.slug, list(g && g.lines)]));
+  const rows = all.slice(0, RAISE_FIRMS).map((f) => {
+    const lines = byslug.get(f.slug) || [];
+    const hit = lines.filter((l) => l && Array.isArray(l.have) && l.have.length), top = (hit.length ? hit : lines).slice(0, 1).concat(hit.slice(1, 4));
+    return { slug: text(f.slug, 120), name: text(f.name, 80), city: text(f.city, 60) || null, state: text(f.state, 20) || null, country: text(f.country, 3) || null, light: f.light,
+      activity: text(f.activity, 40) || null, signals: list(f.signals).map((x) => text(x, 12)).slice(0, 8),
+      deals_now: num(f.deals_now), deals_prev: num(f.deals_prev), led_now: num(f.led_now),
+      lines: top.filter(Boolean).map((l) => ({ quote: text(l.quote, 240) || null, summary: text(l.summary, 240), type: text(l.type, 40) || null, src: https(l.src),
+        have: list(l.have).map((h) => text(h, 200)).filter(Boolean).slice(0, 3) })) };
   });
-  const rest = firms.slice(RAISE_FIRMS, RAISE_FIRMS + 4).map((f) => text(f.name, 80));
-  return { rows, avatars: rest, fit: num(fitN) };
+  const rest = all.slice(RAISE_FIRMS, RAISE_FIRMS + 4).map((f) => text(f.name, 80));
+  return { rows, avatars: rest, fit: miList ? all.length : num(fitN) };
 }
 
 // ---- The deck window: one long line of feedback, every slide in order --------------------------------------------------------
@@ -54,7 +58,7 @@ export function deckOf(report) {
   put(report.reds, 'red'); put(report.yellows, 'amber'); put(report.good, 'good');
   const top = Math.max(num(report.company && report.company.slides) || 0, ...Array.from(tiles.values()).map((t) => t.n || 0));
   const out = [];
-  if (tiles.has('whole')) out.push(tiles.get('whole'));
+  out.push(tile('whole'));                                   // "Whole deck" is always the first tile
   for (let i = 1; i <= top; i++) out.push(tile('s' + i));
   if (tiles.has('missing')) out.push(tiles.get('missing'));
   return { slides: num(report.company && report.company.slides) || null, tiles: out };
@@ -78,7 +82,7 @@ function triedOf(research) {
 }
 
 // ---- The page --------------------------------------------------------------------------------------------------------------
-export function buildView(id, report, numbers, phrase) {
+export function buildView(id, report, numbers, phrase, firms) {
   const r = report || {}, co = r.company || {}, rs = r.research || {}, nb = numbers || {};
   const score = num(r.scores && r.scores.deck);
   const peers = nb.peers && num(nb.peers.known) >= 5 ? {
@@ -87,7 +91,8 @@ export function buildView(id, report, numbers, phrase) {
     unis: list(nb.peers.unis).slice(0, 3).map((x) => text(x, 80)), cos: list(nb.peers.cos).slice(0, 3).map((x) => text(x, 80)) } : null;
   // The ask chart's rounds come from the database for the deck's real stage, the same rounds as the founders block (report_view_numbers).
   const nr = nb.rounds, rounds = nr ? { n: num(nr.n), p25: num(nr.p25), p50: num(nr.p50), p75: num(nr.p75), p90: num(nr.p90),
-    amounts: list(nr.amounts).map(num).filter((x) => x != null).slice(0, 400), months: num(nr.months) || 24,
+    amounts: list(nr.amounts).map(num).filter((x) => x != null).slice(0, 400),
+    points: list(nr.points).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}/.test(String(p[0])) && num(p[1]) != null).map((p) => [String(p[0]).slice(0, 10), num(p[1])]).slice(0, 400), months: num(nr.months) || 24,
     ask: num(co.ask_usd), stage: text(nb.stage, 20), sector: text(nb.sector || co.sector, 60) || null } : null;
   const ask = num(co.ask_usd);
   return {
@@ -96,7 +101,7 @@ export function buildView(id, report, numbers, phrase) {
     exceptional: exceptionalOf(r),
     facts: { stage: text(rs.stage || co.stage, 30) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },
-    raise: { firms: raiseFirms(r, rs, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },
+    raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },
     deck: deckOf(r),
     competitors: competitorsOf(rs),
     tried: triedOf(rs),

@@ -37,6 +37,11 @@ export async function onRequestPost(ctx) {
   if (!row || !isNewFlowDone(row)) return json({ error: 'not_found' }, 404);
   const rpc = async (fn, args) => { try { const q = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return q.ok ? await q.json() : null; } catch (e) { return null; } };
   if ((await rpc('report_paid', { p_report: id })) !== true) return json({ error: 'not_found' }, 404);
+  // The five firms are the My investors list itself and its "They want / You have" lines (the same functions the Investors page calls).
+  // mi_list is the full list, so only the first rows of it are passed on, never the whole list. Null: the rows show their empty state.
+  const miList = await rpc('mi_list', { p_report: id });
+  const top = ((miList && miList.firms) || []).filter((f) => f && (f.light === 'gold' || f.light === 'green')).slice(0, 5).map((f) => f.slug);
+  const miLines = top.length ? await rpc('mi_lines', { p_report: id, p_slugs: top }) : null;
   const numbers = await rpc('report_view_numbers', { p_report: id });   // null (not found, or the function is not installed yet): the blocks that need it show their empty state
   // The phrase of the score's range: chosen once at random and saved with the report (report_phrase_save: the first one saved wins).
   const score = row.result && row.result.scores ? row.result.scores.deck : null, key = rangeKey(score);
@@ -50,5 +55,5 @@ export async function onRequestPost(ctx) {
       pick = valid(kept, key, PICS) ? kept : choose(key, PICS, fromId(id));
     }
   }
-  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null), id });
+  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines }), id });
 }
