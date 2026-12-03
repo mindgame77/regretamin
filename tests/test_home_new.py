@@ -59,3 +59,11 @@ def test_numbers_come_from_the_maps_own_answer():
     js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
     assert "v2_map_cached" in js and "totals" in js and "world" in js        # the same source as the map's headline
     assert 'deals: {' not in js                                               # no number is written into the page
+
+
+def test_a_failed_run_is_read_where_the_job_writes_it():
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    api = open(os.path.join(ROOT, 'launch', 'functions', 'api', 'report.js'), encoding='utf-8').read()
+    assert 'fail: { code, screen: failScreen(code)' in api                   # the job writes job.fail.screen
+    assert 'job.fail.screen' in js and 'job.failScreen' not in js            # and the page reads the same place
+    assert 'j.running' in js                                                 # a run already going is followed, not shown as an error

@@ -201,25 +201,34 @@
     if (buf) makeSlides(buf, rid, uid);                // the pictures are made while the report is read
     follow(rid, tok);
   }
+  // Following a report. The request to /api/report stays open while the report is written; the page reads the progress next to it.
+  // One ending only (the report, or one error screen). A failed run writes job.fail.screen (could_not_read / still_working): that picks the screen.
+  // When the answer is "a run is already going" (a second press, or a connection that dropped), the page keeps reading the progress until that run ends.
   async function follow(rid, tok) {
-    let done = false;
+    let over = false, watch = false;
+    const end = (fn) => { if (over) return; over = true; fn(); };
+    const open = () => { location.href = '/report-new/?report=' + encodeURIComponent(rid); };
+    const again = () => { say(H.reading(W, STATS, null)); follow(rid, tok); };
+    const failed = (job) => (job && job.fail && job.fail.screen === 'could_not_read' ? fail('err_unreadable', backToBox('pdf')) : fail('err_busy', again));
+    const look = async () => { try { const g = await sb.from('ready_reports').select('status,job:result->job').eq('id', rid).maybeSingle(); return g.data || null; } catch (e) { return null; } };
     const poll = async () => {
-      if (done) return;
-      const g = await sb.from('ready_reports').select('result').eq('id', rid).maybeSingle();
-      const job = g.data && g.data.result && g.data.result.job;
-      if (!done && job) {
-        if (job.failScreen) { done = true; return job.failScreen === 'still_working' ? fail('err_busy', () => { done = false; say(H.reading(W, STATS, null)); follow(rid, tok); }) : fail('err_unreadable', backToBox('pdf')); }
-        say(H.reading(W, STATS, job));
-      }
-      if (!done) setTimeout(poll, 3000);
+      if (over) return;
+      const row = await look(), job = row && row.job;
+      if (over) return;
+      if (watch && job && job.stage === 'failed') return end(() => failed(job));
+      if (watch && row && row.status === 'done' && job && job.kind === 'full') return end(open);
+      if (job && job.stage !== 'failed') say(H.reading(W, STATS, job));
+      setTimeout(poll, 3000);
     };
     setTimeout(poll, 2500);
     const q = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: rid }) }).catch(() => null);
-    done = true;
     const j = q ? await q.json().catch(() => ({})) : {};
-    if (q && q.ok && j.report) { location.href = '/report-new/?report=' + encodeURIComponent(rid); return; }
-    const key = !q ? 'err_busy' : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : 'err_busy';
-    fail(key, key === 'err_busy' || key === 'err_credits' ? () => { say(H.reading(W, STATS, null)); follow(rid, tok); } : backToBox('pdf'));
+    if (q && q.ok && j.report) return end(open);
+    if (q && q.ok && j.running) { watch = true; return; }
+    const key = !q ? null : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : null;
+    if (key) return end(() => fail(key, key === 'err_credits' ? again : backToBox('pdf')));
+    const row = await look();                              // the run failed, or the connection did: the run's own note says which screen
+    end(() => failed(row && row.job));
   }
 
   // ---- start ------------------------------------------------------------------------------------------------------------------
