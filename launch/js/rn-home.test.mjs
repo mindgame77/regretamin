@@ -129,7 +129,7 @@ test('switched off: the box takes nothing and says so; the map button stays', ()
 });
 
 test('each tile opens its map (founder, 3 Dec)', () => {
-  assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' });
+  assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top&chart=active', startups: '/map/?view=founders', cases: '/map/' });
   const html = H.tiles({ deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } });
   assert.equal((html.match(/<a class="rh-tile" href="\/map\/(\?view=(flow|top|founders))?"/g) || []).length, 4);
 });
