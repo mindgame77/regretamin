@@ -197,10 +197,11 @@ test('the deck: the buttons move the comments, not the tiles; one long line in s
   assert.deepEqual(line.map((e) => (e.empty ? '-' : e.it.what)).slice(0, 8), ['-', 'Red 1', 'Red 2', 'Red 3', 'Red 4', 'Red 5', '-', 'Amber 3']);   // slide 1 has its empty line, then slide 2's five, in slide order
   assert.ok(line.every((e, i) => i === 0 || e.tile >= line[i - 1].tile));
   const panel = (st) => { const h = R.render(v, WORDS, null, { deck: st }), p = h.slice(h.indexOf('id="rn-panel"'));
-    let slide = ''; const items = []; for (const m of p.matchAll(/<h3>(.*?)<\/h3>|<div class="rn-dc">(.*?)<\/div><\/div>|<div class="rn-dc">(.*?)<\/div>(?=<\/div>)/g)) { if (m[1] != null) slide = m[1]; else items.push('|' + slide + '|' + String(m[2] || m[3]).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')); }
+    let slide = ''; const items = []; for (const m of p.matchAll(/<h3>(.*?)<\/h3>|<div class="rn-dc" data-e>(.*?)<\/div><\/div>|<div class="rn-dc" data-e>(.*?)<\/div>(?=<\/div>)/g)) { if (m[1] != null) slide = m[1]; else items.push('|' + slide + '|' + String(m[2] || m[3]).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')); }
     return { h, items }; };
   const first = panel({ off: 0 }), second = panel({ off: R.BATCH });
-  assert.equal(first.items.length, R.BATCH); assert.ok(first.h.includes('id="rn-prev" disabled') && !first.h.includes('id="rn-next" disabled'));
+  assert.equal(first.items.length, line.length); assert.equal(second.items.length, line.length - R.BATCH);   // the line is drawn from the first comment in view to its end; the window cuts it
+  assert.ok(first.h.includes('id="rn-prev" disabled') && !first.h.includes('id="rn-next" disabled'));
   assert.ok(first.items[1].includes('Red 1') && second.items[0].includes('Red 3'));                       // Next moved the comments on by one batch
   const allTiles = (h) => (h.match(/data-tile="(\d+)"/g) || []).length; assert.equal(allTiles(first.h), tiles.length); assert.equal(allTiles(second.h), tiles.length);   // the tiles never change
   assert.ok(second.h.indexOf('id="rn-prev"') < second.h.indexOf('id="rn-next"'));

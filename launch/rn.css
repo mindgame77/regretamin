@@ -43,6 +43,8 @@
 .rn-t-score b{color:#8A4B00}.rn-t-fit b{color:#0A6B43}.rn-t-red b{color:#B42318}
 /* cards, pills */
 .rn-cards{display:flex;gap:16px}
+/* what's exceptional: two cards in a line, so four make two lines (founder, 2 Dec); one card takes the whole line */
+#exceptional .rn-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#exceptional .rn-cards>:only-child{grid-column:1/-1}
 .rn-card{flex:1;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .rn-peer{padding:20px 22px;min-width:0;flex:1}
 .rn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -79,7 +81,8 @@
 .rn-w-r .rn-shot{background:#FDECEA}.rn-w-a .rn-shot{background:#FFF0DC}.rn-w-g .rn-shot{background:#E2F6EC}
 .rn-cnt{display:flex;gap:8px;justify-content:center;min-height:18px}.rn-cnt i{display:inline-flex;gap:3px;align-items:center;font:500 13px 'Geist Mono',monospace;font-style:normal}
 .rn-cnt i::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.rn-c-r{color:#B42318}.rn-c-a{color:#8A4B00}.rn-c-g{color:#0A6B43}
-.rn-panel{position:relative;height:560px;overflow:hidden;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:12px 28px 0}
+/* as tall as its comments up to 560px (the board's size), then it cuts the line; room at the bottom for the buttons */
+.rn-panel{position:relative;max-height:560px;min-height:180px;box-sizing:border-box;overflow:hidden;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:12px 28px 84px}
 .rn-dg+.rn-dg{margin-top:28px;padding-top:27px;border-top:2px solid #C3D0CA}
 .rn-dg h3{margin:0;font:600 22px/1.2 Geist,sans-serif;padding:8px 0 4px}
 .rn-dc{padding:13px 0}.rn-dh{display:flex;gap:12px;align-items:center;font:600 18px/1.3 Geist,sans-serif}.rn-dh>span{font:600 17px Geist,sans-serif;width:14px;text-align:center;flex:none}
