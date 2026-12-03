@@ -10,10 +10,20 @@ const https = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : null);
 
 // ---- What's exceptional ------------------------------------------------------------------------------------------------------
 // A card the reading marked as a top university, or that names a university from the list.
+// A list entry is a plain name, or { full: [...], short: [...] } (view_rules.js says when a short name counts). Names match as whole words.
+const STUDY = /universit|college|degree|studied|graduat|alumn|ph\.?d|mba|b\.?sc|m\.?sc|dropout|dropped out|research(ed|er)? at|professor|lab\b/i;
+const says = (t, name) => { const n = String(name || '').trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return !!n && new RegExp(`(^|[^a-z0-9])${n}([^a-z0-9]|$)`).test(t); };
 export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUST_READING) {
-  const t = `${it && it.what || ''} ${it && it.why || ''}`.toLowerCase();
-  if (listOfNames.some((n) => n && t.includes(String(n).toLowerCase()))) return true;
-  return !!trust && /universit/i.test(String(it && it.kind || ''));
+  const raw = `${it && it.what || ''} ${it && it.why || ''}`, t = raw.toLowerCase();
+  const uni = /universit/i.test(String(it && it.kind || ''));
+  const study = uni || STUDY.test(raw);
+  for (const e of listOfNames || []) {
+    if (!e) continue;
+    if (typeof e === 'string') { if (says(t, e)) return true; continue; }
+    if ((e.full || []).some((n) => says(t, n))) return true;
+    if (study && (e.short || []).some((n) => says(t, n))) return true;
+  }
+  return !!trust && uni;
 }
 // What the reading found, in two places: `lead` (the ONE strongest thing, "lead with this": for example a founder who built and sold a
 // company) and `special` (up to three more, each of a kind from the Secret sauce list). The reading never repeats the lead among the special

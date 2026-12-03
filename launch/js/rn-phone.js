@@ -24,7 +24,7 @@
     const t = (cls, n, label, unit) => `<div class="rp-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
     return { id: 'result', tone: 'cream', section: null, scroll: true, html: `<div class="rp-label">${esc(W.toolbar_title)}</div>${pic}<h1 class="rp-phrase${size}">${esc(phrase)}</h1>${line ? `<p class="rp-line">${line}</p>` : ''}`
       + `<div class="rp-tiles">${t('rp-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? '/10' : '')}${t('rp-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${t('rp-t-red', String(r.red), W.tile_red)}</div>`
-      + `<div class="rp-acts">${button(W.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(W.ai, { id: 'rn-ai' })}</div>` };
+      + `<div class="rp-acts">${button(W.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(W.ai, { id: 'rn-ai' })}${W.upload ? button(W.upload, { href: '/', id: 'rn-new' }) : ''}</div>` };
   }
   // 2. What's exceptional: one card for each item the page shows (1, 2 or 4). None found: no card (rule 0.2, a block with nothing in it is not drawn); the count at the top follows the list.
   function exceptional(v, W) {
