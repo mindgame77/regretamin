@@ -25,10 +25,15 @@ def _json(x):
 def report_new(c):
     words = json.load(open(os.path.join(HERE, 'rn-words.json'), encoding='utf-8'))
     cfg = {k: v for k, v in c.CFG.items() if k in ('url', 'key', 'flv')}
-    scripts = ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['report-new'])
+    # The firms table is the live My investors row: its own script (/my-investors-report.js, which also loads its stylesheet) and the
+    # activity rule (/dates.js). Both are the live site's files, served from the root as the live pages serve them.
+    live = ''.join(f'<script defer src="/{u}?v={_v(p)}"></script>' for u, p in (('dates.js', 'js/dates.js'), ('my-investors-report.js', 'js/my-investors-report.js')))
+    scripts = live + ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['report-new'])
+    photo = '/assets/team/olexi.jpg' if os.path.exists(os.path.join(HERE, 'assets', 'team', 'olexi.jpg')) else None
+    cfg['photo'] = photo
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(words['words']['toolbar_title'])}</title>
 <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/rn.css?v={_v('rn.css')}">
-<script>window.REGRET={_json(cfg)}</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script></head>
+<script>window.REGRET={_json(cfg)};window.REGRET_ROOT='/'</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script></head>
 <body class="rn"><div id="rn-hd"></div><main id="rn-root"></main><div id="rn-ft"></div>
 <script type="application/json" id="rn-words">{_json(words)}</script>
 {scripts}</body></html>'''

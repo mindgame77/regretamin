@@ -18,6 +18,11 @@ const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
 const ID = '22222222-2222-2222-2222-222222222222';
 const card = (n, kind = 'Team') => ({ what: `Exceptional thing ${n}`, kind, why: `Because ${n}`, where: `Slide ${n}` });
 const firm = (n, tier = 'best') => ({ slug: `f${n}`, name: `Fund ${n}`, city: 'Austin', country: 'US', tier });
+// The My investors list's own rows (mi_list) and "want" lines (mi_lines), invented. Light, signals and activity are the live row's fields.
+const mfirm = (n, light = 'green') => ({ slug: `f${n}`, name: `Fund ${n}`, city: 'Austin', state: 'TX', country: 'US', light, activity: 'Active', signals: n === 1 ? ['fund', 'lead'] : [], deals_now: 12, deals_prev: 4, led_now: 7, stage2: 3 });
+const LIST = { firms: [mfirm(1, 'gold'), mfirm(2), mfirm(3), mfirm(4), mfirm(5), mfirm(6), mfirm(7), mfirm(8, 'blue'), mfirm(9, 'red')] };
+const LINES = { firms: [{ slug: 'f1', lines: [{ id: 'a', quote: null, summary: 'agents for small teams', src: 'https://s.example/a', type: 'site', have: ['40 teams'] }, { id: 'b', summary: 'second', have: ['x'] }] }, { slug: 'f2', lines: [{ id: 'c', summary: 'only a want', src: null, have: null }] }] };
+const FIRMS = { list: LIST, lines: LINES };
 const REPORT = (o = {}) => ({
   v: 3, company: { name: 'Invented Co', stage: 'Seed', sector: 'Consumer', sectors: ['Consumer'], country: 'DE', ask_usd: 2000000, slides: 8 },
   scores: { deck: 6.4 }, reds: [{ what: 'Red one', where: 'Slide 2', fix: 'Fix it' }, { what: 'Red two', where: 'Slide 2' }], yellows: [{ what: 'Amber', where: 'Slide 3' }], good: [{ what: 'Good', where: 'Slide 5' }],
@@ -64,12 +69,14 @@ test("what's exceptional: two or four, never three, never more than four; a top 
   assert.ok(isTopUniversity({ what: 'x', kind: 'University' }, [], true)); assert.ok(!isTopUniversity({ what: 'x', kind: 'University' }, [], false));
 });
 
-test('your raise: five firms, the hidden groups never shown, and the count is the one given (gold plus green), not the list', () => {
-  const r = raiseFirms(REPORT(), REPORT().research, 49);
-  assert.equal(r.rows.length, 5); assert.deepEqual(r.rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']); assert.equal(r.fit, 49);
-  assert.equal(r.rows[0].want.have, '40 teams'); assert.equal(r.rows[0].more_wants, 1); assert.equal(r.rows[0].apply, 'https://f1.example/apply');
-  assert.ok(!JSON.stringify(r).includes('Fund 8') && !JSON.stringify(r).includes('Fund 9'));          // long shots and the feedback group are not on the page
-  assert.equal(raiseFirms(REPORT({ firms: [firm(1)] }), {}, null).fit, null);
+test('your raise: five firms of the My investors list, gold and green only, with their want lines; the count is the list\'s gold plus green', () => {
+  const r = raiseFirms(LIST, LINES, 49);
+  assert.equal(r.rows.length, 5); assert.deepEqual(r.rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']); assert.equal(r.fit, 7);   // 7 gold and green in the list, not the 49 given
+  assert.deepEqual(r.avatars, ['Fund 6', 'Fund 7']);
+  assert.equal(r.rows[0].light, 'gold'); assert.deepEqual(r.rows[0].signals, ['fund', 'lead']); assert.equal(r.rows[0].lines[0].have[0], '40 teams'); assert.equal(r.rows[0].lines.length, 2);
+  assert.equal(r.rows[1].lines[0].summary, 'only a want'); assert.deepEqual(r.rows[2].lines, []);
+  assert.ok(!JSON.stringify(r).includes('Fund 8') && !JSON.stringify(r).includes('Fund 9'));          // blue and red firms are not on the page
+  assert.equal(raiseFirms(null, null, 31).fit, 31); assert.equal(raiseFirms(null, null, null).fit, null); assert.deepEqual(raiseFirms(null, null, 5).rows, []);
 });
 
 test('the view holds only what the blocks show: no deck record, no draft, no slides, no heartbeat', () => {
@@ -151,7 +158,7 @@ test('the endpoint: a paid report gets the view, read-only (only reads, one writ
 });
 
 // ---- the page's blocks ---------------------------------------------------------------------------------------------------------
-const VIEW = buildView(ID, REPORT(), NUMS);
+const VIEW = buildView(ID, REPORT(), NUMS, null, FIRMS);
 const html = (v = VIEW, x = {}) => R.render(v, WORDS, null, x);
 
 test('the page: the six headers are the fixed words, in the plan order, and the blocks come in the plan order', () => {
@@ -169,9 +176,10 @@ test('the page: a missing picture shows the phrase alone; a missing phrase shows
 });
 test('the page: top line, investors fit and the see-all button use the numbers given, never the count of all firms', () => {
   const h = html();
-  assert.ok(h.includes('<b>143</b>')); assert.ok(h.includes('See all 49 firms')); assert.ok(h.includes('href="/investors/?report=' + ID + '"'));
-  assert.equal((h.match(/class="rn-frow"/g) || []).length, 5);
-  const none = html(buildView(ID, REPORT(), null)); assert.ok(!none.includes('See all')); assert.ok(none.includes(W.fit_all_none));   // no number: no invented one
+  assert.ok(h.includes('<b>143</b>')); assert.ok(h.includes('See all 7 firms')); assert.ok(h.includes('href="/investors/?report=' + ID + '"'));
+  assert.equal((h.match(/class="rm-row" role="row" data-slug=/g) || []).length, 5);                   // five firms, the live row
+  const none = html(buildView(ID, REPORT(), null, null, { list: { firms: [mfirm(1)] }, lines: null })); assert.ok(none.includes('See all 1 firms') || none.includes('See all 1'));
+  const nolist = html(buildView(ID, REPORT(), NUMS)); assert.ok(!nolist.includes('See all') && !nolist.includes('rm-table'));   // no list: no table and no invented number
 });
 test('the page: facts always show four cards; no ask shows the ask in red with its words', () => {
   const h = html(buildView(ID, REPORT({ company: { name: 'X' }, read: undefined }), NUMS));
@@ -188,7 +196,9 @@ test('the deck: the buttons move the comments, not the tiles; one long line in s
   const line = R.lineOf(tiles);
   assert.deepEqual(line.map((e) => (e.empty ? '-' : e.it.what)).slice(0, 8), ['-', 'Red 1', 'Red 2', 'Red 3', 'Red 4', 'Red 5', '-', 'Amber 3']);   // slide 1 has its empty line, then slide 2's five, in slide order
   assert.ok(line.every((e, i) => i === 0 || e.tile >= line[i - 1].tile));
-  const panel = (st) => { const h = R.render(v, WORDS, null, { deck: st }); return { h, items: [...(h.match(/<li class="rn-it[^>]*>.*?<\/li>/g) || [])].map((x) => x.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')) }; };
+  const panel = (st) => { const h = R.render(v, WORDS, null, { deck: st }), p = h.slice(h.indexOf('id="rn-panel"'));
+    let slide = ''; const items = []; for (const m of p.matchAll(/<h3>(.*?)<\/h3>|<div class="rn-dc">(.*?)<\/div><\/div>|<div class="rn-dc">(.*?)<\/div>(?=<\/div>)/g)) { if (m[1] != null) slide = m[1]; else items.push('|' + slide + '|' + String(m[2] || m[3]).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')); }
+    return { h, items }; };
   const first = panel({ off: 0 }), second = panel({ off: R.BATCH });
   assert.equal(first.items.length, R.BATCH); assert.ok(first.h.includes('id="rn-prev" disabled') && !first.h.includes('id="rn-next" disabled'));
   assert.ok(first.items[1].includes('Red 1') && second.items[0].includes('Red 3'));                       // Next moved the comments on by one batch
@@ -211,8 +221,10 @@ test('one header, one footer: the same text every time, the same on every page, 
   const src = fs.readFileSync(new URL('../../../js/rn-report.js', import.meta.url), 'utf8'); assert.ok(!/class="rn-head"|class="rn-foot"/.test(src));
 });
 test('no emoji and no stray arrows in anything the page draws', () => {
-  const h = html(VIEW, { logos: {} }) + RN.header(W, { signed: true }) + RN.footer(W);
-  assert.ok(!/\p{Extended_Pictographic}/u.test(h.replace(/©/g, '')), 'emoji'); assert.ok(!/[↗→←↑↓]/.test(h.replace(/→ /g, '')));
+  // The firms table is the live My investors row: its flags and signal icons are the live ones, and its Source and "+N more" carry the mark.
+  // Everything else the page draws has no emoji and no arrow but the deck buttons' own up and down chips.
+  const h = (html(VIEW, { logos: new Set() }) + RN.header(W, { signed: true }) + RN.footer(W)).replace(/<div class="rm-wrap".*?<div class="rn-seeall">/s, '<div class="rn-seeall">').replace(/class="rn-chipc" aria-hidden="true">[↑↓]/g, '');
+  assert.ok(!/\p{Extended_Pictographic}/u.test(h.replace(/©/g, '')), 'emoji'); assert.ok(!/[↗→←↑↓]/.test(h));
 });
 test('Copy for AI and the PDF are built from the view only', () => {
   const t = R.aiText(VIEW, WORDS); assert.ok(t.includes('Exceptional thing 1') && t.includes('Fund 1') && t.includes('Comp 0'));

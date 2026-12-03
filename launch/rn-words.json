@@ -46,13 +46,6 @@
   "fact_ask": "Ask",
   "fact_empty": "Not in your deck",
   "ask_missing": "Not in your deck",
-  "col_firm": "Firm",
-  "col_fit": "Fit",
-  "col_want": "What they look for",
-  "col_status": "Status",
-  "want": "WANT",
-  "have": "HAVE",
-  "more_wants": "+{n} more",
   "fit_more": "More investors who fit.",
   "fit_all": "See all {n} firms",
   "fit_all_none": "See the investors page",
@@ -105,7 +98,8 @@
     "Terms",
     "/terms/"
    ]
-  ]
+  ],
+  "ask_label": "Your ask"
  },
  "todo": [
   "toolbar_title",

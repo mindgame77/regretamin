@@ -16,6 +16,7 @@ MIGS = os.path.join(ROOT, 'supabase', 'migrations')
 GATE = os.path.join(MIGS, '20261203010000_investors_gate_full.sql')
 NUMBERS = os.path.join(MIGS, '20261203010100_report_view_numbers.sql')
 STAGE = os.path.join(MIGS, '20261203020000_report_view_numbers_stage.sql')
+POINTS = os.path.join(MIGS, '20261203030000_report_view_points.sql')
 PHRASE = os.path.join(MIGS, '20261203020100_report_phrase_pick.sql')
 ONE = os.path.join(MIGS, '20261203000000_report_one_credits.sql')
 CREDITS = ['20261127013452_ready_credits.sql', '20261129024923_ready_research_price_15.sql']
@@ -121,7 +122,7 @@ def test_the_javascript_half_passes():
 
 
 def test_the_two_files_are_additive_and_the_gate_touches_only_its_three_functions():
-    for f in (GATE, NUMBERS, STAGE):
+    for f in (GATE, NUMBERS, STAGE, POINTS):
         s = open(f).read().lower()
         for bad in ('drop table', 'drop function', 'alter table', 'delete from', 'truncate', 'insert into', 'update public.'):
             assert bad not in s, (f, bad)
@@ -155,6 +156,8 @@ def test_the_numbers(db):
     db.execute(open(NUMBERS).read())
     db.execute(open(STAGE).read())
     db.execute(open(STAGE).read())                                               # applying twice is harmless
+    db.execute(open(POINTS).read())
+    db.execute(open(POINTS).read())
     as_user(db, '')
     assert db.execute('select report_view_numbers(%s)', (R_FULL,)).fetchone()[0] is None          # signed out
     as_user(db, OTHER)
@@ -173,6 +176,7 @@ def test_the_numbers(db):
     assert p['unis'] == ['Alpha University'] and p['cos'] == ['Beta Corp']
     rd = n['rounds']                                                                              # the ask chart's rounds: the same 12, from the same query
     assert rd['n'] == p['rounds'] == 12 and rd['months'] == 24 and len(rd['amounts']) == 12 and rd['amounts'][0] == 600000 and rd['amounts'] == sorted(rd['amounts'])
+    assert len(rd['points']) == 12 and sorted(p[1] for p in rd['points']) == rd['amounts'] and all(len(p[0]) >= 10 for p in rd['points'])   # each round has its date, the same rounds as the amounts
 
 
 def test_the_decks_real_stage_is_used(db):

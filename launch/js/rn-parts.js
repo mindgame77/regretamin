@@ -18,9 +18,11 @@
   // Buttons: one height and one shape for every button on every new page. kind: 'dark' | 'line' | 'red'.
   function button(label, o) {
     o = o || {};
-    const cls = `rn-btn rn-btn-${o.kind || 'line'}`;
-    return o.href ? `<a class="${cls}" href="${esc(o.href)}"${o.id ? ` id="${esc(o.id)}"` : ''}>${esc(label)}</a>`
-      : `<button type="button" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${esc(label)}</button>`;
+    const cls = `rn-btn rn-btn-${o.kind || 'line'}${o.chip ? ' rn-btn-chip' : ''}`;
+    const chip = o.chip ? `<span class="rn-chipc" aria-hidden="true">${esc(o.chip)}</span>` : '';
+    label = o.chip ? (o.chipLeft ? chip + esc(label) : esc(label) + chip) : esc(label);
+    return o.href ? `<a class="${cls}" href="${esc(o.href)}"${o.id ? ` id="${esc(o.id)}"` : ''}>${label}</a>`
+      : `<button type="button" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
   }
 
   // The header: the same on every new page. `signed` is true / false / null (not known yet).
@@ -37,27 +39,38 @@
     return `<footer class="rn-foot"><span>${esc(words.footer)}</span>${(words.footer_links || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')}</footer>`;
   }
 
-  // The founder quote (the "Your feedback" block and, later, any page that shows it). Empty words = nothing drawn.
-  function founderQuote(words) {
+  // The founder quote (the "Your feedback" block and, later, any page that shows it): the founder's photo (or his initial while the photo is
+  // not loaded), the quote in italics and who said it. Empty words = nothing drawn.
+  function founderQuote(words, photo) {
     if (!words.feedback_quote) return '';
-    return `<figure class="rn-quote"><blockquote>${esc(words.feedback_quote)}</blockquote>${words.feedback_by ? `<figcaption>${esc(words.feedback_by)}</figcaption>` : ''}</figure>`;
+    const mark = photo ? `<img src="${esc(photo)}" alt="" width="84" height="84">` : `<span class="rn-ph" aria-hidden="true">${esc(String(words.feedback_by || '').trim().slice(0, 1).toUpperCase())}</span>`;
+    return `<figure class="rn-fq"><span class="rn-photo">${mark}</span><div><blockquote class="rn-qt">\u201C${esc(words.feedback_quote)}\u201D</blockquote>${words.feedback_by ? `<figcaption class="rn-qb">${esc(words.feedback_by)}</figcaption>` : ''}</div></figure>`;
   }
 
-  // One firm row: logo (or initials), name, place, fit dot, what they want and what you have. Used by "Your raise" now and the
-  // Investors report later. `f` is a row of the view's raise.firms. Logos come from the list the My investors table uses (no
-  // hotlinks): a firm with no logo shows its initials.
-  const FITDOT = { best: 'gold', strong: 'green' };
-  function firmRow(f, i, words, logos) {
-    const logo = logos && logos[f.slug];
-    const mark = logo ? `<img class="rn-fl" src="${esc(logo)}" alt="" width="28" height="28" loading="lazy">` : `<span class="rn-fi" aria-hidden="true">${esc(initials(f.name))}</span>`;
-    const place = [f.city, f.country].filter(Boolean).join(', ');
-    const want = f.want ? `<span class="rn-lab">${esc(words.want)}</span> ${esc(f.want.text)}${f.want.have ? ` <span class="rn-lab rn-have">${esc(words.have)}</span> <b>${esc(f.want.have)}</b>` : ''}` : '';
-    const more = f.more_wants ? `<span class="rn-more">${esc(fill(words.more_wants, { n: f.more_wants }))}</span>` : '';
-    return `<div class="rn-frow" role="row"><span class="rn-n" role="cell">${i + 1}</span><span class="rn-fc" role="cell">${mark}<span class="rn-ft"><b>${esc(f.name)}</b>${place ? `<span>${esc(place)}</span>` : ''}</span></span>`
-      + `<span class="rn-dotc" role="cell"><i class="rn-dot rn-dot-${FITDOT[f.tier] || 'blue'}"></i></span><span class="rn-want" role="cell">${want}${more}${f.want && f.want.src ? ' ' + link(f.want.src, words.source || 'Source', words) : ''}</span>`
-      + `<span class="rn-st" role="cell">${(f.badges || []).map((b) => `<span class="rn-bd" title="${esc(b.v)}">${esc(b.v)}</span>`).join('')}</span></div>`;
+  // The firms table: the live My investors row, not a copy. js/my-investors-report.js (the report's own firms list) draws the head and the
+  // rows (flag and city, the light, "They want / You have", Active with the signal icons) and its stylesheet styles them. The rows are
+  // the list's own rows, with their "want" lines in `lines`. `o.after` is html drawn as the last row of the same table (the "more" row).
+  const MR = () => (typeof window !== 'undefined' && window.MiReportFirms) || (typeof require !== 'undefined' ? require('./my-investors-report.js') : null);
+  function firmTable(rows, o) {
+    const mr = MR(); if (!mr || !rows.length) return '';
+    const wants = {}; rows.forEach((f) => { wants[f.slug] = f.lines; });
+    const html = mr.sectionHtml({ firms: rows }, wants, { report: o.report, logos: o.logos || new Set(), logoBase: '/assets/logos/', rule: o.rule || null, base: {}, fits: (t) => String(t).length <= 64 });
+    return o.after ? html.replace(/<\/div><\/div>$/, o.after + '</div></div>') : html;
   }
 
-  const RN = { esc, fill, initials, link, button, header, footer, founderQuote, firmRow };
+  // The round icon chip + title that heads every sub-block (the board's one sub-headline). One place for the icons.
+  const ICON = {
+    exceptional: 'M5 2.5h8v4.5a4 4 0 01-8 0zM5 4H2.5v1.5A2.5 2.5 0 005 8M13 4h2.5v1.5A2.5 2.5 0 0113 8M9 11v2.5M6 15.5h6M7 13.5h4',
+    ask: 'M4 15V9M9 15V3.5M14 15v-4.5',
+    founders: 'M2.5 15c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M13 11.5c1.8 0 3 1.2 3 3',
+    tried: 'M4 15.5V7.5a5 5 0 0110 0v8M2.5 15.5h13M9 6v5M7 8h4',
+    askf: 'M3 4h12v8H8l-3 3v-3H3z'
+  };
+  function subhead(kind, title) {
+    const extra = kind === 'founders' ? '<circle cx="7" cy="6.5" r="2.5"/><circle cx="13" cy="7" r="2"/>' : '';
+    return `<div class="rn-subh"><span class="rn-chip"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#10201C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}<path d="${ICON[kind] || ''}"/></svg></span><span class="rn-subt">${esc(title)}</span></div>`;
+  }
+
+  const RN = { esc, fill, initials, link, button, header, footer, founderQuote, firmTable, subhead };
   if (typeof module !== 'undefined' && module.exports) module.exports = RN; else root.RN = RN;
 })(typeof window !== 'undefined' ? window : this);

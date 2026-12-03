@@ -9,7 +9,7 @@
   const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
-  let view = null, extras = { deck: { off: 0 }, pics: {}, logos: {} };
+  let view = null, extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
   const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); };
@@ -26,8 +26,9 @@
       return out;
     } catch (e) { return {}; }
   }
+  // The firms that have a logo, the same list the My investors table uses (no hotlinks); a firm without one shows its initials.
   async function logos() {
-    try { const a = await (await fetch('/assets/logos/firms.json' + (C.flv ? '?v=' + C.flv : ''))).json(); const o = {}; a.forEach((s) => { o[s] = `/assets/logos/f-${s}.png`; }); return o; } catch (e) { return {}; }
+    try { return new Set(await (await fetch('/assets/logos/firms.json' + (C.flv ? '?v=' + C.flv : ''))).json()); } catch (e) { return new Set(); }
   }
 
   // Download PDF: pdfmake from our own copy, loaded only when the button is pressed; the print box if it cannot load.
