@@ -512,6 +512,8 @@ def main():
         meta = S['pages'][spec.slug or 'home']
         page(dest, spec.builder(context), root, meta['title'], active=spec.active,
              head=page_head(spec, S, SITE), modals=spec.modals, firms=spec.slug == 'investors')
+    from pages import new_pages  # the new onboarding pages: not registered, not in the sitemap, noindex (pages/new_pages.py)
+    new_pages.build(context)
     # Edge and static hosts consume the exact same registered sitemap paths.
     static_paths = [spec.slug + '/' if spec.slug else '' for spec in PAGES if spec.sitemap]
     open(os.path.join(HERE, 'edge', 'static-pages.mjs'), 'w').write(
