@@ -30,7 +30,7 @@
   // When the browser cannot keep the file over the trip, it is kept in memory only: it is lost when the page goes to Google.
   let mem = null;
 
-  const S = { tab: 'pdf', file: null, link: '', error: null, kind: 'up' };
+  const S = { tab: 'pdf', file: null, link: '', error: null, kind: 'in' };   // sign in comes first, sign up second (handoff)
   const say = (html) => { root.innerHTML = html; };
   const $ = (sel) => root.querySelector(sel);
   const err = (key) => { const e = $('#rh-err'); if (e) { e.textContent = key ? (W[key] || key) : ''; e.hidden = !key; } };
@@ -95,7 +95,7 @@
       const mail = $('#rh-email').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return err('email_bad');
       const b = $('#rh-mail'); b.disabled = true;
-      const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK, shouldCreateUser: kind === 'up' } });
+      const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK } });   // an email we do not know yet gets its account, as on the live sign-in: no dead end on either screen
       b.disabled = false;
       if (r.error) return err(kind === 'in' && /signups? not allowed|not found/i.test(r.error.message || '') ? 'no_such_account' : 'err_upload');
       say(H.mail(W, mail));

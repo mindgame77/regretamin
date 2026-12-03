@@ -76,3 +76,12 @@ test('every word the page uses is in the words file; the placeholders are listed
     assert.ok(home.words[k], k);
   assert.ok(Array.isArray(home.todo) && home.todo.length);
 });
+
+// The extra-information screen's Continue sits in a form that listens for submit: as a plain button it did nothing (found by the PM, 3 Dec).
+test('Continue on the extra-information screen submits its form', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('./rn-home.js', import.meta.url), 'utf8');
+  assert.match(src, /id: 'rh-cont', submit: true/);
+  const parts = fs.readFileSync(new URL('./rn-parts.js', import.meta.url), 'utf8');
+  assert.match(parts, /o\.submit \? 'submit' : 'button'/);
+});

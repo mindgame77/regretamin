@@ -22,7 +22,7 @@
     const chip = o.chip ? `<span class="rn-chipc" aria-hidden="true">${esc(o.chip)}</span>` : '';
     label = o.chip ? (o.chipLeft ? chip + esc(label) : esc(label) + chip) : esc(label);
     return o.href ? `<a class="${cls}" href="${esc(o.href)}"${o.id ? ` id="${esc(o.id)}"` : ''}>${label}</a>`
-      : `<button type="button" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
+      : `<button type="${o.submit ? 'submit' : 'button'}" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
   }
 
   // The header: the same on every new page. `signed` is true / false / null (not known yet).

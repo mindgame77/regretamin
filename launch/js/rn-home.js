@@ -98,7 +98,7 @@
       + `<div><label class="rh-lbl2" for="rh-li">${esc(W.li_label)}</label><input class="rh-in" id="rh-li" type="text" autocomplete="off" maxlength="200" placeholder="${esc(W.li_ph)}" value="${esc(o.linkedin || '')}"></div>`
       + `<div><label class="rh-lbl2" for="rh-note">${esc(W.note_label)}</label><textarea class="rh-in rh-ta" id="rh-note" rows="5" placeholder="${esc(W.note_ph)}">${esc(o.note || '')}</textarea></div>`
       + `<p class="rh-err" id="rh-err" role="alert"${o.error ? '' : ' hidden'}>${o.error ? esc(W[o.error] || o.error) : ''}</p>`
-      + `<div class="rh-go">${button(W.cont, { kind: 'orange', id: 'rh-cont' })}</div></form></section>`;
+      + `<div class="rh-go">${button(W.cont, { kind: 'orange', id: 'rh-cont', submit: true })   /* submits the form: as a plain button it did nothing */}</div></form></section>`;
   }
   // Reading: seven lines. `lines` = [{id, state: done | now | wait}] from the job (result.job.lines); `counts` = { points, firms }.
   const IDS = ['deck', 'claims', 'points', 'deals', 'firms', 'views', 'write'];
