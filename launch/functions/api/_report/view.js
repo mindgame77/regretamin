@@ -115,7 +115,9 @@ export function buildView(id, report, numbers, phrase, firms) {
   // The ask chart's rounds come from the database for the deck's real stage, the same rounds as the founders block (report_view_numbers).
   const nr = nb.rounds, rounds = nr ? { n: num(nr.n), p25: num(nr.p25), p50: num(nr.p50), p75: num(nr.p75), p90: num(nr.p90),
     amounts: list(nr.amounts).map(num).filter((x) => x != null).slice(0, 400),
-    points: list(nr.points).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}/.test(String(p[0])) && num(p[1]) != null).map((p) => [String(p[0]).slice(0, 10), num(p[1])]).slice(0, 400), months: num(nr.months) || 24,
+    points: list(nr.points).filter((p) => Array.isArray(p) && /^\d{4}-\d{2}-\d{2}/.test(String(p[0])) && num(p[1]) != null).map((p) => [String(p[0]).slice(0, 10), num(p[1])]).slice(0, 1000), months: num(nr.months) || 24,
+    // quarterly averages for the ask chart's line: [first day of the quarter, rounds in it, average amount]
+    quarters: list(nr.quarters).filter((q) => Array.isArray(q) && /^\d{4}-\d{2}-\d{2}/.test(String(q[0])) && num(q[1]) != null && num(q[2]) != null).map((q) => [String(q[0]).slice(0, 10), num(q[1]), num(q[2])]).slice(0, 24),
     ask: num(co.ask_usd), stage: text(nb.stage, 20), sector: text(nb.sector || co.sector, 60) || null } : null;
   const ask = num(co.ask_usd);
   return {

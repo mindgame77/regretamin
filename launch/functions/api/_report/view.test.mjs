@@ -168,11 +168,11 @@ test('the page: the six headers are the fixed words, in the plan order, and the 
   const order = ['class="rn-result', 'id="exceptional"', 'class="rn-facts"', 'id="raise"', 'id="deck"', 'id="competitors"', 'id="tried"', 'id="feedback"'].map(at);
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order.every((n) => n > 0));
 });
-test('the page: a missing picture shows the phrase alone; a missing phrase shows the plain sentence', () => {
+test('the page: a missing picture shows the placeholder square, never a broken image; a missing phrase shows the plain sentence', () => {
   const v = (ph) => ({ ...VIEW, result: { ...VIEW.result, phrase: ph } });
-  const none = R.render(v(null), WORDS, null, {}); assert.ok(!none.includes('rn-rpic') && none.includes('6.4'));
-  const alone = R.render(v({ text: 'Nearly there', pic: null }), WORDS, null, {}); assert.ok(alone.includes('Nearly there') && !alone.includes('rn-rpic'));
-  const both = R.render(v({ text: 'Nearly there', pic: '/assets/scores/6a-1.gif' }), WORDS, null, {}); assert.ok(both.includes('<img class="rn-rpic" src="/assets/scores/6a-1.gif"'));
+  const none = R.render(v(null), WORDS, null, {}); assert.ok(none.includes('rn-rhold') && !none.includes('<img class="rn-rpic"') && none.includes('6.4'));
+  const alone = R.render(v({ text: 'Nearly there', pic: null }), WORDS, null, {}); assert.ok(alone.includes('Nearly there') && alone.includes('rn-rhold') && !alone.includes('<img class="rn-rpic"'));
+  const both = R.render(v({ text: 'Nearly there', pic: '/assets/scores/6a-1.gif' }), WORDS, null, {}); assert.ok(both.includes('<img class="rn-rpic" src="/assets/scores/6a-1.gif"') && !both.includes('rn-rhold'));
 });
 test('the page: top line, investors fit and the see-all button use the numbers given, never the count of all firms', () => {
   const h = html();

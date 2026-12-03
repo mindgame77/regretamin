@@ -44,7 +44,7 @@ test('every exceptional card carries the fixed 12/10 mark; no picture frame with
   const exc = make().filter((c) => c.id.startsWith('exc-')); assert.ok(exc.length);
   for (const c of exc) assert.ok(/class="rp-twelve"[^>]*>12<small>\/10<\/small>/.test(c.html));
   assert.ok(!/rp-twelve/.test(make({ exc: 0 }).find((c) => c.id === 'exc-0').html));   // nothing found: no mark
-  assert.ok(!/<img/.test(make({ nopic: true })[0].html));
+  assert.ok(!/<img/.test(make({ nopic: true })[0].html) && /rp-hold/.test(make({ nopic: true })[0].html));   // no picture: the placeholder square
 });
 test('deck: every card is a slide, comments are chunked and none is lost', () => {
   const l = make(); const d = l.filter((c) => c.id.startsWith('deck'));

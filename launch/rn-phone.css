@@ -14,6 +14,7 @@
 .rp-head .rn-subh h3,.rp-head .rn-subh span:last-child{font:600 19px/1.2 Geist,sans-serif;letter-spacing:-.01em;margin:0}
 .rp-box{background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:14px 16px;flex:none}
 .rp-pic{display:block;width:210px;height:210px;max-width:60%;max-height:26dvh;border-radius:20px;object-fit:cover;align-self:center;flex:none}
+.rp-hold{box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:#FFF8EE;border:2px dashed #E3C9A2;color:#D9B98C}
 .rp-phrase{margin:0;font:600 56px/1 Geist,sans-serif;letter-spacing:-.05em;overflow-wrap:anywhere}.rp-ph2{font-size:40px}.rp-ph3{font-size:28px;letter-spacing:-.03em}
 .rp-line{margin:0;font:400 18px/1.4 Geist,sans-serif}.rp-line b{font-weight:600}
 .rp-tiles{display:flex;gap:8px}.rp-tile{flex:1;min-width:0;background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:12px 6px;text-align:center}
