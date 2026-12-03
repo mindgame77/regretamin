@@ -140,7 +140,9 @@
   "invite_box_text": "Know a founder who's raising? Send them a dose. You both get 50 credits.",
   "invite_link_aria": "Your invite link",
   "copy_btn": "Copy",
-  "copied_btn": "Copied"
+  "copied_btn": "Copied",
+  "account_label": "Your account",
+  "buy_short": "Buy more"
  },
  "todo": [
   "toolbar_title",

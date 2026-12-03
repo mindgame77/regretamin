@@ -41,26 +41,31 @@
     // Founder, 3 Dec: both were lost when this header replaced the old one; nothing the old header did may go missing. The ids are the ones
     // js/app.js reads on the old pages (#invbtn #invbox #invlink #invcopy, #acctbtn #acctdd #av #ddem #ddplan #ddleft, #signout); on the pages
     // without that script wireHeader does the same work.
+    const OUT = '<svg class="rn-oi" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>';
     const CHEV = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
-    const mine = `<a class="rn-cr" id="left" href="/plans/" data-one="${esc(cl[0])}" data-many="${esc(cl[1])}"></a>`
+    const mine = `<a class="rn-cr" id="left" href="/plans/" data-one="${esc(cl[0])}" data-many="${esc(cl[1])}" data-buy="${esc(words.buy_short)}"></a>`
       + `<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="${inv}" title="${inv}" aria-haspopup="true" aria-expanded="false">${GIFT}</button>`
       + `<div class="rn-ivbox" id="invbox" hidden><b>${esc(words.invite_box_title)}</b><p>${esc(words.invite_box_text)}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="${esc(words.invite_link_aria)}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="${esc(words.copied_btn)}">${esc(words.copy_btn)}</button></div></div></span>`
       + `<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>${esc(words.account)}</span>${CHEV}</button>`
-      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div><div class="rn-ddbal"><span>${esc(words.credits_left_label)}</span><b id="ddleft"></b></div></div>`
-      + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
-      + `<a href="/plans/" data-open="paywall">${esc(words.buy_more)}</a><div class="rn-sep"></div><a href="#" id="signout">${out}</a></div></span>`;
+      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div><div class="rn-ddbal"><span>${esc(words.credits_left_label)}</span><b id="ddleft"></b></div></div>`
+      + `<span class="rn-lab">${esc(words.account_label)}</span>` + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
+      + `<a href="/plans/" data-open="paywall">${esc(words.buy_more)}</a><div class="rn-sep"></div><a href="#" id="signout">${OUT}${out}</a></div></span>`;
     const acct = o.hooks
-      ? `<a href="${esc(o.signin || '/login/')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}</span>`
-      : o.signed ? mine : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
+      ? `<a href="${esc(o.signin || '/login/')}" id="signin" class="rn-si" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}</span>`
+      : o.signed ? mine : `<a class="rn-si" href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head" data-free="${esc(words.plan_free || '')}"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">${esc(words.brand || 'Regretamin')}</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
-      + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>`
-      + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
+      + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg class="rn-bo" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg><svg class="rn-bx" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l14 14M20 6L6 20"/></svg></button>`
+      + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-lab">${esc(words.menu || 'Menu')}</span>${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
   }
   // The header's two buttons: the phone menu (opens and closes the links; Escape and a press on a link close it) and, on the new pages,
   // Sign out. Called by every page once. (The old pages' Sign out is handled by js/app.js.)
   function wireHeader(doc) {
     const b = doc.getElementById('rn-bg'), h = doc.querySelector('.rn-head'); if (!b || !h) return;
-    const set = (on) => { h.classList.toggle('rn-open', on); b.setAttribute('aria-expanded', String(on)); };
+    // The phone menu covers the screen: the page goes to its top (the header is not sticky) and does not scroll under it.
+    const set = (on) => { if (on && typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); h.classList.toggle('rn-open', on); doc.documentElement.classList.toggle('rn-lock', on); b.setAttribute('aria-expanded', String(on)); };
+    // The letter of the account button is shown again beside the email in the phone menu: one source, copied whenever it changes.
+    { const av = doc.getElementById('av'), av2 = h.querySelector('.rn-av2');
+      if (av && av2) { const copy = () => { av2.textContent = av.textContent; }; copy(); if (typeof MutationObserver !== 'undefined') new MutationObserver(copy).observe(av, { childList: true, characterData: true, subtree: true }); } }
     b.addEventListener('click', () => set(!h.classList.contains('rn-open')));
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
     h.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.rn-nav a')) set(false); });
