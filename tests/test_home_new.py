@@ -77,3 +77,11 @@ def test_home_counts_is_a_new_read_only_function_that_returns_counts_only():
         assert word not in sql, word                                         # it reads; it changes nothing that exists
     assert 'nothing_found' in sql and 'lead_only' in sql                     # "we looked and found nothing" is not a legal case
     assert "to_regclass('public.v2_deals') is null" in sql                   # skipped on a database without the v2 tables
+
+
+def test_vc_firms_on_the_home_page_are_all_listed_firms():
+    # Founder, 3 Dec: the tile showed 5,099 (the map's firms) while we hold 7,025 listed firms.
+    sql = open(os.path.join(ROOT, 'supabase', 'migrations', '20261203050000_home_counts_all_firms.sql'), encoding='utf-8').read()
+    assert "'firms',    jsonb_build_object('n', (select count(*) from firm_summary where listed)" in sql
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    assert 'STATS.firms.n = t.firms' not in js                               # the map's firm count never stands in for it
