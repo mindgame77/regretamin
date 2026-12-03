@@ -91,7 +91,7 @@ test('Continue on the extra-information screen submits its form', async () => {
 test('numbers: only ones that were read; nothing is made up', () => {
   assert.ok(Object.values(home.stats).every((x) => Object.keys(x).join() === 'label'), 'the words file holds no numbers');
   const a = H.home(W, S, { tab: 'pdf' });
-  assert.match(a, /1,234/); assert.match(a, /567 VC firms/);
+  assert.match(a, /1,234/); assert.match(a, /<span class="rh-n">567<\/span> VC firms/);
   assert.equal((a.match(/class="rh-num"/g) || []).length, 2);          // startups and cases have no source: no number
   assert.doesNotMatch(a, new RegExp(W.added));                           // no deltas read, so no "added this week"
   const b = H.home(W, NONE, { tab: 'pdf' });
@@ -132,4 +132,10 @@ test('each tile opens its map (founder, 3 Dec)', () => {
   assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top&chart=active', startups: '/map/?view=founders', cases: '/map/?view=hot' });   // Legal cases opens Trends ('hot'), VC firms opens Most active
   const html = H.tiles({ deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } });
   assert.equal((html.match(/<a class="rh-tile" href="\/map\/\?view=(flow|top&amp;chart=active|top&chart=active|founders|hot)"/g) || []).length, 4);
+});
+test('the dragons headline: the firm count is the live number, in orange (founder, 3 Dec)', () => {
+  const stats = (n) => ({ ...S, firms: { ...S.firms, n } });
+  assert.ok(H.home(W, stats(7025), { tab: 'pdf' }).includes('<span class="rh-n">7,025</span>'));
+  assert.ok(H.home(W, stats(7026), { tab: 'pdf' }).includes('<span class="rh-n">7,026</span>'));   // it follows the count
+  assert.ok(!H.home(W, NONE, { tab: 'pdf' }).includes('rh-n'));                                      // no count: the plain headline, no number
 });
