@@ -9,8 +9,10 @@ do $gift$
 declare def text; o1 text := 'free_left = free_left + 10, signup_bonus_given = true'; n1 text := 'free_left = free_left + 35, signup_bonus_given = true';
         o2 text := '''grant_signup'', 10)'; n2 text := '''grant_signup'', 35)';
 begin
-  if to_regprocedure('public._balance(uuid)') is null then
-    raise notice '_balance not present, skipping';
+  -- The 10-credit _balance comes from 20261127013452_ready_credits.sql, which skips itself where ready_reports is absent (the test
+  -- database). There the older _balance is in place and there is nothing to change. On live the table exists and the check below stays strict.
+  if to_regprocedure('public._balance(uuid)') is null or to_regclass('public.ready_reports') is null then
+    raise notice '_balance or ready_reports not present, skipping';
     return;
   end if;
   def := pg_get_functiondef('public._balance(uuid)'::regprocedure);
