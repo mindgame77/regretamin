@@ -13,5 +13,5 @@ export async function onRequest(ctx) {
       body: JSON.stringify({ p_code: code, p_from_x: fromX }),
     }).catch(() => {}));
   }
-  return Response.redirect(new URL('/?view=pathfinders', ctx.request.url).toString(), 302);
+  return Response.redirect(new URL('/map/?view=pathfinders', ctx.request.url).toString(), 302);
 }

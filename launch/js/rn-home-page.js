@@ -33,7 +33,7 @@
     } catch (e) { /* no numbers, no made-up numbers */ }
   }
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
-  const BACK = location.origin + '/home-new/?resume=1';
+  const BACK = location.origin + '/?resume=1';
   const DAY = 24 * 3600 * 1000;
 
   // ---- the browser's own hold (IndexedDB): the dropped file or the link, until sign-in -------------------------------------------
@@ -57,8 +57,12 @@
   const err = (key) => { const e = $('#rh-err'); if (e) { e.textContent = key ? (W[key] || key) : ''; e.hidden = !key; } };
 
   // ---- the home page ---------------------------------------------------------------------------------------------------------
+  let OPEN = true;   // false when /api/report-status says the report is switched off: the box then takes nothing
+  async function loadOpen() {
+    try { const q = await fetch('/api/report-status', { cache: 'no-store' }); const j = q.ok ? await q.json() : null; if (j && j.open === false) OPEN = false; } catch (e) { /* unknown: the box stays, /api/report still decides */ }
+  }
   function showHome() {
-    say(H.home(W, STATS, { tab: S.tab, file: S.file && { name: S.file.name, size: S.file.size }, link: S.link, error: S.error, photo: C.photo }));
+    say(H.home(W, STATS, { closed: !OPEN, tab: S.tab, file: S.file && { name: S.file.name, size: S.file.size }, link: S.link, error: S.error, photo: C.photo }));
     S.error = null;
     const drop = $('#rh-drop'), pick = $('#rh-pick'), inp = $('#rh-file');
     root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { const l = $('#rh-link'); if (l) S.link = l.value; S.tab = b.dataset.tab; showHome(); }));
@@ -72,6 +76,7 @@
       ['dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
       drop.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) take(f); });
     }
+    if (!OPEN) return;
     $('#rh-check').addEventListener('click', onCheck);
     const l = $('#rh-link'); if (l) l.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onCheck(); } });
   }
@@ -241,14 +246,19 @@
   // ---- start ------------------------------------------------------------------------------------------------------------------
   async function start() {
     const q = new URLSearchParams(location.search), ses = await session();
-    await Promise.race([loadStats(), new Promise((r) => setTimeout(r, 1500))]);   // the numbers that arrive later are used by the reading screen
-    head.innerHTML = RN.header(W, { signed: !!ses, signin: '/home-new/?signin=1' });
+    await Promise.race([Promise.all([loadStats(), loadOpen()]), new Promise((r) => setTimeout(r, 1500))]);   // the numbers that arrive later are used by the reading screen
+    head.innerHTML = RN.header(W, { signed: !!ses, signin: '/?signin=1' });
     document.getElementById('rn-ft').innerHTML = RN.footer(W);
     RN.wireHeader(document);
     if (q.get('signin') === '1' && !ses) { S.kind = 'in'; return showAuth('in'); }
-    if (ses && q.get('resume') === '1') {                 // back from Google or the email link: the held deck goes on to the extra information
-      const held = await hold.get();
-      try { history.replaceState(null, '', '/home-new/'); } catch (e) {}
+    // Back from Google or the email link: the held deck goes on to the extra information. The sign-in normally returns to /?resume=1; if it
+    // returns to the plain home page instead (the address was not on the sign-in allow-list), a deck dropped in the last 30 minutes still goes on.
+    const back = q.get('resume') === '1';
+    const recent = ses && !back && OPEN ? await hold.get() : null;
+    if (ses && (back || (recent && Date.now() - recent.at < 30 * 60 * 1000))) {
+      const held = OPEN ? await hold.get() : null;
+      try { history.replaceState(null, '', '/'); } catch (e) {}
+      if (!OPEN) { await hold.clear(); return showHome(); }
       if (held) { mem = held; return showExtra(ses); }
       return fail('err_gone');
     }

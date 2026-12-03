@@ -93,13 +93,15 @@
   // Header auth state: the inline <head> script set html.au-in / html.au-out / html.au-wait from the cached Supabase session in
   // localStorage, so the first frame already shows the account button (or Sign in), never a Sign in flash. hdr() sets the real state.
   const hdr = (signedIn, email) => {
-    $('#signin').hidden = signedIn; $('#acct').hidden = !signedIn; { const w = $('#invw'); if (w) w.hidden = !signedIn; }
-    if (signedIn && email && !$('#av').textContent) $('#av').textContent = email[0].toUpperCase();
+    { const si = $('#signin'), ac = $('#acct'); if (si) si.hidden = signedIn; if (ac) ac.hidden = !signedIn; } { const w = $('#invw'); if (w) w.hidden = !signedIn; }
+    { const av = $('#av'); if (av && signedIn && email && !av.textContent) av.textContent = email[0].toUpperCase(); }
     const root = document.documentElement.classList;
     root.remove('au-in', 'au-out', 'au-wait');
     root.toggle('is-in', !!signedIn); // the phone menu panel reads this one (au-* only covers the first frame)
   };
-  if (window.REGRET_AU && window.REGRET_AU.email) { $('#av').textContent = window.REGRET_AU.email[0].toUpperCase(); $('#ddem').textContent = window.REGRET_AU.email; }
+  // The header is the shared one (js/rn-parts.js): it has Account and Sign out, no menu with a letter, plan and credits. These stand-ins keep the lines below harmless.
+  const hd = (sel) => $(sel) || {};
+  if (window.REGRET_AU && window.REGRET_AU.email) { hd('#av').textContent = window.REGRET_AU.email[0].toUpperCase(); hd('#ddem').textContent = window.REGRET_AU.email; }
   const session = async (ms = 8000) => { // null when signed out or when the auth client stalls past ms
     if (!sb) return null;
     let to; const late = new Promise(r => { to = setTimeout(() => r({ data: {} }), ms); });
@@ -139,19 +141,19 @@
     if (error || !a) { retry(); return; } // transient failure: try again instead of leaving the page as a bare heading
     PAINT_TRY = 0;
     ACCT = Object.assign({ email }, a);
-    $('#av').textContent = (ACCT.email[0] || 'A').toUpperCase();
-    $('#ddem').textContent = ACCT.email;
+    hd('#av').textContent = (ACCT.email[0] || 'A').toUpperCase();
+    hd('#ddem').textContent = ACCT.email;
     const P = planOf(ACCT);
-    $('#ddplan').textContent = P ? fmt(T.plan_menu, { name: P.name, n: P.checks }) : T.plan_free;
-    $('#ddleft').textContent = leftOf(ACCT);
+    hd('#ddplan').textContent = P ? fmt(T.plan_menu, { name: P.name, n: P.checks }) : T.plan_free;
+    hd('#ddleft').textContent = leftOf(ACCT);
     document.querySelectorAll('[data-in]').forEach(x => x.hidden = false);
     if ($('#account')) await paintAccount(); if ($('#mychecks')) await paintMyChecks(); if ($('#myfirms')) await paintMyFirms(); if ($('#myscore')) await paintMyScore(); if ($('#myinvite')) await paintInvite();
   }
   // Account menu
   const dd = $('#acctdd'), ab = $('#acctbtn');
-  const menu = (on) => { dd.hidden = !on; ab.setAttribute('aria-expanded', on); };
-  ab.onclick = (e) => { e.stopPropagation(); const on = dd.hidden; if (on) { const x = $('#invbox'), y = $('#invbtn'); if (x && !x.hidden) { x.hidden = true; y && y.setAttribute('aria-expanded', false); } } menu(on); };   // one menu at a time: opening this one closes the invite box
-  document.addEventListener('click', (e) => { if (!dd.hidden && (!e.target.closest('#acctdd') || e.target.closest('a'))) menu(false); });
+  const menu = (on) => { if (dd && ab) { dd.hidden = !on; ab.setAttribute('aria-expanded', on); } };
+  if (ab) ab.onclick = (e) => { e.stopPropagation(); const on = dd.hidden; if (on) { const x = $('#invbox'), y = $('#invbtn'); if (x && !x.hidden) { x.hidden = true; y && y.setAttribute('aria-expanded', false); } } menu(on); };   // one menu at a time: opening this one closes the invite box
+  document.addEventListener('click', (e) => { if (dd && !dd.hidden && (!e.target.closest('#acctdd') || e.target.closest('a'))) menu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
   // Invite friends: the gift button and its small box (desktop only; phones use the "Invite friends" line of the menu)
   const inviteUrl = (code) => 'https://regretamin.com/i/' + code;
@@ -186,7 +188,7 @@
     $('#ivlist').innerHTML = d.emails.length ? d.emails.map(e => '<div>' + esc(e) + '</div>').join('') : '<div class="none">' + esc(C.copy.site.invite.none) + '</div>';
   }
   // The browser id goes to the database only after the visitor pressed Accept on the cookie bar, once per browser session and account. It is only
-  // used for one invite rule: a friend who signs up from the link owner's own browser gets the ordinary 10 credits.
+  // used for one invite rule: a friend who signs up from the link owner's own browser gets the ordinary 35 credits.
   async function noteBrowser(session) {
     const u = session && session.user; if (!u || !sb) return;
     try {
@@ -223,7 +225,7 @@
     window.addEventListener('resize', () => { if (window.innerWidth > 640) burger(false); });
     mpn.querySelector('.mout').onclick = (e) => { e.preventDefault(); $('#signout').click(); };
   }
-  $('#signout').onclick = async (e) => { e.preventDefault(); if (sb) await sb.auth.signOut(); location.href = ROOT || './'; };
+  if ($('#signout')) $('#signout').onclick = async (e) => { e.preventDefault(); if (sb) await sb.auth.signOut(); location.href = ROOT || './'; };
   // Account page
   async function paintAccount() {
     const a = ACCT, P = planOf(a);

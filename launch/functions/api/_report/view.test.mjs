@@ -125,7 +125,7 @@ async function call(o = {}) {
 }
 
 test('the endpoint: the switch off is a 404 that touches nothing', async () => {
-  for (const v of ['', '0', 'off']) { const r = await call({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: v } }); assert.equal(r.status, 404); assert.deepEqual(r.seen, []); }
+  for (const v of ['0', 'off']) { const r = await call({ env: { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: v } }); assert.equal(r.status, 404); assert.deepEqual(r.seen, []); }
 });
 test('the endpoint: a list of e-mails lets only those in', async () => {
   const env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: 'a@invented.test' };

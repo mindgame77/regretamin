@@ -10,21 +10,22 @@ def read(*p):
     return open(os.path.join(ROOT, *p), encoding='utf-8').read()
 
 
-def test_the_header_link_is_on_every_page_and_orange():
-    from pages import registry
-    site = json.loads(read('launch', 'copy.json'))['site']
-    assert site['pages']['ready']['nav_label'] == 'Am I ready to pitch?'
-    nav = registry.nav_links(site, '../', 'main', 'ready')
-    assert '<a href="../ready/" class="on" aria-current="page" id="readynav">Am I ready to pitch?</a>' in nav
-    assert nav.index('how-we-check') < nav.index('readynav') < nav.index('login')
-    assert re.search(r'nav a#readynav\{[^}]*background:#F0861E', read('launch', 'style.css'))
-    # the black firm-page button it replaces is no longer put into the header
+def test_the_orange_header_link_is_gone_and_the_old_address_leads_to_the_new_pages():
+    # Step 6 (founder, 3 Dec: go live): decision 12 of the build plan. No orange "Am I ready to pitch?" button anywhere; Map is in the header.
+    from pages import registry, ready
+    assert not any(p.slug == 'ready' and p.nav for p in registry.PAGES)
+    nav = registry.nav_links(json.loads(read('launch', 'copy.json'))['site'], '../', 'main', '')
+    assert 'readynav' not in nav and 'Am I ready' not in nav
+    words = json.loads(read('launch', 'rn-words.json'))['words']
+    assert ['Map', '/map/'] in words['nav']
+    html = ready.render(None)
+    assert 'location.replace(' in html and '/report-new/' in html and 'report=' in html and '<input' not in html   # no upload form any more
     assert 'readyButton(main);' not in read('launch', 'js', 'company.js')
 
 
 def test_the_page_asks_only_for_the_deck_linkedin_and_a_note():
     from pages import ready
-    html = ready.render(None)
+    html = ready.render_old(None)   # the old page is kept in pages/ready.py, not built
     assert 'May save years<br>of your life.' in html and 'The #1 feedback on your pitch deck' in html
     assert html.count('<input') == 2 and html.count('<textarea') == 1          # the file, LinkedIn, the note
     assert 'accept="application/pdf,.pdf"' in html and 'up to 20 MB' in html
@@ -33,9 +34,9 @@ def test_the_page_asks_only_for_the_deck_linkedin_and_a_note():
     assert len(json.loads(read('launch', 'copy.json'))['ready_report']['wait']['steps']) == 7 and 'Get my report' in html   # the wait's seven steps are drawn from copy.json (step 2)
     js = read('launch', 'js', 'ready.js')
     assert "20 * 1024 * 1024" in js and "from('decks').upload(" in js and "fetch('/api/ready'" in js
-    assert "'js/ready.js'" in read('launch', 'build.py')
+    assert "'js/ready.js'" not in read('launch', 'build.py')   # step 6: no longer shipped
     # The report itself is drawn by js/ready-report.js (redesign step 1, founder's pick "B3"), loaded first.
-    assert "'js/ready-report.js'" in read('launch', 'build.py')
+    assert "'js/ready-report.js'" not in read('launch', 'build.py')
     assert html.index('/ready-report.js?v=') < html.index('/ready.js?v=')
     rep = read('launch', 'js', 'ready-report.js')
     assert "12<span class=\"rr-num rr-grn\">/10</span>" in rep   # founder, 26 Nov: what is special in the field is 12 out of 10
@@ -78,7 +79,7 @@ def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     app = open(os.path.join(ROOT, "launch", "js", "app.js")).read()
     assert "paintMyScore" in app and "from('ready_reports')" in app and "ready/?report=" in app and "&pdf=1" in app
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()
-    assert "Page('account/score', my_score.render, nav='account', noindex=True)" in reg   # its own page, "My score", in the account menu
+    assert "Page('account/score', my_score.render, noindex=True, redirect='/')" in reg   # step 6: the old list of reports leads to the home page
     assert json.load(open(os.path.join(ROOT, "launch", "copy.json")))["site"]["pages"]["account/score"]["nav_label"] == "My score"
     assert "get('pdf')" in js and "window.print()" in js   # Download PDF opens the report and the save-as-PDF box
 

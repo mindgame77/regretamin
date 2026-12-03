@@ -13,9 +13,10 @@ GEO = json.loads((ROOT / 'launch/assets/map/places.json').read_text())
 JS = (ROOT / 'launch/js/map.js').read_text()
 
 
-def test_map_is_registered_hidden_and_not_indexed():
+def test_map_is_registered_at_its_own_address_and_indexed():
+    # Step 6: the home page is the deck box; the map lives at /map/ (header link "Map") and keeps the search presence the old home page had.
     p = next(p for p in PAGES if p.slug == 'map')
-    assert p.noindex and not p.nav and not p.sitemap
+    assert not p.noindex and not p.nav and p.sitemap
 
 
 def test_every_region_in_the_sql_has_a_spot_on_the_world_map():
@@ -323,7 +324,7 @@ def test_pathfinders_lists_are_locked_until_the_visitor_posts_on_x_and_signs_in(
         assert line in js, line
     # the stand-in rows carry no real firm: the names never reach the page before the unlock
     assert "'Firm name here'" in js
-    assert 'v2_share_hit' in fn and '/Twitterbot/i' in fn and "'/?view=pathfinders'" in fn
+    assert 'v2_share_hit' in fn and '/Twitterbot/i' in fn and "'/map/?view=pathfinders'" in fn
     # back from signing in, the lists open by themselves (he had to press a blurred row before this)
     assert 'sb.auth.onAuthStateChange((ev, session) => { if (session) setTimeout(claim, 0); });' in js and 'setTimeout(claim, 2500)' in js
     mig = next((ROOT / 'supabase/migrations').glob('*_v2_share_to_unlock.sql')).read_text()

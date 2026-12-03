@@ -6,12 +6,13 @@ export const LIMITS = { competitors: 5, tried: 3 };   // the report's fixed size
 export const STALE_MS = 4 * 60 * 1000;   // a run whose heartbeat is older than this is dead; the database uses the same 4 minutes
 
 // ---- the private switch --------------------------------------------------------------------------------------------------------
-// REPORT_ONE (a Cloudflare variable the PM sets): unset or empty = the endpoint answers 404 as if it did not exist; "1" or "on" =
-// every signed-in visitor; anything else is a comma-separated list of e-mail addresses that may use it (the private test).
+// REPORT_ONE (a Cloudflare variable). Since the switch-on (founder, 3 Dec: live, nothing to set by hand) the report is OPEN when the
+// variable is not set: unset, empty, "1" or "on" = every signed-in visitor. "0" or "off" = closed: the endpoints answer 404 and the home
+// page shows "Reports are paused" (this is the pause button). Anything else is a comma-separated list of e-mail addresses that may use it.
 export function switchState(env) {
   const v = String((env && env.REPORT_ONE) || '').trim().toLowerCase();
-  if (!v || v === '0' || v === 'off') return { on: false };
-  if (v === '1' || v === 'on') return { on: true, everyone: true };
+  if (v === '0' || v === 'off') return { on: false };
+  if (!v || v === '1' || v === 'on') return { on: true, everyone: true };
   return { on: true, emails: v.split(/[\s,;]+/).filter(Boolean) };
 }
 export function mayUse(sw, user) {

@@ -6,6 +6,7 @@ Builders take the shared build context; they never write files or deploy.
 from dataclasses import dataclass
 from html import escape as E
 from . import home, pending, how_we_check, account, my_firms, privacy, terms, plans, login, firms
+from . import new_pages
 from . import my_checks_redirect, pricing_redirect, not_found, map as map_page, ready, my_score, admin, invite
 
 @dataclass(frozen=True)
@@ -20,16 +21,17 @@ class Page:
     noindex: bool = False
     modals: str = 'both'
     redirect: str = ''
+    raw: bool = False   # the builder returns a whole document (the home page), not the body of the shell
 
 PAGES = (
-    Page('', map_page.render_home, sitemap=True),
+    Page('', new_pages.home_live, sitemap=True, raw=True),
     Page('pending', pending.render, noindex=True),
     Page('investors', firms.render, nav='main', sitemap=True, active='investors'),
     Page('how-we-check', how_we_check.render, nav='main', sitemap=True, active='hwc'),
-    Page('ready', ready.render, nav='main', active='ready', attributes=' id="readynav"', noindex=True),
+    Page('ready', ready.render, noindex=True),
     Page('account', account.render, nav='account', noindex=True),
     Page('account/firms', my_firms.render, nav='account', noindex=True),
-    Page('account/score', my_score.render, nav='account', noindex=True),
+    Page('account/score', my_score.render, noindex=True, redirect='/'),
     Page('account/invite', invite.render, nav='account', noindex=True),
     Page('my-checks', my_checks_redirect.render, noindex=True, redirect='../account/firms/'),
     Page('privacy', privacy.render, nav='footer', sitemap=True),
@@ -37,8 +39,8 @@ PAGES = (
     Page('plans', plans.render, nav='main', attributes=' data-open="paywall"', noindex=True, modals='signup'),
     Page('login', login.render, nav='main', attributes=' data-open="signup" id="signin"',
          prefix='<span class="left" id="left"></span>', noindex=True, modals='pricing'),
-    Page('pricing', pricing_redirect.render, noindex=True, redirect='../?pricing=1'),
-    Page('map', map_page.render, noindex=True),
+    Page('pricing', pricing_redirect.render, noindex=True, redirect='../plans/'),
+    Page('map', map_page.render, sitemap=True),
     Page('admin', admin.render, noindex=True),
     Page('404', not_found.render, noindex=True),
 )

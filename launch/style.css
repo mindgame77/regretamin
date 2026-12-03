@@ -1130,7 +1130,7 @@ main.wrap.firms-pg{max-width:1320px}
 }
 
 /* ---------- Map page (/map/, js/map.js). Scoped to .vm; the first use of the new look: white, ink, one amber accent, Geist. */
-.vm{--mi:#10201C;--mm:#586964;--ml:#E2E7E5;--ms:#F3F5F4;--ma:#F0861E;position:relative;height:calc(100vh - 64px);min-height:700px;overflow:hidden;background:#fff;color:var(--mi);font-family:'Geist',system-ui,sans-serif;font-size:15px;line-height:1.35}
+.vm{--mi:#10201C;--mm:#586964;--ml:#E2E7E5;--ms:#F3F5F4;--ma:#F0861E;position:relative;height:calc(100vh - 76px);min-height:700px;overflow:hidden;background:#fff;color:var(--mi);font-family:'Geist',system-ui,sans-serif;font-size:15px;line-height:1.35}
 .vm *{box-sizing:border-box}
 .vm button{font:inherit;color:inherit;cursor:pointer}
 .vm-map{position:absolute;inset:0}

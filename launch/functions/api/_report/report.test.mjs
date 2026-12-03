@@ -188,7 +188,7 @@ test('a run that is alive is not started twice; a saved report is opened, never 
 });
 
 test('the private switch, the visitor, and the report row: unknown to anyone who should not use it', async () => {
-  const off = world({ env: { REPORT_ONE: '' } });
+  const off = world({ env: { REPORT_ONE: 'off' } });
   assert.equal((await withFetch(off, () => off.ask())).status, 404); assert.equal(off.calls.length, 0);                    // off: no database call at all
   const list = world({ env: { REPORT_ONE: 'pm@invented.test, founder@invented.test' } });
   assert.ok((await withFetch(list, async () => (await list.ask()).json())).report);                                       // on the list
@@ -198,7 +198,7 @@ test('the private switch, the visitor, and the report row: unknown to anyone who
   assert.equal((await withFetch(other, () => other.ask())).status, 404);                                                  // someone else's deck
   const bad = world();
   assert.equal((await withFetch(bad, () => bad.ask({ id: 'nope' }))).status, 400);
-  assert.deepEqual([switchState({}).on, switchState({ REPORT_ONE: 'off' }).on, switchState({ REPORT_ONE: 'on' }).everyone, mayUse({ on: true, emails: ['a@b.c'] }, { email: 'A@B.C' })], [false, false, true, true]);
+  assert.deepEqual([switchState({}).everyone, switchState({ REPORT_ONE: 'off' }).on, switchState({ REPORT_ONE: 'on' }).everyone, mayUse({ on: true, emails: ['a@b.c'] }, { email: 'A@B.C' })], [true, false, true, true]);
 });
 
 test('progress: the seven lines, the stage each stage covers, and only counts that were really read', () => {

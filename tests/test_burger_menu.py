@@ -9,10 +9,13 @@ CSS = (ROOT / 'launch' / 'style.css').read_text()
 
 
 def test_the_header_has_a_burger_and_a_panel_without_repeated_ids():
-    assert 'id="burger"' in BUILD and 'aria-controls="mpn"' in BUILD and 'id="mpn" hidden' in BUILD
-    # the panel's links come from the same registry as the header, with ids stripped so #signin / #readynav / #signout stay unique
-    assert "re.sub(r' id=\"[^\"]*\"', ''" in BUILD
-    assert '(?:plans|login)' in BUILD  # Pricing stays out of the panel, like the header
+    # Switch-on (step 6): one shared header on every page (build.py rn_header, js/rn-parts.js header). One burger opens the same links; no id twice.
+    assert 'id="rn-bg"' in BUILD and 'aria-controls="rn-nav"' in BUILD and 'id="rn-nav"' in BUILD
+    h = (ROOT / 'site-launch' / 'investors' / 'index.html')
+    if h.exists():
+        html = h.read_text()
+        ids = re.findall(r' id="([^"]+)"', html.split('<header class="rn-head">')[1].split('</header>')[0])
+        assert len(ids) == len(set(ids)) and 'id="burger"' not in html and 'id="mpn"' not in html
 
 
 def test_the_burger_opens_and_closes_and_sign_out_reuses_the_real_button():
@@ -37,11 +40,8 @@ def test_the_panel_keeps_showing_the_signed_in_links_after_the_first_frame():
     assert 'html.is-in .mpn a.mso' in m and 'html.is-in .mpn .mac' in m
 
 
-def test_header_carries_the_line_under_the_name_on_desktop_only():
-    # Founder, 27 Nov: "The map of venture capital" under the name (option C), hidden where the header has no room.
+def test_header_carries_the_line_under_the_name():
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[1]
-    assert '"brand_tag": "The map of venture capital"' in (root / 'launch/copy.json').read_text()
-    assert 'class="lgt">{S["brand_tag"]}' in (root / 'launch/build.py').read_text()
-    css = (root / 'launch/style.css').read_text()
-    assert '@media (max-width:1000px){nav .logo .lgt{display:none}}' in css
+    assert '"tagline": "The map of venture capital"' in (root / 'launch/rn-words.json').read_text()
+    assert 'class="rn-tag">{e(RNW["tagline"])}' in (root / 'launch/build.py').read_text()

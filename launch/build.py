@@ -85,32 +85,44 @@ GIFT = ('<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill
         '<path d="M12 8c-1.5-3.5-6-3.5-6-1s3 1 6 1c3 0 6 1.5 6-1s-4.5-2.5-6 1"></path></svg>')
 
 
-def phone_menu(root, active):
-    """Panel opened by the burger button on phones (css hides it on wider screens). Same links as the header, minus Pricing and the ids (ids stay on the real header)."""
-    n = S['nav']
-    main = ''.join(re.sub(r' id="[^"]*"', '', a) for a in re.findall(r'<a [^>]*>.*?</a>', nav_links(S, root, 'main', active))
-                   if not re.search(r'href="(?:[^"]*/)?(?:plans|login)/"', a))
-    acc = re.sub(r' id="[^"]*"', '', nav_links(S, root, 'account', active))
-    return (f'<div class="mpn" id="mpn" hidden>{main}<a class="mso" href="{root}login/" data-open="signup">{n["sign_in"]}</a>'
-            f'<div class="mac">{acc}<a href="#" data-open="paywall">{n["buy_more"]}</a><a class="mout" href="#">{n["sign_out"]}</a></div></div>')
+RNW = json.load(open(os.path.join(HERE, 'rn-words.json'), encoding='utf-8'))['words']
+
+
+def rn_header():
+    """The one shared header, as js/rn-parts.js header(words, {hooks: true}) draws it. The old pages' script (js/app.js) shows Sign in or Account."""
+    from html import escape as e
+    nav = ''.join(f'<a href="{e(h, quote=True)}">{e(t)}</a>' for t, h in RNW['nav'])
+    acct = (f'<a href="/login/" id="signin" data-open="signup">{e(RNW["sign_in"])}</a><span id="acct" hidden><a href="/account/">{e(RNW["account"])}</a>'
+            f'<a href="#" id="signout">{e(RNW["sign_out"])}</a></span>')
+    return ('<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span>'
+            f'<span class="rn-tag">{e(RNW["tagline"])}</span></span></a>'
+            f'<button type="button" class="rn-burger" id="rn-bg" aria-label="{e(RNW["menu"])}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>'
+            f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">{nav}{acct}</div></header>')
+
+
+def rn_footer():
+    """The one shared footer, as js/rn-parts.js footer(words) draws it."""
+    from html import escape as e
+    return f'<footer class="rn-foot"><span>{e(RNW["footer"])}</span>' + ''.join(f'<a href="{e(h, quote=True)}">{e(t)}</a>' for t, h in RNW['footer_links']) + '</footer>'
+
+
+def shell_assets():
+    """The shared header's stylesheet and script, on every page (the new pages load the same two files)."""
+    v = lambda f: hashlib.sha256(open(os.path.join(HERE, f), 'rb').read()).hexdigest()[:10]
+    return (f'<link rel="stylesheet" href="/rn.css?v={v("rn.css")}">',
+            f'<script defer src="/js/rn-parts.js?v={v("js/rn-parts.js")}"></script><script>document.addEventListener("DOMContentLoaded",function(){{window.RN&&RN.wireHeader(document)}})</script>')
+
 
 def page(path, body, root, title=S['brand'], company=False, active='', head='', modals='both', firms=False):
     n = S['nav']
     scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script><script defer src="{root}my-investors.js?v={V["myinv"]}"></script>' if firms else '')
-    nav = (f'<nav><a class="logo" href="{root}"><img src="{root}logo.svg" alt=""><span class="lg"><span>{S["brand"]}</span><span class="lgt">{S["brand_tag"]}</span></span></a><div class="r">'
-           f'{nav_links(S, root, "main", active)}'
-           f'<span class="ivw" id="invw" hidden><button type="button" class="ivb" id="invbtn" aria-label="{S["invite"]["box_aria"]}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
-           f'<div class="ivbox" id="invbox" hidden><b>{S["invite"]["box_title"]}</b><p>{S["invite"]["box_text"]}</p><div class="ivl"><input class="ivlink" id="invlink" readonly aria-label="{S["invite"]["link_aria"]}"><button type="button" class="ivcopy" id="invcopy">{S["invite"]["copy"]}</button></div></div></span>'
-           f'<span class="navr" id="acct" hidden><button type="button" class="ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="av" id="av"></span><span class="nm">{n["account_btn"]}</span></button>'
-           f'<div class="dd" id="acctdd" hidden><div class="hd2"><div class="em" id="ddem"></div><div class="pl2" id="ddplan"></div><div class="bal"><span>{n["checks_left"]}</span><b id="ddleft"></b></div></div>'
-           f'{nav_links(S, root, "account", active)}<a href="#" data-open="paywall">{n["buy_more"]}</a><div class="sep"></div><a class="so" href="#" id="signout">{n["sign_out"]}</a></div></span>'
-           f'<button type="button" class="bg" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="mpn"><svg class="bo" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="bx" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
-           f'{phone_menu(root, active)}</nav>')
+    nav = rn_header()
+    rn_css, rn_js = shell_assets()
     modals = (signup_modal() if modals in ('both', 'signup') else '') + (pricing_modal() if modals in ('both', 'pricing') else '') + outcredits_modal()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w').write(f'''<!doctype html><html lang="en"><head>{'<meta name="robots" content="noindex">' if NOINDEX else ''}<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(title)}</title>{GA_HEAD}{head}
-<link rel="icon" href="{root}logo.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{root}style.css?v={V['css']}"><script>window.REGRET={json.dumps(CFG)};window.REGRET_ROOT="{root}";{AUTH_HINT}</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>{scripts}</head><body>{nav}{body}{FOOT(root)}{modals}</body></html>''')
+<link rel="icon" href="{root}logo.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{root}style.css?v={V['css']}">{rn_css}<script>window.REGRET={json.dumps(CFG)};window.REGRET_ROOT="{root}";{AUTH_HINT}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>{scripts}{rn_js}</head><body>{nav}{body}{rn_footer()}{modals}</body></html>''')
 
 # Runs before first paint: read the cached Supabase session (sb-<ref>-auth-token in localStorage) so the header starts in the right state
 # (html.au-in: account button, html.au-out: Sign in). No cache read possible -> html.au-wait hides both until js/app.js resolves auth.
@@ -435,7 +447,7 @@ def launch_firms():
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/ready.js', 'js/ready-report.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
+    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
     for f in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'favicon.ico'): shutil.copy(os.path.join(HERE, f), OUT)
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
@@ -510,6 +522,10 @@ def main():
         if spec.slug == '404': root = '/'
         dest = os.path.join(OUT, spec.slug, 'index.html') if spec.slug != '404' else os.path.join(OUT, '404.html')
         meta = S['pages'][spec.slug or 'home']
+        if spec.raw:   # the home page is a whole document of its own (pages/new_pages.py), not the old shell's body
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            open(dest, 'w').write(spec.builder(context, head=page_head(spec, S, SITE)))
+            continue
         page(dest, spec.builder(context), root, meta['title'], active=spec.active,
              head=page_head(spec, S, SITE), modals=spec.modals, firms=spec.slug == 'investors')
     from pages import new_pages  # the new onboarding pages: not registered, not in the sitemap, noindex (pages/new_pages.py)
