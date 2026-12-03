@@ -96,3 +96,37 @@ test('the order of the page is kept: exceptional, facts, firms, the ask chart, t
   const c = copy(view()), at = (s) => c.indexOf('\n## ' + s) >= 0 ? c.indexOf('\n## ' + s) : c.indexOf('\n### ' + s);
   assert.ok(at(W.fixed.exceptional) < at(W.fixed.raise) && at(W.fixed.raise) < at(W.words.ask_title) && at(W.words.ask_title) < at(W.fixed.deck));
 });
+
+// ---- Task 3 (3 Dec): nothing found in "What's exceptional about you": the block is not drawn (rule 0.2) on every surface ----------------
+const PH = require('./rn-phone.js');
+const phoneWords = Object.assign({}, site.words, JSON.parse(fs.readFileSync(new URL('../rn-phone.json', import.meta.url))).words);
+const PW = { words: phoneWords, fixed: site.fixed };
+const none = () => { const v = view({ cards: 0 }); v.exceptional.found = 0; v.exceptional.short = true; return v; };
+
+test('nothing found: the phone has no exceptional card, and its count follows (1 OF N counts the cards that exist)', () => {
+  const withCards = PH.cards(view({ cards: 2 }), PW, { photo: '/p.jpg' }), without = PH.cards(none(), PW, { photo: '/p.jpg' });
+  assert.equal(withCards.filter((c) => c.id.startsWith('exc-')).length, 2);
+  assert.equal(without.filter((c) => c.id.startsWith('exc-')).length, 0);
+  assert.equal(without.length, withCards.length - 2, 'only the exceptional cards are gone');
+  assert.ok(!without.some((c) => c.html.includes(PW.words.exceptional_none) || c.html.includes(PW.fixed.exceptional)), 'no waiting line, no header of the block');
+  const last = without.length, top = PH.frame(without, 0, PW), end = PH.frame(without, last - 1, PW);
+  assert.ok(top.includes(`1 of ${last}`.replace(/^/, '')) || new RegExp(`1\\D+${last}`, 'i').test(strip(top).join(' ')), 'first card says 1 of N');
+  assert.ok(new RegExp(`${last}\\D+${last}`).test(strip(end).join(' ')), 'last card says N of N');
+  assert.ok(without[1].id === 'facts', 'the facts card follows the result');
+});
+
+test('nothing found: the computer page leaves the block out', () => {
+  const h = page(none());
+  assert.ok(!h.includes('id="exceptional"') && !h.includes(site.words.exceptional_none) && !h.includes(site.fixed.exceptional));
+  assert.ok(h.includes('rn-facts'), 'the rest of the page is still there');
+  assert.ok(page(view()).includes('id="exceptional"'), 'and with cards it is drawn');
+});
+
+test('nothing found: Download PDF and Copy for AI leave the block out too', () => {
+  const v = none();
+  for (const txt of [copy(v), pdf(v)]) {
+    assert.ok(!txt.includes(site.fixed.exceptional) && !txt.includes(site.words.exceptional_none) && !txt.includes('12/10'));
+    assert.ok(txt.includes(site.fixed.raise), 'the next block is there');
+  }
+  assert.ok(copy(view()).includes(site.fixed.exceptional), 'with cards the heading is there');
+});
