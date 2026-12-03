@@ -111,7 +111,7 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-crow p{margin:0}.rn-who{display:flex;gap:10px;align-items:center}.rn-who b{font:600 19px/1.2 Geist,sans-serif}
 .rn-av{width:36px;height:36px;border-radius:50%;background:#10201C;color:#fff;font:600 15px/36px Geist,sans-serif;text-align:center;flex:none}
 .rn-crow .rn-grey-t{font:400 16px/1.5 Geist,sans-serif;margin-top:6px}.rn-who+.rn-grey-t{margin-top:10px}
-.rn-lab-b{margin-bottom:5px}.rn-has{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px;font:600 15px/1.2 Geist,sans-serif;color:#0A6B43}.rn-has svg{flex:none}.rn-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rn-inv a:hover{text-decoration-color:#10201C}.rn-b16{display:block;font:600 16px/1.4 Geist,sans-serif}
+.rn-lab-b{margin-bottom:5px}.rn-peer.rn-mine{position:relative;border-color:#0A6B43;box-shadow:inset 0 0 0 1px #0A6B43}.rn-has{position:absolute;top:-12px;right:-12px;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#0A6B43;border:3px solid #fff;color:#fff}.rn-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rn-inv a:hover{text-decoration-color:#10201C}.rn-b16{display:block;font:600 16px/1.4 Geist,sans-serif}
 .rn-ul{text-decoration:underline}
 .rn-years{font:500 14px 'Geist Mono',monospace;color:#44544F;margin-top:10px!important}
 .rn-status{display:flex;gap:8px;align-items:center;font:600 16px Geist,sans-serif}.rn-status i{width:10px;height:10px;border-radius:50%;background:currentColor}

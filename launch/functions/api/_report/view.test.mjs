@@ -350,7 +350,8 @@ test('a green check on a "founders who raised" card only when this deck\'s found
   const peers = { rounds: 36, months: 24, known: 30, uni: 12, co: 9, built: 6, unis: [], cos: [] };
   const v = buildView(ID, REPORT({ special: [{ kind: 'University', what: 'x', why: 'y', where: 'Slide 1' }] }), { ...NUMS, peers }, null, FIRMS);
   assert.deepEqual(v.raise.peers.mine, { uni: true, co: null, built: null });
-  const h = html(v); assert.equal((h.match(/class="rn-has"/g) || []).length, 1); assert.ok(h.includes(W.peer_yours));
+  const h = html(v); assert.equal((h.match(/class="rn-has"/g) || []).length, 1); assert.equal((h.match(/rn-peer rn-mine/g) || []).length, 1);
+  assert.ok(h.includes(`aria-label="${W.peer_yours}"`) && !h.includes('>' + W.peer_yours + '<'));   // an icon and a green edge, no words on the card (founder, 3 Dec)
   assert.equal((html(buildView(ID, REPORT({ special: [] }), { ...NUMS, peers }, null, FIRMS)).match(/class="rn-has"/g) || []).length, 0);   // not known: no check, never a cross
 });
 test('the reader is told to comment on the deck as a whole, and to name the kind of the strongest thing', () => {

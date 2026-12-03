@@ -65,8 +65,8 @@
   const investors = (items) => { const l = (items || []).slice(0, 5); return l.length ? `<p class="rp-text rp-inv">${l.map((b) => (b.slug ? `<a href="/vc/${esc(b.slug)}/" target="_blank" rel="noopener">${esc(b.name)}</a>` : esc(b.name))).join(', ')}</p>` : ''; };
   function peers(v, W) {
     const p = v.raise.peers;
-    const m = (p && p.mine) || {}, yes = `<p class="rp-has">${CHECK}${esc(W.peer_yours)}</p>`;   // a green check when this deck's founders have it
-    const c = (pl, pct, text, names, has) => white(`<div class="rp-row">${pill(pl)}<b class="rp-pct">${pct}%</b></div><p class="rp-mid">${esc(text)}</p>${names && names.length ? `<p class="rp-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}`);
+    const m = (p && p.mine) || {}, yes = `<span class="rp-has" role="img" aria-label="${esc(W.peer_yours)}">${CHECK}</span>`;   // a green check when this deck's founders have it
+    const c = (pl, pct, text, names, has) => white(`<div class="rp-row">${pill(pl)}<b class="rp-pct">${pct}%</b></div><p class="rp-mid">${esc(text)}</p>${names && names.length ? `<p class="rp-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}`, has === true ? 'rp-mine' : '');
     return { id: 'peers', tone: 'cream', section: 1, html: head('founders', W.peers_title) + (p ? c(W.peer_uni, p.uni, W.peer_uni_t, p.unis, m.uni) + c(W.peer_co, p.co, W.peer_co_t, p.cos, m.co) + c(W.peer_built, p.built, W.peer_built_t, [], m.built) : white(`<p class="rp-small">${esc(W.peers_none)}</p>`)) };
   }
 

@@ -92,8 +92,8 @@
   function peers(p, W) {
     if (!p) return `<p class="rn-small">${esc(W.peers_none)}</p>`;
     // A green check on a card when this deck's own founders have that thing (founder, 3 Dec). Only when the reading or the founder lookup found it.
-    const m = p.mine || {}, yes = `<p class="rn-has">${CHECK}${esc(W.peer_yours)}</p>`;
-    const c = (pill, pct, text, names, has) => `<div class="rn-card rn-peer"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}</div>`;
+    const m = p.mine || {}, yes = `<span class="rn-has" role="img" aria-label="${esc(W.peer_yours)}">${CHECK}</span>`;   // an icon on the card's corner and a green edge, no words (founder chose this design)
+    const c = (pill, pct, text, names, has) => `<div class="rn-card rn-peer${has === true ? ' rn-mine' : ''}"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}</div>`;
     return `<div class="rn-cards">${c(W.peer_uni, p.uni, W.peer_uni_t, p.unis, m.uni)}${c(W.peer_co, p.co, W.peer_co_t, p.cos, m.co)}${c(W.peer_built, p.built, W.peer_built_t, [], m.built)}</div>`;
   }
   // The firms table is the live My investors row (js/my-investors-report.js and its stylesheet), drawn by RN.firmTable; under it the dark
