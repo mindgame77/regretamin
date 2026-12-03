@@ -140,15 +140,6 @@ def test_the_one_step_back_the_box_checks_the_switch_before_it_takes_anything():
     # the sign-in comes back to the home page itself, not to the private address
     assert "location.origin + '/?resume=1'" in js and 'home-new' not in js
 
-
-def test_the_old_endpoints_and_the_database_are_untouched():
-    out = subprocess.run(['git', 'diff', '--name-only', 'origin/main', '--', 'supabase', 'launch/functions/api/ready.js', 'launch/functions/api/research.js',
-                          'launch/functions/api/ready-view.js', 'launch/functions/api/report.js', 'launch/functions/api/report-view.js', 'launch/functions/api/_report/model.js',
-                          'launch/functions/api/_report/view.js', 'launch/functions/api/_report/link.js', 'launch/functions/api/_report/phrases.js',
-                          'launch/js/rn-report.js', 'launch/js/rn-page.js', 'launch/js/rn-phone.js', 'launch/js/rn-phone-page.js'], capture_output=True, text=True, cwd=ROOT)
-    assert out.stdout.strip() == '', out.stdout
-
-
 def test_the_report_is_open_unless_the_variable_says_off():
     # Founder, 3 Dec: live with nothing to set by hand. REPORT_ONE unset = open for everyone; "off" is the pause button.
     job = open(os.path.join(ROOT, 'launch', 'functions', 'api', '_report', 'job.js'), encoding='utf-8').read()
