@@ -37,8 +37,7 @@ PAGES = (
     Page('privacy', privacy.render, nav='footer', sitemap=True),
     Page('terms', terms.render, nav='footer', sitemap=True),
     Page('plans', plans.render, nav='main', attributes=' data-open="paywall"', noindex=True, modals='signup'),
-    Page('login', login.render, nav='main', attributes=' data-open="signup" id="signin"',
-         prefix='<span class="left" id="left"></span>', noindex=True, modals='pricing'),
+    Page('login', login.render, noindex=True, redirect='/?signin=1'),   # the old sign-in page forwards to the one sign-in screen
     Page('pricing', pricing_redirect.render, noindex=True, redirect='../plans/'),
     Page('map', map_page.render, sitemap=True),
     Page('admin', admin.render, noindex=True),
@@ -72,7 +71,7 @@ def page_head(spec, site, base):
         # Redirects preserve query/hash behavior, and still have the shared shell.
         import json
         target = json.dumps(spec.redirect)
-        suffix = '+location.search+location.hash' if '?' not in spec.redirect else '+location.hash'
+        suffix = '+location.search+location.hash' if '?' not in spec.redirect else "+(location.search?'&'+location.search.slice(1):'')+location.hash"
         redirect = (f'<meta http-equiv="refresh" content="0;url={E(spec.redirect, quote=True)}">'
                     f'<script>location.replace({target}{suffix})</script>')
     else:

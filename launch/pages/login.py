@@ -1,3 +1,4 @@
 def render(c):
-    signup_inner = c.signup_inner
-    return f'<main class="wrap" style="display:flex;justify-content:center;padding:48px 16px 80px"><div class="md sgm">{signup_inner(False)}</div></main>'
+    """The old sign-in page. It only forwards to the one sign-in screen on the home page (registry: redirect)."""
+    t = c.RNW["sign_in"]
+    return f'<main class="wrap"><div class="hero"><h1>{c.E(t)}</h1><a href="/?signin=1">{c.E(t)}</a></div></main>'

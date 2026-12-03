@@ -218,7 +218,7 @@ test('links that leave the site say so; links inside carry no mark', () => {
 test('one header, one footer: the same text every time, the same on every page, and the page draws neither itself', () => {
   assert.equal(RN.header(W, { signed: false }), RN.header(W, { signed: false })); assert.equal(RN.footer(W), RN.footer(W));
   assert.ok(!html().includes('<header') && !html().includes('<footer'));              // the page body holds neither: they come from the shared parts only
-  assert.ok(RN.header(W, { signed: false }).includes('/login/') && RN.header(W, { signed: true }).includes('/account/'));
+  assert.ok(RN.header(W, { signed: false }).includes('/?signin=1') && RN.header(W, { signed: true }).includes('/account/'));
   const src = fs.readFileSync(new URL('../../../js/rn-report.js', import.meta.url), 'utf8'); assert.ok(!/class="rn-head"|class="rn-foot"/.test(src));
 });
 test('no emoji and no stray arrows in anything the page draws', () => {

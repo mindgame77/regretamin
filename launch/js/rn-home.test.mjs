@@ -139,3 +139,14 @@ test('the dragons headline: the firm count is the live number, in orange (founde
   assert.ok(H.home(W, stats(7026), { tab: 'pdf' }).includes('<span class="rh-n">7,026</span>'));   // it follows the count
   assert.ok(!H.home(W, NONE, { tab: 'pdf' }).includes('rh-n'));                                      // no count: the plain headline, no number
 });
+test('one sign-in for the whole site: the invited wording, and the page script goes back only to a path on this site (founder, 3 Dec)', () => {
+  const plain = H.auth(W, 'up', {}), inv = H.auth(W, 'up', { invited: true });
+  assert.ok(plain.includes(W.signup_title) && !plain.includes(W.invited_title));
+  assert.ok(inv.includes(W.invited_title) && inv.includes(W.invited_sub));
+  assert.ok(!H.auth(W, 'in', { invited: true }).includes(W.invited_title));                // signing in is never "invited"
+  const src = fs.readFileSync(new URL('./rn-home-page.js', import.meta.url), 'utf8');
+  const okNext = new Function('return ' + src.match(/const okNext = ([^\n]+);\n/)[1])();
+  for (const p of ['/map/', '/map/?view=top', '/vc/a16z/', '/account/#plan']) assert.ok(okNext(p), p);
+  for (const p of ['/', '', '//evil.com', '/\\evil.com', 'https://evil.com', 'javascript:alert(1)', '/a b', null, '/' + 'x'.repeat(400)]) assert.ok(!okNext(p), String(p));
+  assert.ok(src.includes("data: { src: sr.src || '', code: sr.code || invite() || '' }"));   // a new account keeps the visit's source and the friend's code
+});

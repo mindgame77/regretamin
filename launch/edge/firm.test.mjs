@@ -224,15 +224,15 @@ test('full report header uses the common name; the SEC legal name stays in the p
 
 test('Pricing and Sign in go to real pages, and those pages exist', () => {
   const home = read('investors/index.html');
-  assert.match(home, /href="\/login\/"[^>]*data-open="signup"/);
+  assert.match(home, /href="\/\?signin=1"[^>]*data-open="signup"/);   // one sign-in for the whole site (3 Dec): the home page's sign-in screen
   assert.match(home, /dates\.js\?v=/);
   const plans = read('plans/index.html'), login = read('login/index.html');
   assert.match(plans, /noindex/);
-  assert.ok(plans.includes('data-plans="nav"') && plans.includes('id="signup"') && !plans.includes('id="paywall"'));
+  assert.ok(plans.includes('data-plans="nav"') && !plans.includes('id="signup"') && !plans.includes('sgcard') && !plans.includes('id="paywall"'));
   assert.match(login, /noindex/);
-  assert.ok(login.includes('id="google"') && login.includes('id="paywall"') && !login.includes('id="signup"'));
+  assert.ok(login.includes('location.replace("/?signin=1"') && !login.includes('sgcard') && !login.includes('id="google"'));   // the old sign-in page only forwards
   assert.match(read('_tpl/full.html'), /href="\.\.\/\.\.\/\.\.\/plans\/"/);
-  assert.match(read('_tpl/summary.html'), /href="\.\.\/\.\.\/login\/"/);
+  assert.match(read('_tpl/summary.html'), /href="\/\?signin=1"/); assert.ok(!read('_tpl/summary.html').includes('sgcard'));
 });
 
 test('SEC legal names shown in title case on the full check (display only)', () => {

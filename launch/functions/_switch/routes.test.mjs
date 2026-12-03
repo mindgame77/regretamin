@@ -16,7 +16,9 @@ test('a home page address without a view stays the home page', () => {
 });
 test('the Stripe return, an invite link and the pricing popup keep working', () => {
   assert.equal(R('/?paid=1&session_id=cs_test_1'), '/account/?paid=1&session_id=cs_test_1');
-  assert.equal(R('/?i=ABCD1234'), '/login/?i=ABCD1234');
+  assert.equal(R('/?i=ABCD1234'), '/?signin=1&i=ABCD1234');   // the one sign-in screen, invited wording
+  assert.equal(R('/?signin=1&i=ABCD1234'), null);              // and it stays there: no loop
+  assert.equal(R('/login/'), '/?signin=1'); assert.equal(R('/login/?i=ABCD1234'), '/?signin=1&i=ABCD1234');   // the old sign-in page forwards
   assert.equal(R('/?pricing=1'), '/plans/');
   assert.equal(R('/?paid=0'), null);
 });
