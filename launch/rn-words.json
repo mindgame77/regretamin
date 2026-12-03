@@ -79,9 +79,9 @@
    "If you started again, what would you do differently?",
    "Which investors understood it first?"
   ],
-  "feedback_quote": "",
-  "feedback_by": "",
-  "feedback_prompt": "Tell me what would make this better.",
+  "feedback_quote": "There is no perfect pitch deck. A deck is a story, and there are many ways to tell yours. But it has to be interesting, and it has to touch hearts. Numbers get you checked. A story gets you remembered.",
+  "feedback_by": "Olexi Masky · founder of Regretamin",
+  "feedback_prompt": "Tell me what would make this report better. I read every note.",
   "feedback_send": "Send feedback",
   "feedback_thanks": "Thank you.",
   "external": "opens another site",
@@ -119,9 +119,6 @@
   "comp_none",
   "tried_none",
   "questions",
-  "feedback_quote",
-  "feedback_by",
-  "feedback_prompt",
   "loading",
   "signed_out",
   "not_found"
