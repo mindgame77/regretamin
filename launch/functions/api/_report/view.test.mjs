@@ -185,9 +185,9 @@ test('the page: facts always show four cards; no ask shows the ask in red with i
   const h = html(buildView(ID, REPORT({ company: { name: 'X' }, read: undefined }), NUMS));
   assert.equal((h.match(/class="rn-fact"/g) || []).length, 4); assert.ok(h.includes('rn-redv')); assert.ok(h.includes(W.ask_missing));
 });
-test("the page: one found shows one; none found shows the founder's words (placeholder, waiting)", () => {
+test('the page: one found shows one; none found leaves the block out (rule 0.2)', () => {
   assert.equal((html(buildView(ID, REPORT({ special: [card(1)] }), NUMS)).match(/class="rn-card rn-exc"/g) || []).length, 1);   // one found shows one
-  assert.ok(html(buildView(ID, REPORT({ special: [] }), NUMS)).includes(W.exceptional_none));
+  const empty = html(buildView(ID, REPORT({ special: [] }), NUMS)); assert.ok(!empty.includes('id="exceptional"') && !empty.includes(W.exceptional_none));
   assert.equal((html().match(/class="rn-card rn-exc"/g) || []).length, 4);
 });
 test('the deck: the buttons move the comments, not the tiles; one long line in slide order; a tile jumps to its slide', () => {

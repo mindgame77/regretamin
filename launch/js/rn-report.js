@@ -29,11 +29,11 @@
   const TWELVE = '<span class="rn-twelve" aria-label="12 out of 10">12<small>/10</small></span>';
   function exceptional(v, W) {
     const e = v.exceptional;
+    if (!e.cards.length) return '';   // nothing found: the block is not drawn (rule 0.2); the page goes on with the facts
     // What our own search found about this (a founder's earlier company): the sentence, the amount when a page states one, and the page.
     const found = (c, W) => (c.more ? `<p class="rn-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rn-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : '');
     const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow"><span class="rn-pill">${esc(c.kind || '')}</span>${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
-    const none = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
-    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div>${none}</section>`;
+    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div></section>`;
   }
 
   // ---- facts: always Stage, Country, Sectors, Ask ---------------------------------------------------------------------------
@@ -198,7 +198,8 @@
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
     // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
     // and under a card "We found:" with the amount when a page states one and the page's address.
-    out.push({ k: 'h2', t: w.fixed.exceptional });
+    // Nothing found: no heading and no line (rule 0.2, a block with nothing in it is not drawn).
+    if (v.exceptional.cards.length) out.push({ k: 'h2', t: w.fixed.exceptional });
     v.exceptional.cards.forEach((c) => {
       out.push({ k: 'p', t: `${c.kind ? c.kind + ' · ' : ''}12/10: ${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
       if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });

@@ -26,10 +26,10 @@
       + `<div class="rp-tiles">${t('rp-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? '/10' : '')}${t('rp-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${t('rp-t-red', String(r.red), W.tile_red)}</div>`
       + `<div class="rp-acts">${button(W.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(W.ai, { id: 'rn-ai' })}</div>` };
   }
-  // 2. What's exceptional: one card for each item the page shows (1, 2 or 4). None found: one card with the waiting line.
+  // 2. What's exceptional: one card for each item the page shows (1, 2 or 4). None found: no card (rule 0.2, a block with nothing in it is not drawn); the count at the top follows the list.
   function exceptional(v, W) {
     const cs = v.exceptional.cards;
-    if (!cs.length) return [{ id: 'exc-0', tone: 'green', section: null, html: head('exceptional', W.fixed.exceptional) + white(`<p class="rp-small">${esc(W.exceptional_none)}</p>`) }];
+    if (!cs.length) return [];
     return cs.map((c, i) => ({ id: 'exc-' + i, tone: 'green', section: null, html: head('exceptional', W.fixed.exceptional)
       + white(`<div class="rp-row rp-excrow">${pill(c.kind || '', 'rp-pill-g')}<span class="rp-twelve" aria-label="12 out of 10">12<small>/10</small></span></div><p class="rp-big">${esc(c.what)}</p>${c.why ? `<p class="rp-small">${esc(c.why)}</p>` : ''}${c.more ? `<p class="rp-small rp-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rp-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : ''}${c.where ? `<div class="rp-foot">${pill(c.where)}</div>` : ''}`) }));
   }
