@@ -1,0 +1,95 @@
+// The one-report job (POST /api/report, onboarding step 1): the small rules, kept apart from the handler so each can be tested.
+import { CHECKLIST } from '../_ready/checklist.js';
+
+export const PRICE = 25;                 // credits, taken once, kind 'full' (report_charge in the database decides the amount)
+export const LIMITS = { competitors: 5, tried: 3 };   // the report's fixed sizes (build plan, "How each part of the report works")
+export const STALE_MS = 4 * 60 * 1000;   // a run whose heartbeat is older than this is dead; the database uses the same 4 minutes
+
+// ---- the private switch --------------------------------------------------------------------------------------------------------
+// REPORT_ONE (a Cloudflare variable the PM sets): unset or empty = the endpoint answers 404 as if it did not exist; "1" or "on" =
+// every signed-in visitor; anything else is a comma-separated list of e-mail addresses that may use it (the private test).
+export function switchState(env) {
+  const v = String((env && env.REPORT_ONE) || '').trim().toLowerCase();
+  if (!v || v === '0' || v === 'off') return { on: false };
+  if (v === '1' || v === 'on') return { on: true, everyone: true };
+  return { on: true, emails: v.split(/[\s,;]+/).filter(Boolean) };
+}
+export function mayUse(sw, user) {
+  if (!sw.on) return false;
+  if (sw.everyone) return true;
+  const mail = String((user && user.email) || '').toLowerCase();
+  return !!mail && sw.emails.includes(mail);
+}
+
+// ---- progress ------------------------------------------------------------------------------------------------------------------
+// The reading screen shows seven lines (the words are placeholders; the ids below are the contract). The job knows only its real
+// stages, so a stage names the lines it covers: while a stage runs the page may move through its lines, and the lines before it are
+// done. Nothing here is a number the job did not read: the checklist size is the real length of the list the model answers against,
+// and the firms count is how many candidates the picker really returned. A count that is not known is null, never a guess.
+export const LINES = ['deck', 'claims', 'points', 'deals', 'firms', 'views', 'write'];
+export const STAGES = {
+  reading:  { from: 1, to: 3 },   // the deck read once, every claim, the checklist (one model call covers the three)
+  matching: { from: 4, to: 5 },   // our deals and firms, the picker
+  research: { from: 6, to: 6 },   // the web search for competitors and who tried before, and the firms checked again
+  writing:  { from: 7, to: 7 },   // the charge, the quick steps, the save
+};
+export const POINTS = CHECKLIST.length;
+export function progress(stage, counts = {}) {
+  const s = STAGES[stage];
+  if (!s) return { stage, lines: LINES.map((id) => ({ id, state: stage === 'done' ? 'done' : 'wait' })), counts: { points: POINTS, firms: null } };
+  return {
+    stage, span: [s.from, s.to],
+    lines: LINES.map((id, i) => ({ id, state: i + 1 < s.from ? 'done' : i + 1 <= s.to ? 'now' : 'wait' })),
+    counts: { points: POINTS, firms: Number.isInteger(counts.firms) ? counts.firms : null },
+  };
+}
+
+// ---- failing clean -------------------------------------------------------------------------------------------------------------
+// Two screens exist for a job that did not finish (build plan step 4; PM answer Q1.4): "could not read it" when the deck is the
+// problem, "still working" when we are. The job sets the code; the page picks the screen from `screen`.
+export function failScreen(code) {
+  const c = String(code || '');
+  if (/^(deck_missing|model_answer_unreadable|deck_unreadable)/.test(c)) return 'could_not_read';
+  if (/^model_400/.test(c)) return 'could_not_read';   // the maker refused the file itself (password-protected, damaged, image only)
+  return 'still_working';
+}
+
+// One retry of a part that failed (PM answer Q1.4: "retry the failed part once, then fail clean"). `part` returns { error } or a
+// value. A credit problem is never retried (a second call cannot help); nor is a request the maker rejected as malformed.
+export function retryable(error) {
+  const e = String(error || '');
+  if (/credit balance|quota|billing|model_no_credit/i.test(e)) return false;
+  if (/^model_4(?!29)\d\d/.test(e)) return false;      // 400, 401, 403, 404 ...: the same request fails the same way (429 may pass)
+  return true;
+}
+export async function once(part, wait = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  let got = await part();
+  if (got && got.error && retryable(got.error)) { await sleep(wait); const again = await part(); return { ...again, retried: true, firstError: got.error }; }
+  return got;
+}
+
+// ---- the research, to the report's fixed sizes ---------------------------------------------------------------------------------
+// buildResearch (shared with the old path, untouched) lists 5 to 7 competitors and up to 4 who tried before. The new report holds at
+// most 5 and at most 3, and every "who tried" entry carries one of exactly three statuses and a source (vetted() already drops
+// an entry without a source the search returned; it also empties `outcome` when the model wrote anything but the three).
+export const STATUSES = ['Acquired', 'Changed direction', 'Shut down'];
+export function limitResearch(research) {
+  const r = research && typeof research === 'object' ? research : {};
+  const comps = Array.isArray(r.competitors) ? r.competitors : [];
+  const tried = Array.isArray(r.tried) ? r.tried : [];
+  const withStatus = tried.filter((t) => t && STATUSES.includes(t.outcome) && t.src);
+  const cutC = Math.max(0, comps.length - LIMITS.competitors), cutT = Math.max(0, withStatus.length - LIMITS.tried);
+  return { ...r,
+    competitors: comps.slice(0, LIMITS.competitors), competitors_more: 0,
+    tried: withStatus.slice(0, LIMITS.tried).map((t) => ({ ...t, status: t.outcome })),
+    limits: { competitors: LIMITS.competitors, tried: LIMITS.tried, competitors_cut: cutC + (Number(r.competitors_more) || 0), tried_cut: cutT, tried_no_status: tried.length - withStatus.length } };
+}
+// Added to the question the research asks (the shared prompt is not edited): the three statuses, and at most three.
+export const TRIED_NOTE = `\n\nFor "tried_before": set "outcome" to exactly one of "Acquired", "Changed direction" or "Shut down", and leave the company out when none of the three is what the source says. Give at most 3 companies.`;
+
+// ---- what a run needs from a saved row -----------------------------------------------------------------------------------------
+export function jobOf(row) { return row && row.result && typeof row.result === 'object' && row.result.job && typeof row.result.job === 'object' ? row.result.job : null; }
+export const isNewFlowDone = (row) => !!(row && row.status === 'done' && row.result && jobOf(row) && jobOf(row).kind === 'full');
+export const isOldFlowDone = (row) => !!(row && row.status === 'done' && row.result && !(jobOf(row) && jobOf(row).kind === 'full'));
+// The draft written right after the charge: what a second press finishes from, with no second charge and no second search.
+export const draftOf = (row) => { const j = jobOf(row); return j && j.draft && j.draft.report && j.draft.work ? j.draft : null; };
