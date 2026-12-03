@@ -233,3 +233,12 @@ def test_the_window_widens_to_sixty_months_when_twenty_four_hold_fewer_than_ten(
     as_user(db, OWNER)
     p = db.execute('select report_view_numbers(%s)', (R_FULL,)).fetchone()[0]['peers']
     assert p['months'] == 60 and p['rounds'] == 12                                              # the same rule as the ask chart: one set of rounds for both blocks
+
+
+def test_the_report_numbers_leave_cheques_out_and_give_quarterly_averages():
+    # Founder, 3 Dec: a cheque is not a round (docs/FIELD_RULES.md); the ask chart is a line of quarterly averages.
+    sql = open(os.path.join(MIGS, '20261203060000_report_view_quarters.sql'), encoding='utf-8').read()
+    assert "having not (count(distinct d.firm_id) = 1 and (max(d.round_amount) < 500000 or bool_or(d.firm_amount is not null and d.firm_amount = d.round_amount)))" in sql
+    assert "'quarters'" in sql and "date_trunc('quarter', dt)::date" in sql and "limit 1000" in sql
+    low = sql.lower()
+    assert 'delete from' not in low and 'update ' not in low and 'insert into' not in low   # read-only: nothing in v2_deals is hidden or changed

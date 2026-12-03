@@ -277,3 +277,35 @@ test('what the research found about a founder goes under the card that names the
   assert.deepEqual(e[0].more, { text: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', src: 'https://news.io/oldco' });
   assert.equal(e[1].kind, 'Earlier company'); assert.equal(e[1].what, 'Ann Lee built FirstCo'); assert.equal(e[1].more.amount, null);
 });
+
+// ---- the ask chart: ring dots and a line of quarterly averages (founder, 3 Dec) ---------------------------------------------------------
+const ROUNDS = (() => {   // nine quarters like the first real report: 453 Seed rounds, averages from $4.3M to $21.5M
+  const q = [['2024-10-01', 9, 4261111], ['2025-01-01', 56, 6855000], ['2025-04-01', 53, 7678868], ['2025-07-01', 63, 8245238], ['2025-10-01', 62, 17374032],
+    ['2026-01-01', 56, 21500893], ['2026-04-01', 60, 11533333], ['2026-07-01', 52, 13289423], ['2026-10-01', 42, 11059286]];
+  const points = []; for (let d = Date.UTC(2024, 11, 4), i = 0; d <= Date.UTC(2026, 11, 2); d += 4 * 864e5, i++) points.push([new Date(d).toISOString().slice(0, 10), [64e4, 3e6, 8e6, 48e7][i % 4]]);
+  return { n: points.length, points, quarters: q, months: 24, ask: 1e7, stage: 'Seed', sector: 'AI agents' };
+})();
+test('the view passes the quarterly averages through and holds up to 1000 round points', () => {
+  const pts = Array.from({ length: 1200 }, (_, i) => ['2026-01-01', 1e6 + i]);
+  const v = buildView(ID, REPORT(), { ...NUMS, rounds: { ...NUMS.rounds, points: pts, quarters: [['2026-01-01', 1200, 1e6], ['bad', 1, 2], ['2026-04-01', null, 5]] } }, null, FIRMS);
+  assert.equal(v.raise.rounds.points.length, 1000); assert.deepEqual(v.raise.rounds.quarters, [['2026-01-01', 1200, 1e6]]);
+});
+test('the ask chart: every round is a dot, one line of quarterly averages, and only the highest, lowest and latest quarter carry an amount', () => {
+  const h = R.askChart(ROUNDS, W);
+  assert.equal((h.match(/stroke="#C9D2CF"/g) || []).length, ROUNDS.points.length);             // all rounds drawn, the $480M ones too
+  assert.ok(h.includes('$1B') && h.includes('$100K'));                                          // a 10x scale, so nothing is left off
+  const amounts = [...h.matchAll(/class="rn-cq" style="[^"]*fill:(#[0-9A-F]{6})[^"]*">([^<]+)</g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(amounts.sort(), [['#0A6B43', '$21.5M'], ['#10201C', '$11.1M'], ['#B5382A', '$4.3M']].sort());
+  for (const q of ['Q4’24', 'Q1’26', 'Q4’26']) assert.ok(h.includes('>' + q + '<'), q);
+  assert.ok(!/class="rn-ca"|rn-cbr|not drawn/.test(h));                                                 // no ask band, nothing "not drawn"
+  assert.ok(h.includes(`${ROUNDS.n} Seed rounds in AI agents in the last 24 months.`));
+});
+test('the ask chart: a quarter with under 5 rounds or under 25 days in the window is not a point; the latest that is also the highest is marked once', () => {
+  const q = R.askQuarters({ ...ROUNDS, quarters: [['2024-10-01', 9, 5e6], ['2025-01-01', 4, 9e7], ['2025-04-01', 30, 6e6], ['2026-10-01', 30, 9e6]] });
+  assert.deepEqual(q.map((x) => x.label), ['Q4’24', 'Q2’25', 'Q4’26']);
+  const late = R.askQuarters({ ...ROUNDS, points: ROUNDS.points.filter((p) => p[0] >= '2024-12-20') });
+  assert.equal(late[0].label, 'Q1’25');                                                          // 12 days of Q4'24 left: dropped
+  const h = R.askChart({ ...ROUNDS, quarters: [['2025-01-01', 30, 5e6], ['2025-04-01', 30, 6e6], ['2026-10-01', 30, 9e6]] }, W);
+  assert.equal((h.match(/class="rn-cq"/g) || []).length, 2); assert.ok(h.includes('fill:#0A6B43') && h.includes('fill:#B5382A') && !h.includes('fill:#10201C;'));
+  assert.ok(!R.askChart({ ...ROUNDS, quarters: [] }, W).includes('rn-cq'));                      // no quarters (an older database answer): the dots alone
+});

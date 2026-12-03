@@ -51,29 +51,12 @@
       + button(f.fit != null ? fill(W.fit_all, { n: f.fit }) : W.fit_all_none, { kind: 'red', href: `${v.raise.investors_path}?report=${encodeURIComponent(v.id)}` }) };
   }
   // 5. The ask against similar rounds. A chart drawn for a phone's width: fewer labels, bigger type (the desktop one would be too small).
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const day = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
-  const nice = (max) => { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
-  const money = (a) => (a === 0 ? '$0' : a >= 1e6 ? '$' + (Math.round(a / 1e5) / 10).toString().replace(/\.0$/, '') + 'M' : '$' + Math.round(a / 1e3) + 'K');
   function chart(rd, W) {
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rp-small">${esc(W.ask_none)}</p>`;
-    const lo = rd.ask_lo != null ? rd.ask_lo : rd.ask, hi = rd.ask_hi != null ? rd.ask_hi : rd.ask;
-    // The scale covers 95 in 100 rounds (and the ask). A few giant rounds would otherwise press every other dot onto the bottom line
-    // (first real report, 3 Dec: two rounds of $300M and $480M among 460). Those above the scale are counted under the chart, not drawn.
-    const sorted = pts.map((p) => p[1]).sort((u, v) => u - v), p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
-    const top = Math.max(p95, hi == null ? 0 : hi * 1.25), step = nice(top), ymax = Math.ceil(top / step) * step || step;
-    const shown = pts.filter((p) => p[1] <= ymax), off = pts.length - shown.length, rad = shown.length > 150 ? 0.55 : shown.length > 60 ? 0.75 : 1;
-    const X0 = 44, X1 = 306, Y0 = 190, Y1 = 14, y = (a) => Y0 - (Y0 - Y1) * (a / ymax);
-    const ds = pts.map((p) => day(p[0])), t0 = Math.min(...ds), t1 = Math.max(...ds), x = (iso) => X0 + (X1 - X0) * (t1 === t0 ? 0.5 : (day(iso) - t0) / (t1 - t0));
-    let grid = ''; for (let a = 0; a <= ymax + 1e-6; a += step) grid += `<line x1="${X0}" x2="${X1}" y1="${y(a).toFixed(1)}" y2="${y(a).toFixed(1)}" stroke="#DDE6E2"/><text x="38" y="${(y(a) + 4).toFixed(1)}" text-anchor="end" class="rp-cx">${esc(money(a))}</text>`;
-    const d0 = new Date(t0), d1 = new Date(t1), ticks = [], months = (d1.getUTCFullYear() - d0.getUTCFullYear()) * 12 + d1.getUTCMonth() - d0.getUTCMonth(), every = months > 18 ? 12 : months > 8 ? 6 : 3;
-    for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)); m.getTime() <= t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + every, 1))) ticks.push(m);
-    const xl = ticks.map((m) => `<text x="${Math.max(X0 + 8, X0 + (X1 - X0) * ((m.getTime() - t0) / ((t1 - t0) || 1))).toFixed(1)}" y="210" text-anchor="middle" class="rp-cx">${MON[m.getUTCMonth()]} ’${String(m.getUTCFullYear()).slice(2)}</text>`).join('');
-    const dots = shown.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${(5 * (rad < 1 ? 0.7 : 1)).toFixed(1)}" class="rp-cd"/>`).join('');
-    let band = '';
-    if (lo != null && hi != null) { const yh = y(hi), yl = y(lo); band = `<rect x="${X0}" y="${(Math.min(yh, yl) - 1.5).toFixed(1)}" width="${X1 - X0}" height="${(Math.abs(yl - yh) + 3).toFixed(1)}" class="rp-ca"/><text x="${X1}" y="${(Math.min(yh, yl) - 7).toFixed(1)}" text-anchor="end" class="rp-ct">${esc(W.ask_label || '')}</text>`; }
-    return `<svg viewBox="0 0 320 220" role="img" aria-label="${esc(W.ask_title)}" class="rp-chart">${grid}${xl}${band}${dots}</svg><p class="rp-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}${off ? ' ' + esc(fill(off === 1 ? W.ask_off_one : W.ask_off, { n: off, cap: money(ymax) })) : ''}</p>`;
+    // the same drawing as the desktop (rn-report.js askCurve): ring dots, the line of quarterly averages, highest, lowest and latest marked
+    const inside = R.askCurve(rd, { X0: 44, X1: 310, Y0: 186, Y1: 14, lx: 39, ly: 208, cx: 'rp-cx', fx: 11, r: 2.3, sw: 1, lw: 3, big: 6, small: 3.2, fs: 13, max: 5 });
+    return `<svg viewBox="0 0 320 220" role="img" aria-label="${esc(W.ask_title)}" class="rp-chart">${inside}</svg><p class="rp-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p>`;
   }
   const ask = (v, W) => ({ id: 'ask', tone: 'cream', section: 1, html: head('ask', W.ask_title) + white(chart(v.raise.rounds, W)) });
   // 6. The founders who raised: the three things, or the line that says we hold too little.
