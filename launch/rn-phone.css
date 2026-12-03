@@ -47,3 +47,5 @@
 .rp-state{max-width:480px;margin:48px auto;padding:0 20px;font-size:18px;line-height:1.45}
 
 .rp-excrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-twelve{font:600 28px Geist,sans-serif;color:#10201C;white-space:nowrap;line-height:1}.rp-twelve small{font:400 14px Geist,sans-serif;color:#5F6F6A}
+
+.rp-found{margin-top:8px}.rp-found b{color:#10201C;font-weight:600}.rp-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}

@@ -24,13 +24,22 @@ export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUS
 export function exceptionalOf(report, opt = {}) {
   const lead = report && report.lead && text(report.lead.text) ? [{ kind: LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true }] : [];
   const all = lead.concat(list(report && report.special).filter((s) => s && text(s.what)));
+  // What the research found on the web about the founders' earlier companies (research.founders_before, each with its source page).
+  // A company a card already names: the finding is added under that card ("We found", with the amount when a page states one).
+  // A company the deck did not mention: it gets a card of its own, kind "Earlier company".
+  for (const f of list(report && report.research && report.research.founders_before)) {
+    if (!f || !text(f.company) || !text(f.what) || !https(f.src)) continue;
+    const more = { text: text(f.what, 220), amount: text(f.amount, 24) || null, src: https(f.src) };
+    const on = all.find((c) => `${c.what || ''} ${c.text || ''}`.toLowerCase().includes(text(f.company).toLowerCase()));
+    if (on) { if (!on.more) on.more = more; } else all.push({ kind: 'Earlier company', what: `${text(f.founder, 60)} built ${text(f.company, 60)}`, why: '', where: null, more, found: true });
+  }
   const keep = (s) => !!s.lead || /^earlier company$/i.test(String(s.kind || '')) || isTopUniversity(s, opt.names, opt.trust);
   const pinned = all.filter(keep), rest = all.filter((s) => !pinned.includes(s));
   const ordered = pinned.concat(rest);
   const found = ordered.length;
   const show = found >= 4 ? 4 : found === 3 ? 2 : found;
   const cards = ordered.slice(0, Math.min(show, EXCEPTIONAL.max)).map((s) => ({
-    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: isTopUniversity(s, opt.names, opt.trust), lead: !!s.lead }));
+    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: isTopUniversity(s, opt.names, opt.trust), lead: !!s.lead, more: s.more || null }));
   return { found, cards, short: cards.length === 0 };   // one found shows one; none found: the founder's words (waiting)
 }
 

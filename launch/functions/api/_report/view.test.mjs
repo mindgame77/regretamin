@@ -266,3 +266,14 @@ test('the strongest thing (lead) is shown, first: a sold company in `lead` and o
   assert.equal(exceptionalOf({ lead: r.lead, special: [{ kind: 'A', what: 'a' }, { kind: 'B', what: 'b' }, { kind: 'C', what: 'c' }] }).cards.length, 4);
   assert.equal(exceptionalOf({ special: [] }).cards.length, 0);
 });
+
+test('what the research found about a founder goes under the card that names the company, or gets its own card', () => {
+  const lead = { text: 'The founder built OldCo and sold it to BigCo (announced January 2023).', where: 'Slide 9' };
+  const found = [{ founder: 'Ann Lee', company: 'OldCo', outcome: 'Acquired', what: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', src: 'https://news.io/oldco' },
+    { founder: 'Ann Lee', company: 'FirstCo', outcome: 'Shut down', what: 'FirstCo closed in 2015.', amount: '', src: 'https://news.io/firstco' },
+    { founder: 'Ann Lee', company: 'NoSource', outcome: 'Acquired', what: 'x', amount: '', src: '' }];
+  const e = exceptionalOf({ lead, special: [], research: { founders_before: found } }).cards;
+  assert.equal(e.length, 2);
+  assert.deepEqual(e[0].more, { text: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', src: 'https://news.io/oldco' });
+  assert.equal(e[1].kind, 'Earlier company'); assert.equal(e[1].what, 'Ann Lee built FirstCo'); assert.equal(e[1].more.amount, null);
+});

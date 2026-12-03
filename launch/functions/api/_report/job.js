@@ -88,6 +88,37 @@ export function limitResearch(research) {
 // Added to the question the research asks (the shared prompt is not edited): the three statuses, and at most three.
 export const TRIED_NOTE = `\n\nFor "tried_before": set "outcome" to exactly one of "Acquired", "Changed direction" or "Shut down", and leave the company out when none of the three is what the source says. Give at most 3 companies.`;
 
+// The founders' own history (founder, 3 Dec: a founder gave his LinkedIn, had sold a company, and the report neither looked it up nor
+// showed it). LinkedIn itself cannot be opened; the research searches the web for the founders the deck names instead. Added to the
+// question the research asks, like TRIED_NOTE; the shared prompt is not edited.
+export const FOUNDER_OUTCOMES = ['Acquired', 'Went public', 'Raised money', 'Still running', 'Shut down'];
+export function founderNote(linkedin) {
+  const li = String(linkedin || '').trim().slice(0, 200);
+  return `\n\nAlso look up the founders. The record's team slide names them${li ? `, and the founder gave this LinkedIn address (you cannot open it; it only tells you who the person is): ${li}` : ''}. Use up to 5 of your searches to find the companies each founder built before and what became of each.`
+    + ` Add a third list to your answer, "founders_before", 3 rows at most, and only what a page from your search results reports:`
+    + ` "founder" (the name); "company"; "outcome" (exactly one of: ${FOUNDER_OUTCOMES.join(', ')});`
+    + ` "what" (one sentence, 22 words or fewer, only what the page reports: who bought it and in which year, or what it raised; include the price or the amount ONLY when the page states it);`
+    + ` "amount" (the price or the amount exactly as the page states it, for example "$100M"; "" when the page states none; never estimate, never use a figure from the deck);`
+    + ` "source" (the address of that page, copied exactly from your search results).`
+    + ` Leave a row out when you are not sure the page is about the same person. [] when you found nothing. The rule "facts about companies only, no opinions about people" still holds.`;
+}
+// What survives: a named founder and company, one of the fixed outcomes, a sentence, and a source the search really returned.
+// `check` is research.js checkSource(src, name, seen).
+export function foundersBefore(answer, seen, check) {
+  const rows = answer && Array.isArray(answer.founders_before) ? answer.founders_before : [];
+  const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+  const names = new Set();
+  return rows.map((f) => {
+    const company = cut(f && f.company, 60), founder = cut(f && f.founder, 60), what = cut(f && f.what, 200);
+    const outcome = FOUNDER_OUTCOMES.find((o) => o.toLowerCase() === cut(f && f.outcome, 30).toLowerCase()) || '';
+    const src = company ? check(f.source, company, seen) : '';
+    if (!company || !founder || !what || !outcome || !src || names.has(company.toLowerCase())) return null;
+    names.add(company.toLowerCase());
+    const amount = /\d/.test(cut(f.amount, 24)) ? cut(f.amount, 24) : '';
+    return { founder, company, outcome, what, amount, src };
+  }).filter(Boolean).slice(0, 3);
+}
+
 // ---- what a run needs from a saved row -----------------------------------------------------------------------------------------
 export function jobOf(row) { return row && row.result && typeof row.result === 'object' && row.result.job && typeof row.result.job === 'object' ? row.result.job : null; }
 export const isNewFlowDone = (row) => !!(row && row.status === 'done' && row.result && jobOf(row) && jobOf(row).kind === 'full');
