@@ -1,7 +1,7 @@
 // What the new report page is given (POST /api/report-view): exactly the blocks of the page, in the page's own shape.
 // A pure function of the saved report and the numbers the database added. It copies out only what a block shows, so anything a
 // block does not show (the deck record, the firm groups the page hides, a draft, a heartbeat) cannot reach the page.
-import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH } from './view_rules.js';
+import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH, LEAD_KIND } from './view_rules.js';
 
 const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
 const text = (x, n) => String(x == null ? '' : x).trim().slice(0, n || 400);
@@ -15,17 +15,22 @@ export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUS
   if (listOfNames.some((n) => n && t.includes(String(n).toLowerCase()))) return true;
   return !!trust && /universit/i.test(String(it && it.kind || ''));
 }
-// Two or four cards, never three, never more than four. With three found, the strongest two. A top university is always shown:
-// it goes first and is never the one dropped. One found shows one. None found: `short`, and the founder's words for it (not here).
-// Reports hold no score per card today (every card reads 12/10 on the old page), so "strongest" is the order the reading gave.
+// What the reading found, in two places: `lead` (the ONE strongest thing, "lead with this": for example a founder who built and sold a
+// company) and `special` (up to three more, each of a kind from the Secret sauce list). The reading never repeats the lead among the special
+// ones, so the page must show both. Until 3 Dec the page showed only `special`, and the strongest thing of all was missing: on the first real
+// report a founder's sold company was in `lead` and the page showed one card about a patent.
+// Shown: 1, 2 or 4 cards, never 3, never more than 4. With three found, the first two. Always shown and never the one dropped (they go
+// first): the lead, a company a founder built before, and a top university.
 export function exceptionalOf(report, opt = {}) {
-  const all = list(report && report.special).filter((s) => s && text(s.what));
-  const pinned = all.filter((s) => isTopUniversity(s, opt.names, opt.trust)), rest = all.filter((s) => !pinned.includes(s));
+  const lead = report && report.lead && text(report.lead.text) ? [{ kind: LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true }] : [];
+  const all = lead.concat(list(report && report.special).filter((s) => s && text(s.what)));
+  const keep = (s) => !!s.lead || /^earlier company$/i.test(String(s.kind || '')) || isTopUniversity(s, opt.names, opt.trust);
+  const pinned = all.filter(keep), rest = all.filter((s) => !pinned.includes(s));
   const ordered = pinned.concat(rest);
   const found = ordered.length;
   const show = found >= 4 ? 4 : found === 3 ? 2 : found;
   const cards = ordered.slice(0, Math.min(show, EXCEPTIONAL.max)).map((s) => ({
-    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: pinned.includes(s) }));
+    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: isTopUniversity(s, opt.names, opt.trust), lead: !!s.lead }));
   return { found, cards, short: cards.length === 0 };   // one found shows one; none found: the founder's words (waiting)
 }
 

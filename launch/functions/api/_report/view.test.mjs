@@ -252,3 +252,17 @@ test('news, strong points and founders are read in the shape the research really
     { name: 'Ann Lee', url: 'https://www.linkedin.com/search/results/all/?keywords=Ann%20Lee%20OldCo' },   // a search for the name, never a guessed profile
     { name: 'Bo Chen', url: 'https://www.linkedin.com/in/bochen' }]);
 });
+
+test('the strongest thing (lead) is shown, first: a sold company in `lead` and one special thing make two cards (first real report, 3 Dec)', () => {
+  const r = { lead: { text: 'The founder built a company and sold it (announced January 2023).', where: 'Slide 9' },
+    special: [{ kind: 'Timing', what: 'Patent application filed before the wave', why: 'Few can show a dated filing.', where: 'Slide 9' }] };
+  const e = exceptionalOf(r);
+  assert.equal(e.cards.length, 2);
+  assert.equal(e.cards[0].lead, true); assert.match(e.cards[0].what, /sold it/); assert.equal(e.cards[1].kind, 'Timing');
+  // three found shows two, and the lead and an earlier company are never the ones dropped
+  const three = exceptionalOf({ lead: r.lead, special: [{ kind: 'Timing', what: 'T' }, { kind: 'Earlier company', what: 'Built and sold X' }] }).cards;
+  assert.deepEqual(three.map((c) => c.what), ['The founder built a company and sold it (announced January 2023).', 'Built and sold X']);
+  // lead plus three special: four cards
+  assert.equal(exceptionalOf({ lead: r.lead, special: [{ kind: 'A', what: 'a' }, { kind: 'B', what: 'b' }, { kind: 'C', what: 'c' }] }).cards.length, 4);
+  assert.equal(exceptionalOf({ special: [] }).cards.length, 0);
+});
