@@ -85,3 +85,12 @@ def test_vc_firms_on_the_home_page_are_all_listed_firms():
     assert "'firms',    jsonb_build_object('n', (select count(*) from firm_summary where listed)" in sql
     js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
     assert 'STATS.firms.n = t.firms' not in js                               # the map's firm count never stands in for it
+
+
+def test_the_reading_screen_moves_and_is_not_redrawn_on_every_look():
+    # Founder, 3 Dec: "we need animation here, because page look like it's stuck".
+    css = open(os.path.join(ROOT, 'launch', 'rn.css'), encoding='utf-8').read()
+    for k in ('@keyframes rh-slide', '@keyframes rh-spin', '@keyframes rh-pulse', 'prefers-reduced-motion'):
+        assert k in css, k
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    assert "if (job && job.stage !== 'failed') sayReading(job);" in js       # only changed lines are replaced, so animations keep running

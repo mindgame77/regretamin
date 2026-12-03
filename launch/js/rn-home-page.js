@@ -56,6 +56,16 @@
 
   const S = { tab: 'pdf', file: null, link: '', error: null, kind: 'in' };   // sign in comes first, sign up second (handoff)
   const say = (html) => { root.innerHTML = html; };
+  // The reading screen moves (a sliding bar, a spinning ring on the lines being worked on), so it must not be redrawn on every look at the
+  // progress: that would restart every animation. Only the lines whose state changed are replaced.
+  const sayReading = (job) => {
+    const html = H.reading(W, STATS, job), cur = root.querySelector('.rh-steps');
+    if (!cur) return say(html);
+    const tmp = document.createElement('div'); tmp.innerHTML = html;
+    const a = cur.children, b = tmp.querySelectorAll('.rh-s');
+    if (a.length !== b.length) return say(html);
+    for (let i = 0; i < b.length; i += 1) if (a[i].outerHTML !== b[i].outerHTML) a[i].replaceWith(b[i]);
+  };
   const $ = (sel) => root.querySelector(sel);
   const err = (key) => { const e = $('#rh-err'); if (e) { e.textContent = key ? (W[key] || key) : ''; e.hidden = !key; } };
 
@@ -181,7 +191,7 @@
     const held = mem || (await hold.get());
     if (!held) { release(); return fail('err_gone'); }   // the browser lost it: back to the box, with one plain line
     const uid = ses.user.id, tok = ses.access_token;
-    say(H.reading(W, STATS, null));
+    sayReading(null);
     let path, name, buf = null;
     if (held.kind === 'file') {
       const file = held.file instanceof Blob ? held.file : null;
@@ -232,7 +242,7 @@
       if (over) return;
       if (watch && job && job.stage === 'failed') return end(() => failed(job));
       if (watch && row && row.status === 'done' && job && job.kind === 'full') return end(open);
-      if (job && job.stage !== 'failed') say(H.reading(W, STATS, job));
+      if (job && job.stage !== 'failed') sayReading(job);
       setTimeout(poll, 3000);
     };
     setTimeout(poll, 2500);
