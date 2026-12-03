@@ -1,0 +1,98 @@
+// Download PDF and Copy for AI must say what the page says (Task 1, 3 Dec). Invented data in the real shape (report-rules.md, section 11).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+require('./rn-parts.js');
+const R = require('./rn-report.js'), F = require('./rn-phone.fixture.js');
+const site = JSON.parse(fs.readFileSync(new URL('../rn-words.json', import.meta.url)));
+const W = { words: site.words, fixed: site.fixed };
+const words = Object.assign({}, W.words, { fixed: W.fixed });
+
+// quarters in the real shape: [first day, rounds, average]. The fixture's 24 points run 2024-01 to 2025-12.
+const QUARTERS = [['2024-01-01', 9, 900000], ['2024-04-01', 12, 2400000], ['2024-07-01', 8, 600000], ['2024-10-01', 10, 1100000], ['2025-01-01', 11, 1500000], ['2025-04-01', 7, 1800000]];
+function view(o) {
+  o = o || {}; const v = F.view();
+  v.exceptional.cards = [
+    { kind: 'Lead with this', what: 'Built and sold a first company.', why: '', where: 'Slide 9', lead: true, more: { text: 'Invented Works was acquired.', amount: '$12M', src: 'https://news.example/invented-works' } },
+    { kind: 'Timing', what: 'The rule changes in March.', why: 'Buyers must switch by then.', where: 'Slide 3', lead: false, more: null },
+    { kind: 'Earlier company', what: 'Ann Lee built Lunch Co', why: '', where: null, lead: false, more: { text: 'It shut down in 2021.', amount: null, src: 'https://news.example/lunch' } },
+  ].slice(0, o.cards == null ? 3 : o.cards);
+  v.raise.rounds.quarters = o.quarters || QUARTERS;
+  if (o.few) v.raise.rounds.points = v.raise.rounds.points.slice(0, 3);
+  return v;
+}
+const strip = (h) => h.replace(/<[^>]+>/g, '\n').replace(/&amp;/g, '&').replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').split('\n').map((x) => x.trim()).filter(Boolean);
+const pdfText = (d) => d.content.map((b) => (Array.isArray(b.text) ? b.text.map((x) => x.text).join('') : b.text)).join('\n');
+const page = (v) => R.render(v, W, null, {});
+const copy = (v) => R.aiText(v, W), pdf = (v) => pdfText(R.pdfDoc(v, W));
+
+test('every exceptional card: the strongest first, 12/10, kind, text, slide, in the page, the PDF and the copy', () => {
+  const v = view(), p = strip(page(v)).join('\n');
+  for (const [name, txt] of [['page', p], ['copy', copy(v)], ['pdf', pdf(v)]]) {
+    const at = (s) => { const i = txt.indexOf(s); assert.ok(i >= 0, `${name}: ${s}`); return i; };
+    assert.ok(at('Built and sold a first company.') < at('The rule changes in March.'), name + ': the strongest thing is first');
+    assert.ok(at('The rule changes in March.') < at('Ann Lee built Lunch Co'), name + ': order of the page');
+    for (const s of ['Lead with this', 'Buyers must switch by then.', 'Slide 9', 'Slide 3']) at(s);
+  }
+  assert.equal((copy(v).match(/12\/10/g) || []).length, 3, 'the fixed mark on every card');
+  assert.equal((pdf(v).match(/12\/10/g) || []).length, 3);
+  assert.equal((p.match(/12\n\/10/g) || []).length, 3, 'and on the page');
+});
+
+test('the "We found" line: amount when there is one, the sentence and the source link', () => {
+  const v = view(), c = copy(v), d = R.pdfDoc(v, W), pg = page(v);
+  assert.ok(c.includes('We found: $12M Invented Works was acquired. https://news.example/invented-works'));
+  assert.ok(c.includes('We found: It shut down in 2021. https://news.example/lunch'));   // no amount stated: none written
+  assert.ok(!/We found: undefined|We found: null/.test(c));
+  assert.ok(pg.includes('href="https://news.example/invented-works"') && pg.includes('$12M'), 'the page says the same');
+  const links = d.content.filter((b) => Array.isArray(b.text)).map((b) => b.text.find((x) => x.link).link);
+  assert.deepEqual(links, ['https://news.example/invented-works', 'https://news.example/lunch']);
+  assert.equal((c.match(/We found:/g) || []).length, 2, 'only on cards that have one');
+});
+
+test('a source that is not a web address is not written as a link', () => {
+  const v = view({ cards: 1 }); v.exceptional.cards[0].more.src = 'javascript:alert(1)';
+  assert.ok(!copy(v).includes('javascript:') && !JSON.stringify(R.pdfDoc(v, W)).includes('javascript:'));
+});
+
+test('the ask chart in words: caption, then highest, lowest and latest quarterly average with their quarters', () => {
+  const v = view(), rd = v.raise.rounds, cap = `${rd.n} ${rd.stage} rounds in ${rd.sector} in the last ${rd.months} months.`;
+  const labels = [...page(v).matchAll(/class="rn-cq"[^>]*>([^<]+)</g)].map((m) => m[1]);   // what the chart prints
+  assert.deepEqual(labels.sort(), ['$1.8M', '$600K', '$2.4M'].sort());
+  for (const [name, txt] of [['copy', copy(v)], ['pdf', pdf(v)]]) {
+    assert.ok(txt.includes(cap), name + ' caption');
+    assert.ok(txt.includes('Highest quarterly average: $2.4M (Q2’24)'), name);
+    assert.ok(txt.includes('Lowest quarterly average: $600K (Q3’24)'), name);
+    assert.ok(txt.includes('Latest quarterly average: $1.8M (Q2’25)'), name);
+    assert.ok(txt.indexOf(cap) < txt.indexOf('Highest quarterly average'), name + ' caption first');
+    assert.ok(!/not drawn|your ask|ask band/i.test(txt.slice(txt.indexOf(cap), txt.indexOf(cap) + 400)), name + ': no sentence the page does not say');
+  }
+  assert.ok(page(v).includes(cap));
+});
+
+test('the latest quarter is marked once: when it is the highest, no second line', () => {
+  const q = [['2024-01-01', 9, 900000], ['2024-04-01', 12, 400000], ['2025-04-01', 7, 2800000]];
+  const v = view({ quarters: q }), c = copy(v);
+  assert.ok(c.includes('Highest quarterly average: $2.8M (Q2’25)') && c.includes('Lowest quarterly average: $400K (Q2’24)'));
+  assert.ok(!c.includes('Latest quarterly average'));
+  assert.equal([...page(v).matchAll(/class="rn-cq"/g)].length, 2, 'the page marks two quarters');
+});
+
+test('same rule as the page: quarters with under 5 rounds do not count; fewer than two quarters gives only the caption', () => {
+  const v = view({ quarters: [['2024-01-01', 4, 900000], ['2024-04-01', 12, 2400000]] }), c = copy(v);
+  assert.ok(c.includes('rounds in') && !/quarterly average/.test(c));
+  assert.equal([...page(v).matchAll(/class="rn-cq"/g)].length, 0);
+});
+
+test('fewer than 5 rounds: the page says we hold too few, so do the copy and the PDF; no chart words', () => {
+  const v = view({ few: true });
+  assert.ok(strip(page(v)).join('\n').includes(W.words.ask_none));
+  for (const txt of [copy(v), pdf(v)]) assert.ok(txt.includes(W.words.ask_none) && !/quarterly average/.test(txt));
+});
+
+test('the order of the page is kept: exceptional, facts, firms, the ask chart, the deck', () => {
+  const c = copy(view()), at = (s) => c.indexOf('\n## ' + s) >= 0 ? c.indexOf('\n## ' + s) : c.indexOf('\n### ' + s);
+  assert.ok(at(W.fixed.exceptional) < at(W.fixed.raise) && at(W.fixed.raise) < at(W.words.ask_title) && at(W.words.ask_title) < at(W.fixed.deck));
+});
