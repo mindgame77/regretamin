@@ -273,3 +273,19 @@ test('the SQL: additive, closed to visitors, one charge per report, 30 per day a
   assert.ok(/revoke all on function public\.report_credits_ok\(\)[^;]*from public, anon/.test(sql));
   for (const old of ['create or replace function public.ready_credits_ok', 'create or replace function public.ready_charge', 'create or replace function public._balance', 'function public.mi_list', 'function public.ready_picks_save', 'function public.ready_picks_open']) assert.ok(!sql.includes(old), old);
 });
+
+test('the founders lookup: the question names the LinkedIn; only sourced rows with a fixed outcome survive; no amount is made up', async () => {
+  const { founderNote, foundersBefore } = await import('./job.js');
+  assert.match(founderNote('https://www.linkedin.com/in/ann-lee/'), /founders_before/); assert.match(founderNote('https://www.linkedin.com/in/ann-lee/'), /linkedin\.com\/in\/ann-lee/);
+  assert.ok(!/linkedin\.com/.test(founderNote('')));
+  const seen = new Set(['https://news.io/oldco']), check = (src, name, s) => (s.has(src) ? src : '');
+  const got = foundersBefore({ founders_before: [
+    { founder: 'Ann Lee', company: 'OldCo', outcome: 'acquired', what: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', source: 'https://news.io/oldco' },
+    { founder: 'Ann Lee', company: 'OldCo', outcome: 'Acquired', what: 'again', amount: '', source: 'https://news.io/oldco' },                 // the same company twice
+    { founder: 'Ann Lee', company: 'Ghost', outcome: 'Acquired', what: 'no page', amount: '$5M', source: 'https://not.returned/x' },            // the search never returned this page
+    { founder: 'Ann Lee', company: 'Vague', outcome: 'Did well', what: 'x', amount: '', source: 'https://news.io/oldco' },                    // not one of the outcomes
+    { founder: 'Ann Lee', company: 'Words', outcome: 'Shut down', what: 'Closed.', amount: 'a lot', source: 'https://news.io/oldco' }] }, seen, check);
+  assert.deepEqual(got, [{ founder: 'Ann Lee', company: 'OldCo', outcome: 'Acquired', what: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', src: 'https://news.io/oldco' },
+    { founder: 'Ann Lee', company: 'Words', outcome: 'Shut down', what: 'Closed.', amount: '', src: 'https://news.io/oldco' }]);
+  assert.deepEqual(foundersBefore({}, seen, check), []);
+});

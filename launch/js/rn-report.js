@@ -29,7 +29,9 @@
   const TWELVE = '<span class="rn-twelve" aria-label="12 out of 10">12<small>/10</small></span>';
   function exceptional(v, W) {
     const e = v.exceptional;
-    const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow"><span class="rn-pill">${esc(c.kind || '')}</span>${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
+    // What our own search found about this (a founder's earlier company): the sentence, the amount when a page states one, and the page.
+    const found = (c, W) => (c.more ? `<p class="rn-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rn-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : '');
+    const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow"><span class="rn-pill">${esc(c.kind || '')}</span>${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
     const none = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
     return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div>${none}</section>`;
   }
