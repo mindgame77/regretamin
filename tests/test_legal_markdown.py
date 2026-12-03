@@ -21,7 +21,7 @@ def test_terms_and_privacy_render_the_approved_pages():
         assert page.count("<h2>") >= 10
         assert page.count('<a href="#') == page.count("<h2>")
     assert "November 28, 2026" in terms and "7c. Pitch decks you upload" in terms and "reviews your deck" in terms  # pitch decks 26 Nov
-    assert "December 1, 2026" in privacy and "Facts from your deck." in privacy and "Pictures of your slides" in privacy and "Google Analytics" in privacy and "count visits ourselves" in privacy  # cookie bar, batch 8; host line corrected 25 Nov; pitch decks 26 Nov
+    assert "December 3, 2026" in privacy and "Facts from your deck." in privacy and "Pictures of your slides" in privacy and "Google Analytics" in privacy and "count visits ourselves" in privacy  # cookie bar, batch 8; host line corrected 25 Nov; pitch decks 26 Nov
     assert "Pitch decks and reports" in privacy and "Anthropic and Google (Gemini)" in privacy and "sell your deck, and we don" in privacy
     assert "<b>Cloudflare:</b> hosts the website" in privacy and "GitHub Pages" not in privacy  # the site moved to Cloudflare
     assert "Terms of Service" in terms and 'href="../privacy/"' in terms
@@ -49,3 +49,13 @@ def test_unknown_plan_placeholder_fails_the_build():
         assert "plan.nope.price" in str(err)
     else:
         raise AssertionError("missing plan placeholder was filled")
+
+
+def test_privacy_says_what_the_report_looks_up():
+    # Founder, 3 Dec: the report searches the web for the company, competitors, earlier companies and the founders' earlier companies.
+    import json, os
+    p = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'launch', 'copy.json'), encoding='utf-8'))['site']['legal']['privacy']
+    for k in ('What we look up for your report.', 'the companies your founders built before', 'We do not open your LinkedIn profile',
+              "People named in a founder's report.", 'Anthropic also runs the web searches', 'stays in your browser only'):
+        assert k in p, k
+    assert 'Am I ready to pitch' not in p and 'When you buy the research' not in p
