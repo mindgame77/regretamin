@@ -238,3 +238,17 @@ test('the words file: the six fixed headers, a todo list, and every key the page
   const used = new Set(); for (const f of ['rn-report.js', 'rn-parts.js', 'rn-page.js']) for (const m of fs.readFileSync(new URL('../../../js/' + f, import.meta.url), 'utf8').matchAll(/\b(?:W|Ww|words)\.([a-z_]+)\b/g)) used.add(m[1]);
   const missing = [...used].filter((k) => !(k in W) && !['fixed', 'words', 'source', 'external', 'json'].includes(k)); assert.deepEqual(missing, []);
 });
+
+test('news, strong points and founders are read in the shape the research really writes (first real report, 3 Dec)', async () => {
+  const { buildView } = await import('./view.js');
+  const research = { stage: 'Seed', competitors: [{ name: 'Comp', what: 'Does a thing.', raised: { text: '$25M total, May 2026' },
+      strong: [{ src: 'https://a.io/1', what: 'Reported 150 customers.' }], facts: [{ k: 'study', n: 'Founders studied at', v: 'MIT' }],
+      news: [{ src: 'https://news.io/x', what: '2026: launched a new product.' }], backers: { list: [{ name: 'Fund A' }] } }],
+    tried: [{ name: 'OldCo', years: '2014 to 2021', status: 'Acquired', happened: 'It was bought.', src: 'https://news.io/old', founders: ['Ann Lee', { name: 'Bo Chen', url: 'https://www.linkedin.com/in/bochen' }] }] };
+  const v = buildView('11111111-1111-4111-8111-111111111111', { company: {}, scores: { deck: 5 }, research }, {}, null, null);
+  assert.deepEqual(v.competitors[0].news, [{ text: '2026: launched a new product.', src: 'https://news.io/x' }]);
+  assert.deepEqual(v.competitors[0].has, ['$25M total, May 2026', 'Reported 150 customers.', 'MIT']);
+  assert.deepEqual(v.tried[0].founders, [
+    { name: 'Ann Lee', url: 'https://www.linkedin.com/search/results/all/?keywords=Ann%20Lee%20OldCo' },   // a search for the name, never a guessed profile
+    { name: 'Bo Chen', url: 'https://www.linkedin.com/in/bochen' }]);
+});
