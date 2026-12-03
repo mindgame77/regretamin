@@ -156,7 +156,7 @@
 .rh-drh{display:flex;flex-direction:column;gap:10px}.rh-drh h2{margin:0;font:600 44px/1.05 Geist,sans-serif;letter-spacing:-.03em}.rh-drh p{margin:0;max-width:640px;font-size:20px;line-height:1.4}.rh-br{display:none}
 .rh-mono{font:400 13px 'Geist Mono',monospace;color:#5F6F6A}.rh-tri{color:#5F6F6A;vertical-align:baseline}
 .rh-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
-.rh-tile{border:1px solid #DDE6E2;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.rh-tile{border:1px solid #DDE6E2;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column}a.rh-tile{color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}a.rh-tile:hover{border-color:#10201C;box-shadow:0 6px 20px rgba(16,32,28,.08)}a.rh-tile:focus-visible{outline:2px solid #EE8A22;outline-offset:2px}
 .rh-art{position:relative;height:170px;background:#F3F7F5;overflow:hidden}.rh-art svg{position:absolute;inset:0}
 .rh-num{padding:16px 18px 0;display:flex;align-items:baseline;gap:12px;flex-wrap:nowrap}.rh-num b{font:600 36px/1 Geist,sans-serif;letter-spacing:-.03em}
 .rh-num span{font:600 14px 'Geist Mono',monospace;color:#0A6B43;white-space:nowrap}.rh-num .rh-tri{color:#0A6B43}
