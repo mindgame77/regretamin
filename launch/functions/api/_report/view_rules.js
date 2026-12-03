@@ -43,8 +43,9 @@ export const TRUST_READING = false;
 // What "What's exceptional" shows. Two or four cards, never three, never more than four (build plan). Written here so the
 // numbers are in one place.
 export const EXCEPTIONAL = { allowed: [2, 4], max: 4 };
-// The small label on the card of the strongest thing (the reading's "lead with this"). A placeholder word until the founder gives his.
-export const LEAD_KIND = 'Lead with this';
+// The small label on the card of the strongest thing. Founder, 3 Dec 2026: no "Lead with this" tag. The card shows its kind like the other
+// cards (the reading gives one since 3 Dec), and no tag at all when there is none.
+export const LEAD_KIND = '';
 
 // Your raise: five firms in the table, then the "more" row (build plan, answer 9 of step 0).
 export const RAISE_FIRMS = 5;
