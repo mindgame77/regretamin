@@ -101,13 +101,13 @@ def rn_header():
             f'<div class="rn-ivbox" id="invbox" hidden><b>{q(RNW["invite_box_title"])}</b><p>{q(RNW["invite_box_text"])}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="{q(RNW["invite_link_aria"])}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="{q(RNW["copied_btn"])}">{q(RNW["copy_btn"])}</button></div></div></span>'
             f'<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>{q(RNW["account"])}</span>{CHEV}</button>'
             f'<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div><div class="rn-ddbal"><span>{q(RNW["credits_left_label"])}</span><b id="ddleft"></b></div></div>'
-            + f'<span class="rn-lab">{q(RNW["account_label"])}</span>' + ''.join(f'<a href="{q(h)}">{q(t)}</a>' for t, h in RNW['account_menu'])
+            + f'<span class="rn-mlab">{q(RNW["account_label"])}</span>' + ''.join(f'<a href="{q(h)}">{q(t)}</a>' for t, h in RNW['account_menu'])
             + f'<a href="/plans/" data-open="paywall">{q(RNW["buy_more"])}</a><div class="rn-sep"></div><a href="#" id="signout">{OUT}{q(RNW["sign_out"])}</a></div></span>')
     acct = f'<a href="/login/" id="signin" class="rn-si" data-open="signup">{q(RNW["sign_in"])}</a><span id="acct" hidden>{mine}</span>'
     return (f'<header class="rn-head" data-free="{q(RNW["plan_free"])}"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">{q(RNW["brand"])}</span>'
             f'<span class="rn-tag">{e(RNW["tagline"])}</span></span></a>'
             f'<button type="button" class="rn-burger" id="rn-bg" aria-label="{e(RNW["menu"])}" aria-expanded="false" aria-controls="rn-nav"><svg class="rn-bo" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg><svg class="rn-bx" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l14 14M20 6L6 20"/></svg></button>'
-            f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-lab">{q(RNW["menu"])}</span>{nav}{acct}</div></header>')
+            f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-mlab">{q(RNW["menu"])}</span>{nav}{acct}</div></header>')
 
 
 def rn_footer():
