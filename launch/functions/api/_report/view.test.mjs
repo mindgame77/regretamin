@@ -141,7 +141,7 @@ test('the endpoint: a report that is not paid as full, or not finished, or not n
 });
 test('the endpoint: the phrase is chosen once and saved; a saved one is kept; if it cannot be saved the same phrase still comes every time', async () => {
   const a = await call(); assert.equal(a.saves.length, 1); assert.equal(a.saves[0].k, '6'); assert.ok(a.body.view.result.phrase.text);
-  const saved = { k: '6', p: 2, q: null };
+  const saved = { k: '6', p: 2, q: 0 };   // phrase 6c now has a picture, so a saved pick includes it
   const b = await call({ row: { id: ID, status: 'done', result: REPORT({ job: { kind: 'full', phrase: saved } }) } });
   assert.equal(b.saves.length, 0); assert.equal(b.body.view.result.phrase.text, PHRASES['6'][2]);              // the saved pick shows, nothing is saved again
   const stale = await call({ row: { id: ID, status: 'done', result: REPORT({ job: { kind: 'full', phrase: { k: '6', p: 9, q: null } } }) } });
