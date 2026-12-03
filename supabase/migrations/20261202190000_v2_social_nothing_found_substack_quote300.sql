@@ -1,3 +1,13 @@
+-- Wrapped like the other v2 migrations (3 Dec 2026): the test database has no v2 tables, so the whole file is skipped there.
+-- The statements below are unchanged. Already applied on live on 2 Dec 2026.
+do $mig$
+begin
+  if to_regclass('public.v2_social_accounts') is null or to_regclass('public.v2_bot_keys') is null
+     or to_regclass('public.v2_investor_principles') is null then
+    raise notice 'v2 schema missing, skipped';
+    return;
+  end if;
+  execute $ddl_all$
 -- 1) Social: a "nothing found" marker needs no account_url. A real account still needs platform + account_url.
 ALTER TABLE public.v2_social_accounts ALTER COLUMN account_url DROP NOT NULL;
 ALTER TABLE public.v2_social_accounts
@@ -1097,3 +1107,6 @@ BEGIN
     'key_frozen', CASE WHEN frz IS NOT NULL AND NOT p_dry_run THEN format('Key frozen: %s, %s', frz, to_char(now() AT TIME ZONE 'America/Los_Angeles','YYYY-MM-DD HH24:MI "PT"')) END,
     'would_freeze', CASE WHEN frz IS NOT NULL AND p_dry_run THEN frz END));
 END $function$;
+$ddl_all$;
+end
+$mig$;
