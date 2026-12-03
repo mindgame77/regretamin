@@ -1,0 +1,54 @@
+"""The new home page (onboarding step 3): its JavaScript tests, the link-to-PDF function's tests, and what the page may and may not be.
+Nothing here touches a database or the network."""
+import json
+import os
+import subprocess
+import sys
+from types import SimpleNamespace
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'launch'))
+
+
+def _node(*parts):
+    r = subprocess.run(['node', '--test', os.path.join(ROOT, *parts)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]
+
+
+def test_home_javascript():
+    _node('launch', 'js', 'rn-home.test.mjs')
+
+
+def test_link_function():
+    _node('launch', 'functions', 'api', '_report', 'link.test.mjs')
+
+
+def _page():
+    from pages import new_pages
+    return new_pages.home_new(SimpleNamespace(CFG={'url': 'https://sb.test', 'key': 'k', 'flv': 'x', 'copy': {}}))
+
+
+def test_page_is_private_and_self_contained():
+    h = _page()
+    assert 'name="robots" content="noindex, nofollow"' in h                  # not indexed
+    assert '<div id="rn-hd">' in h and '<div id="rn-ft">' in h              # the shared header and footer are drawn by rn-parts.js, once
+    assert h.count('<header') == 0 and h.count('<footer') == 0
+    assert 'js/rn-parts.js' in h and 'js/rn-home-page.js' in h
+    assert 'window.REGRET=' in h and '"copy"' not in h                       # only the three settings the page needs, not the whole copy file
+    assert json.loads(h.split('id="rn-home">')[1].split('</script>')[0])['stats']['deals']['n']
+
+
+def test_nothing_links_to_it_and_it_is_not_registered():
+    from pages.registry import PAGES
+    assert not any('home-new' in json.dumps(p, default=str) for p in PAGES)
+    for rel in ('launch/copy.json', 'launch/js/app.js', 'launch/index.html'):
+        p = os.path.join(ROOT, rel)
+        if os.path.exists(p):
+            assert 'home-new' not in open(p, encoding='utf-8').read(), rel
+
+
+def test_the_page_makes_no_call_before_sign_in():
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    before = js.split('async function onCheck')[1].split('async function session')[0]
+    for word in ('fetch(', 'storage', 'sb.from', 'sb.rpc', 'FormData'):
+        assert word not in before, word                                      # dropping a file only keeps it in this browser

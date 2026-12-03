@@ -22,16 +22,25 @@
     const chip = o.chip ? `<span class="rn-chipc" aria-hidden="true">${esc(o.chip)}</span>` : '';
     label = o.chip ? (o.chipLeft ? chip + esc(label) : esc(label) + chip) : esc(label);
     return o.href ? `<a class="${cls}" href="${esc(o.href)}"${o.id ? ` id="${esc(o.id)}"` : ''}>${label}</a>`
-      : `<button type="button" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
+      : `<button type="${o.submit ? 'submit' : 'button'}" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
   }
 
   // The header: the same on every new page. `signed` is true / false / null (not known yet).
   function header(words, o) {
     o = o || {};
     const nav = (words.nav || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('');
-    const acct = o.signed ? `<a href="/account/">${esc(words.account)}</a>` : `<a href="/login/">${esc(words.sign_in)}</a>`;
+    const acct = o.signed ? `<a href="/account/">${esc(words.account)}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
-      + `<nav class="rn-nav" aria-label="Main">${nav}${o.signed === null ? '' : acct}</nav></header>`;
+      + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>`
+      + `<nav class="rn-nav" id="rn-nav" aria-label="Main">${nav}${o.signed === null ? '' : acct}</nav></header>`;
+  }
+  // The phone menu button of the header: opens and closes the links (Escape and a press on a link close it). Called by every new page once.
+  function wireHeader(doc) {
+    const b = doc.getElementById('rn-bg'), h = doc.querySelector('.rn-head'); if (!b || !h) return;
+    const set = (on) => { h.classList.toggle('rn-open', on); b.setAttribute('aria-expanded', String(on)); };
+    b.addEventListener('click', () => set(!h.classList.contains('rn-open')));
+    doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+    h.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.rn-nav a')) set(false); });
   }
 
   // The footer: the same on every new page.
@@ -71,6 +80,6 @@
     return `<div class="rn-subh"><span class="rn-chip"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#10201C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra}<path d="${ICON[kind] || ''}"/></svg></span><span class="rn-subt">${esc(title)}</span></div>`;
   }
 
-  const RN = { esc, fill, initials, link, button, header, footer, founderQuote, firmTable, subhead };
+  const RN = { esc, fill, initials, link, button, header, wireHeader, footer, founderQuote, firmTable, subhead };
   if (typeof module !== 'undefined' && module.exports) module.exports = RN; else root.RN = RN;
 })(typeof window !== 'undefined' ? window : this);

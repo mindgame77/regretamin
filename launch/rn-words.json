@@ -99,7 +99,8 @@
     "/terms/"
    ]
   ],
-  "ask_label": "Your ask"
+  "ask_label": "Your ask",
+  "menu": "Menu"
  },
  "todo": [
   "toolbar_title",
@@ -121,6 +122,7 @@
   "questions",
   "loading",
   "signed_out",
-  "not_found"
+  "not_found",
+  "menu: the label of the phone menu button (placeholder; the open menu is not drawn on the board)."
  ]
 }

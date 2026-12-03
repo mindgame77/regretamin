@@ -1,0 +1,223 @@
+/* The new home page's controller (onboarding step 3): the deck box, sign-in, extra information and the reading screen.
+   Rules it keeps (founder, 2 Dec): a dropped file stays in THIS browser until there is a sign-in (a copy in the browser's own storage, so
+   it survives the trip to Google or the email link; it expires after a day); nothing is uploaded, stored or read before there is an
+   account; a link is only kept as text until sign-in and fetched by the server afterwards (/api/report-link: a PDF, 20 MB, public address);
+   PDF only. After sign-in: extra information, then the file goes to the private decks bucket, the report row is made, /api/report reads it,
+   and the page follows its progress until the report is ready. The report opens on /report-new/. Nothing here touches the live pages. */
+(function () {
+  const C = window.REGRET || {};
+  const sb = C.url && C.key && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
+  const RN = window.RN, H = window.RNHome;
+  const read = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
+  const SITE = read('rn-words') || { words: {} }, HOME = read('rn-home') || { words: {}, stats: {} };
+  const W = Object.assign({}, SITE.words, HOME.words), STATS = HOME.stats;
+  const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
+  const BACK = location.origin + '/home-new/?resume=1';
+  const DAY = 24 * 3600 * 1000;
+
+  // ---- the browser's own hold (IndexedDB): the dropped file or the link, until sign-in -------------------------------------------
+  const idb = () => new Promise((ok, no) => {
+    if (!window.indexedDB) return no(new Error('no storage'));
+    const r = indexedDB.open('rn-home', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('hold');
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+  const hold = {
+    async put(v) { try { const d = await idb(); await new Promise((ok, no) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').put(Object.assign({ at: Date.now() }, v), 'deck'); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
+    async get() { try { const d = await idb(); const v = await new Promise((ok, no) => { const q = d.transaction('hold').objectStore('hold').get('deck'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); if (v && Date.now() - v.at > DAY) { await hold.clear(); return null; } return v || null; } catch (e) { return null; } },
+    async clear() { try { const d = await idb(); await new Promise((ok) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').delete('deck'); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} },
+  };
+  // When the browser cannot keep the file over the trip, it is kept in memory only: it is lost when the page goes to Google.
+  let mem = null;
+
+  const S = { tab: 'pdf', file: null, link: '', error: null, kind: 'in' };   // sign in comes first, sign up second (handoff)
+  const say = (html) => { root.innerHTML = html; };
+  const $ = (sel) => root.querySelector(sel);
+  const err = (key) => { const e = $('#rh-err'); if (e) { e.textContent = key ? (W[key] || key) : ''; e.hidden = !key; } };
+
+  // ---- the home page ---------------------------------------------------------------------------------------------------------
+  function showHome() {
+    say(H.home(W, STATS, { tab: S.tab, file: S.file && { name: S.file.name, size: S.file.size }, link: S.link, error: S.error, photo: C.photo }));
+    S.error = null;
+    const drop = $('#rh-drop'), pick = $('#rh-pick'), inp = $('#rh-file');
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { const l = $('#rh-link'); if (l) S.link = l.value; S.tab = b.dataset.tab; showHome(); }));
+    if (drop) {
+      const take = (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; S.error = bad; return showHome(); } S.file = f; showHome(); };
+      pick.addEventListener('click', (e) => { e.stopPropagation(); inp.click(); });
+      drop.addEventListener('click', () => inp.click());
+      drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+      inp.addEventListener('change', () => { if (inp.files[0]) take(inp.files[0]); });
+      ['dragenter', 'dragover'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+      ['dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+      drop.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) take(f); });
+    }
+    $('#rh-check').addEventListener('click', onCheck);
+    const l = $('#rh-link'); if (l) l.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); onCheck(); } });
+  }
+
+  // The first bytes are looked at here, in the browser, on the founder's own machine: this is not reading the deck, only telling a PDF from a renamed file.
+  async function onCheck() {
+    if (S.tab === 'pdf') {
+      const bad = H.checkFile(S.file);
+      if (bad) { return err(bad); }
+      let head5 = null; try { head5 = new Uint8Array(await S.file.slice(0, 5).arrayBuffer()); } catch (e) { head5 = null; }
+      if (!head5) return err('err_unreadable');
+      if (!H.isPdfBytes(head5)) return err('err_not_pdf');
+      mem = { kind: 'file', file: S.file };
+      await hold.put({ kind: 'file', file: S.file, name: S.file.name, size: S.file.size });
+    } else {
+      const l = $('#rh-link'); S.link = l ? l.value : S.link;
+      const c = H.checkLink(S.link);
+      if (c.error) return err(c.error);
+      mem = { kind: 'link', url: c.url };
+      await hold.put({ kind: 'link', url: c.url });
+    }
+    next();
+  }
+
+  // ---- after the drop: sign in if there is no account, then the extra information, then the reading ---------------------------------
+  async function session() { if (!sb) return null; const r = await sb.auth.getSession(); return r.data && r.data.session; }
+  async function next() {
+    const ses = await session();
+    if (!ses) return showAuth(S.kind);
+    showExtra(ses);
+  }
+  function showAuth(kind) {
+    S.kind = kind; say(H.auth(W, kind, {}));
+    $('#rh-swap').addEventListener('click', (e) => { e.preventDefault(); showAuth(kind === 'up' ? 'in' : 'up'); });
+    $('#rh-google').addEventListener('click', async () => {
+      if (!sb) return err('err_off');
+      const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: BACK } });
+      if (r.error) err('err_upload');
+    });
+    $('#rh-auth').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const mail = $('#rh-email').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return err('email_bad');
+      const b = $('#rh-mail'); b.disabled = true;
+      const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK } });   // an email we do not know yet gets its account, as on the live sign-in: no dead end on either screen
+      b.disabled = false;
+      if (r.error) return err(kind === 'in' && /signups? not allowed|not found/i.test(r.error.message || '') ? 'no_such_account' : 'err_upload');
+      say(H.mail(W, mail));
+      $('#rh-other').addEventListener('click', () => showAuth(kind));
+    });
+  }
+  function showExtra(ses) {
+    say(H.extra(W, {}));
+    $('#rh-extra').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const note = $('#rh-note').value.trim();
+      if (H.words(note) > 1000) return err('note_long');
+      const go = $('#rh-cont'); go.disabled = true;
+      await run(ses, { linkedin: $('#rh-li').value.trim().slice(0, 200) || null, note: note || null }, () => { go.disabled = false; });
+    });
+  }
+
+  // ---- the reading: upload, make the row, start the job, follow its progress, open the report -------------------------------------
+  const fingerprint = async (buf) => { try { const d = await crypto.subtle.digest('SHA-256', buf); return Array.from(new Uint8Array(d).slice(0, 16)).map((b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } };
+  const PDFJS = '/assets/vendor/pdfjs-6.5.438/', SL = { max: 40, width: 1200, quality: 0.72, again: 0.55, cap: 150 * 1024 };
+  let pdfjs = null;
+  const loadPdfjs = () => { if (!pdfjs) pdfjs = import(PDFJS + 'pdf.min.mjs').then((lib) => { lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return lib; }).catch(() => { pdfjs = null; return null; }); return pdfjs; };
+  const jpeg = (c, q) => new Promise((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
+  // The slide pictures for the deck tiles, made here from the file in memory, as the live page makes them. They never block the reading;
+  // a deck that fails here simply has tiles without pictures.
+  async function makeSlides(buf, rid, uid) {
+    let pdf = null;
+    try {
+      const lib = await loadPdfjs(); if (!lib) return null;
+      pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+      if (!pdf.numPages || pdf.numPages > SL.max) return null;
+      const bytes = []; let w = 0, h = 0;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), one = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: SL.width / one.width });
+        const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+        await page.render({ canvas: c, viewport: v, background: 'rgb(255,255,255)' }).promise;
+        let blob = await jpeg(c, SL.quality); if (blob && blob.size > SL.cap) blob = await jpeg(c, SL.again);
+        if (!blob) return null;
+        if (i === 1) { w = c.width; h = c.height; }
+        const up = await sb.storage.from('deck-slides').upload(`${uid}/${rid}/${i}.jpg`, blob, { contentType: 'image/jpeg', upsert: false });
+        if (up.error && !/exists|duplicate/i.test(up.error.message || '')) return null;
+        bytes.push(blob.size); page.cleanup(); c.width = c.height = 0;
+      }
+      const meta = { n: bytes.length, w, h, bytes, at: new Date().toISOString() };
+      const saved = await sb.rpc('ready_slides_save', { p_report: rid, p_slides: meta });
+      return saved.error || saved.data !== true ? null : meta;
+    } catch (e) { return null; } finally { try { if (pdf) pdf.destroy(); } catch (e) {} }
+  }
+
+  const stop = (key, again, retry) => { say(H.stopped(W, key, again)); const b = $(again ? '#rh-retry' : '#rh-restart'); b.addEventListener('click', () => { if (again && retry) retry(); else location.href = '/home-new/'; }); };
+  async function run(ses, extra, release) {
+    const held = mem || (await hold.get());
+    if (!held) { release(); S.error = 'err_gone'; return showHome(); }   // the browser lost it: back to the box, with one plain line
+    const uid = ses.user.id, tok = ses.access_token;
+    say(H.reading(W, STATS, null));
+    let path, name, buf = null;
+    if (held.kind === 'file') {
+      const file = held.file instanceof Blob ? held.file : null;
+      try { buf = await file.arrayBuffer(); } catch (e) { buf = null; }
+      if (!buf) return stop('err_unreadable', false);
+      name = held.name || file.name || 'deck.pdf';
+      const mark = await fingerprint(buf), safe = String(name).replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80) || 'deck.pdf';
+      path = `${uid}/${mark ? mark + '-' : ''}${Date.now()}-${safe}`;
+      const body = new Blob([buf], { type: 'application/pdf' });
+      let up = await sb.storage.from('decks').upload(path, body, { contentType: 'application/pdf', upsert: false });
+      if (up.error && !(up.error.statusCode == 413 || up.error.status == 413)) {   // a dropped connection often works the second time
+        await new Promise((r) => setTimeout(r, 1500));
+        up = await sb.storage.from('decks').upload(path, body, { contentType: 'application/pdf', upsert: false });
+        if (up.error && /already exists|duplicate/i.test(up.error.message || '')) up = { error: null };
+      }
+      if (up.error) return stop(up.error.statusCode == 413 || up.error.status == 413 ? 'err_too_large' : 'err_upload', true, () => run(ses, extra, release));
+    } else {
+      const q = await fetch('/api/report-link', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ url: held.url }) }).catch(() => null);
+      const j = q ? await q.json().catch(() => ({})) : {};
+      if (!q || !q.ok) {
+        const key = !q ? 'err_upload' : q.status === 401 ? 'err_gone' : q.status === 404 ? 'err_off' : j.error === 'too_large' ? 'err_too_large' : j.error === 'not_pdf' ? 'err_link_pdf' : j.error === 'unreachable' ? 'err_link_gone' : j.error === 'bad_link' ? 'err_link' : 'err_upload';
+        return stop(key, false);
+      }
+      path = j.path; name = j.name;
+    }
+    const ins = await sb.from('ready_reports').insert({ deck_path: path, deck_name: String(name).slice(0, 200), linkedin: extra.linkedin, note: extra.note }).select('id').single();
+    if (ins.error || !ins.data) return stop('err_upload', true, () => run(ses, extra, release));
+    const rid = ins.data.id;
+    await hold.clear(); mem = null;                    // from here the deck is in the founder's own private folder: the browser's copy is not needed
+    if (buf) makeSlides(buf, rid, uid);                // the pictures are made while the report is read
+    follow(rid, tok);
+  }
+  async function follow(rid, tok) {
+    let done = false;
+    const poll = async () => {
+      if (done) return;
+      const g = await sb.from('ready_reports').select('result').eq('id', rid).maybeSingle();
+      const job = g.data && g.data.result && g.data.result.job;
+      if (!done && job) {
+        if (job.failScreen) { done = true; return stop(job.failScreen === 'still_working' ? 'err_busy' : 'err_unreadable', true, () => { location.href = '/home-new/?report=' + encodeURIComponent(rid); }); }
+        say(H.reading(W, STATS, job));
+      }
+      if (!done) setTimeout(poll, 3000);
+    };
+    setTimeout(poll, 2500);
+    const q = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: rid }) }).catch(() => null);
+    done = true;
+    const j = q ? await q.json().catch(() => ({})) : {};
+    if (q && q.ok && j.report) { location.href = '/report-new/?report=' + encodeURIComponent(rid); return; }
+    const key = !q ? 'err_busy' : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : 'err_busy';
+    stop(key, key === 'err_busy', () => { done = false; follow(rid, tok); });
+  }
+
+  // ---- start ------------------------------------------------------------------------------------------------------------------
+  async function start() {
+    const q = new URLSearchParams(location.search), ses = await session();
+    head.innerHTML = RN.header(W, { signed: !!ses, signin: '/home-new/?signin=1' });
+    document.getElementById('rn-ft').innerHTML = RN.footer(W);
+    RN.wireHeader(document);
+    if (q.get('signin') === '1' && !ses) { S.kind = 'in'; return showAuth('in'); }
+    if (ses && q.get('resume') === '1') {                 // back from Google or the email link: the held deck goes on to the extra information
+      const held = await hold.get();
+      try { history.replaceState(null, '', '/home-new/'); } catch (e) {}
+      if (held) { mem = held; return showExtra(ses); }
+      S.error = 'err_gone';
+    }
+    showHome();
+  }
+  start();
+})();

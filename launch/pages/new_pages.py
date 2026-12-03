@@ -10,7 +10,7 @@ import hashlib, html, json, os, shutil
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = ('js/rn-parts.js', 'rn.css')
-FILES = {'report-new': ('js/rn-report.js', 'js/rn-page.js')}
+FILES = {'report-new': ('js/rn-report.js', 'js/rn-page.js'), 'home-new': ('js/rn-home.js', 'js/rn-home-page.js')}
 
 
 def _v(path):
@@ -39,9 +39,26 @@ def report_new(c):
 {scripts}</body></html>'''
 
 
+def home_new(c):
+    """/home-new/: the new home page (step 3). Private: noindex, no link to it, and the live home page (the map) is not touched.
+    The deck box, sign-in, extra information and reading are drawn by the page's own scripts; whether a report can be made is decided by
+    the server (the private switch REPORT_ONE in /api/report and /api/report-link), not here."""
+    words = json.load(open(os.path.join(HERE, 'rn-words.json'), encoding='utf-8'))
+    home = json.load(open(os.path.join(HERE, 'rn-home.json'), encoding='utf-8'))
+    cfg = {k: v for k, v in c.CFG.items() if k in ('url', 'key', 'flv')}
+    cfg['photo'] = '/assets/team/olexi.jpg' if os.path.exists(os.path.join(HERE, 'assets', 'team', 'olexi.jpg')) else None
+    scripts = ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['home-new'])
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(home['words']['page_title'])}</title>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/rn.css?v={_v('rn.css')}">
+<script>window.REGRET={_json(cfg)};window.REGRET_ROOT='/'</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script></head>
+<body class="rn rn-home"><div id="rn-hd"></div><main id="rn-root"></main><div id="rn-ft"></div>
+<script type="application/json" id="rn-words">{_json(words)}</script><script type="application/json" id="rn-home">{_json({'words': home['words'], 'stats': home['stats']})}</script>
+{scripts}</body></html>'''
+
+
 def build(c):
     out = c.OUT
-    for p in SHARED + sum(FILES.values(), ()):
+    for p in SHARED + tuple(dict.fromkeys(sum(FILES.values(), ()))):
         dest = os.path.join(out, p)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copy(os.path.join(HERE, p), dest)
@@ -51,3 +68,8 @@ def build(c):
     d = os.path.join(out, 'report-new')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(report_new(c))
+    if os.path.isdir(os.path.join(HERE, 'assets', 'home')):
+        shutil.copytree(os.path.join(HERE, 'assets', 'home'), os.path.join(out, 'assets', 'home'), dirs_exist_ok=True)
+    d = os.path.join(out, 'home-new')
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new(c))
