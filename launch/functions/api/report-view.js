@@ -6,6 +6,11 @@
 //    field of the row, which its owner can edit. Not paid = 404 and nothing else: no part of an unpaid report is sent.
 import { switchState, mayUse, isNewFlowDone } from './_report/job.js';
 import { buildView } from './_report/view.js';
+import { rangeKey, choose, valid, show } from './_report/phrases.js';
+import { PICS } from './_report/phrase_pics.js';
+
+// a repeatable stand-in for Math.random, from the report's id: used only when the pick cannot be saved, so the phrase still does not change
+const fromId = (id) => { let h = 2166136261; return () => { h = Math.imul(h ^ id.length, 16777619) >>> 0; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return (h % 100000) / 100000; }; };
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -33,5 +38,17 @@ export async function onRequestPost(ctx) {
   const rpc = async (fn, args) => { try { const q = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return q.ok ? await q.json() : null; } catch (e) { return null; } };
   if ((await rpc('report_paid', { p_report: id })) !== true) return json({ error: 'not_found' }, 404);
   const numbers = await rpc('report_view_numbers', { p_report: id });   // null (not found, or the function is not installed yet): the blocks that need it show their empty state
-  return json({ view: buildView(id, row.result, numbers), id });
+  // The phrase of the score's range: chosen once at random and saved with the report (report_phrase_save: the first one saved wins).
+  const score = row.result && row.result.scores ? row.result.scores.deck : null, key = rangeKey(score);
+  let pick = null;
+  if (key) {
+    const saved = row.result.job && row.result.job.phrase;
+    pick = valid(saved, key, PICS) ? saved : null;
+    if (!pick) {
+      const fresh = choose(key, PICS);
+      const kept = await rpc('report_phrase_save', { p_report: id, p_pick: fresh });
+      pick = valid(kept, key, PICS) ? kept : choose(key, PICS, fromId(id));
+    }
+  }
+  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null), id });
 }

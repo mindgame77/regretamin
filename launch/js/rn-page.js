@@ -5,11 +5,11 @@
   const sb = C.url && C.key && window.supabase ? window.supabase.createClient(C.url, C.key) : null;
   const RN = window.RN, R = window.RNReport;
   const read = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
-  const WORDS = read('rn-words'), SCORES = read('rn-scores'), SCORE_PICS = read('rn-score-pics') || {};
+  const WORDS = read('rn-words'), SCORES = null;
   const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
-  let view = null, extras = { deck: { sel: 0, start: 0 }, pics: {}, logos: {}, scorePics: SCORE_PICS };
+  let view = null, extras = { deck: { off: 0 }, pics: {}, logos: {} };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
   const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); };
@@ -46,9 +46,10 @@
 
   function wire() {
     const on = (sel, fn) => { const el = root.querySelector(sel); if (el) el.addEventListener('click', fn); };
-    const win = (d) => { const st = extras.deck; st.start = Math.max(0, st.start + d * R.WIN); st.sel = Math.min(Math.max(st.sel, st.start), st.start + R.WIN - 1); paint(); };
-    on('#rn-prev', () => win(-1)); on('#rn-next', () => win(1));   // Previous goes back by the same amount Next goes forward
-    root.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => { extras.deck.sel = Number(b.dataset.tile); paint(); }));
+    // The buttons move the comments, not the tiles: Next on by one batch, Previous back by the same; a tile jumps to its slide's comments.
+    const move = (d) => { extras.deck.off = Math.max(0, extras.deck.off + d * R.BATCH); paint(); };
+    on('#rn-prev', () => move(-1)); on('#rn-next', () => move(1));
+    root.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => { extras.deck.off = R.firstOf(R.lineOf(view.deck.tiles), Number(b.dataset.tile)); paint(); }));
     on('#rn-pdf', (e) => savePdf(e.currentTarget));
     on('#rn-ai', async (e) => { const b = e.currentTarget, t = b.textContent; try { await navigator.clipboard.writeText(R.aiText(view, WORDS)); b.textContent = W.ai_done; setTimeout(() => { b.textContent = t; }, 2000); } catch (x) { /* no clipboard: nothing to say */ } });
     const f = root.querySelector('#rn-fb');

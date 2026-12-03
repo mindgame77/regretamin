@@ -19,11 +19,4 @@ export const RAISE_FIRMS = 5;
 // The Investors list a founder opens from "See all N firms". N is gold plus green only.
 export const INVESTORS_PATH = '/investors/';
 
-// Score ranges: 0-1, 1-2 ... 9-10. A score on the line between two ranges belongs to the higher one; 10 belongs to 9-10.
-export const RANGES = Array.from({ length: 10 }, (_, i) => `${i}-${i + 1}`);
-export function rangeOf(score) {
-  const n = Number(score);
-  if (score == null || !Number.isFinite(n)) return null;
-  const i = Math.min(9, Math.max(0, Math.floor(n)));
-  return RANGES[i];
-}
+// The result block's phrases and pictures are in phrases.js and phrase_pics.js.

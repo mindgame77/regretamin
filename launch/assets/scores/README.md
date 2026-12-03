@@ -1,1 +1,3 @@
-Score pictures, one per range: 0-1.png, 1-2.png ... 9-10.png (from the founder, via the PM). A range with no file here shows its phrase alone. Phrases live in launch/rn-scores.json.
+Pictures of the score phrases (from the founder, loaded by the PM). Phrase ids are in functions/api/_report/phrases.js ('0', '1', '2a', '2b' ... '9c', '6.9').
+Name a file <phrase id>-<number>.<jpg|png|webp|gif> and list it in functions/api/_report/phrase_pics.js, e.g. '6a': ['6a-1.jpg', '6a-2.webp'].
+A phrase with no picture shows alone. A test checks that every listed file exists and every picture here is listed.
