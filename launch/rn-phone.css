@@ -45,3 +45,5 @@
 .rp-fb{display:flex;flex-direction:column;gap:12px}.rp-fb textarea{width:100%;box-sizing:border-box;min-height:130px;border:1.5px solid #7C8C86;border-radius:10px;padding:14px 16px;font:400 16px/1.4 Geist,sans-serif;color:#10201C;background:#fff;resize:vertical}
 .rp-fb .rn-btn{width:100%}
 .rp-state{max-width:480px;margin:48px auto;padding:0 20px;font-size:18px;line-height:1.45}
+
+.rp-excrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.rp-twelve{font:600 28px Geist,sans-serif;color:#10201C;white-space:nowrap;line-height:1}.rp-twelve small{font:400 14px Geist,sans-serif;color:#5F6F6A}

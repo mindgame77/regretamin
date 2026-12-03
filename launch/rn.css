@@ -186,3 +186,6 @@
 /* the error screens (step 4): the button sits under the line, on the left, as on the board */
 .rh-err-screen .rh-go{justify-content:flex-start}.rh-err-screen .rn-btn{padding:0 22px}.rh-err-screen .rh-h{font-size:40px;letter-spacing:-.04em}
 @media (max-width:640px){.rh-err-screen .rh-h{font-size:30px}}
+
+/* the fixed 12/10 mark on every exceptional card (boards 2 and 4) */
+.rn-excrow{display:flex;justify-content:space-between;align-items:center;gap:12px}.rn-twelve{font:600 28px Geist,sans-serif;color:#0A6B43;white-space:nowrap;line-height:1}.rn-twelve small{font:500 14px 'Geist Mono',monospace}

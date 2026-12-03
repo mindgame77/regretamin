@@ -25,9 +25,11 @@
   }
 
   // ---- what's exceptional ---------------------------------------------------------------------------------------------------
+  // Every exceptional card carries the fixed mark 12/10 (off the scale), as on the boards and on the old report. It is a mark, not a score from the data.
+  const TWELVE = '<span class="rn-twelve" aria-label="12 out of 10">12<small>/10</small></span>';
   function exceptional(v, W) {
     const e = v.exceptional;
-    const card = (c) => `<div class="rn-card rn-exc"><span class="rn-pill">${esc(c.kind || '')}</span><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
+    const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow"><span class="rn-pill">${esc(c.kind || '')}</span>${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
     const none = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
     return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div>${none}</section>`;
   }
