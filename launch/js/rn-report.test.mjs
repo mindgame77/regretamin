@@ -105,10 +105,10 @@ test('the PDF and the copied text follow the page: founders who raised with the 
   v.tried = [{ name: 'OldCo', years: '2016 to 2020', status: 'Shut down', happened: 'Ran out of money.', src: 'https://b.example/x', founders: [{ name: 'A. Person', url: 'https://l.example/a' }], backers: [{ name: 'Index Ventures', slug: 'index-ventures' }] },
     { name: 'OtherCo', years: null, status: 'Acquired', happened: 'Sold.', src: 'https://b.example/y', founders: [], backers: [] }];
   const c = copy(v), d = JSON.stringify(R.pdfDoc(v, W));
-  for (const t of ['What the founders who raised had', '40%: Had a founder from a top university (Alpha University)', '\u2713 30%: Had a founder from a known company (Beta Corp). Your team has this.',
+  for (const t of ['What the founders who raised had', '40%: Had a founder from a top university (Alpha University)', '30%: Had a founder from a known company (Beta Corp). Your team has this.',
     'They have: $10M Series A; 900 customers', 'In the news: 2026: an invented item. https://n.example/x', 'Backed by: Fund A, Fund B, C, D, E',
     'OldCo, 2016 to 2020 (Shut down): Ran out of money. https://b.example/x', 'A. Person', 'Backed by: Index Ventures']) { assert.ok(c.includes(t), 'copied text: ' + t); }
   assert.ok(!c.includes('E, F') && (c.match(/Backed by:/g) || []).length === 2);       // at most 5 investors; no line for a company with none
-  assert.ok(!/\u2713 40%|\u2713 20%/.test(c));                                         // a check only where the founders have it
+  assert.equal((c.match(/Your team has this\./g) || []).length, 1);   // said only where the founders have it
   assert.ok(d.includes('Backed by: Index Ventures') && d.includes('Had a founder from a known company'));
 });

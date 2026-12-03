@@ -218,7 +218,7 @@
     out.push({ k: 'h3', t: w.peers_title });
     if (!pe) out.push({ k: 'p', t: w.peers_none });
     else { const m = pe.mine || {}; [[pe.uni, w.peer_uni_t, pe.unis, m.uni], [pe.co, w.peer_co_t, pe.cos, m.co], [pe.built, w.peer_built_t, [], m.built]].forEach(([pct, t, l, has]) =>
-      out.push({ k: 'p', t: `${has === true ? '\u2713 ' : ''}${pct}%: ${t}${(l || []).length ? ' (' + l.join(', ') + ')' : ''}${has === true ? '. ' + w.peer_yours + '.' : ''}` })); }
+      out.push({ k: 'p', t: `${pct}%: ${t}${(l || []).length ? ' (' + l.join(', ') + ')' : ''}${has === true ? '. ' + w.peer_yours + '.' : ''}` })); }
     out.push({ k: 'h2', t: w.fixed.deck });
     v.deck.tiles.forEach((t) => { const n = tileName(t, w); [['red', w.deck_red], ['amber', w.deck_amber], ['good', w.deck_good]].forEach(([k, lab]) => t[k].forEach((it) => out.push({ k: 'p', t: `${n} · ${lab}: ${it.what}${it.fix ? ' → ' + it.fix : ''}` }))); });
     // Competitors and who tried before carry what the page's columns carry (founder, 3 Dec: the PDF follows every change of the page):
