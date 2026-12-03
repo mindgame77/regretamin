@@ -6,7 +6,7 @@
 .rp-card{flex:1;min-height:0;margin:14px 16px 0;border:1px solid #DDE6E2;border-radius:28px;padding:20px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .rp-scroll{overflow-y:auto;overscroll-behavior:contain}
 .rp-cream{background:#FFF0DC}.rp-green{background:#E2F6EC}.rp-grey{background:#F3F7F5}.rp-blue{background:#E8F1FA}.rp-lilac{background:#EFEBFA}
-.rp-nav{display:flex;gap:12px;padding:12px 20px 16px}.rp-nav .rn-btn{flex:1;border-radius:22px}.rp-nav .rn-btn-dark{flex:1.4}
+.rp-nav{display:flex;gap:12px;padding:12px 20px 16px}.rp-nav .rn-btn{flex:1;height:48px;border-radius:24px;white-space:nowrap;padding:0 10px;font-size:15px}.rp-nav .rn-btn-dark{flex:1.4}
 /* card parts */
 .rp-label{font:500 13px 'Geist Mono',monospace;letter-spacing:.04em;color:#5F6F6A;text-transform:uppercase}
 .rp-head{display:flex;flex-direction:column;gap:2px}.rp-title{font:600 19px/1.2 Geist,sans-serif;letter-spacing:-.01em}.rp-sub{font:400 14px Geist,sans-serif;color:#5F6F6A}

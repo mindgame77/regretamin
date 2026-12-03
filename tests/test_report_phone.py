@@ -26,11 +26,16 @@ def test_page_is_private_and_uses_shared_parts():
     assert 'js/rn-phone.js' in h and 'js/rn-phone-page.js' in h and 'rn-phone.css' in h
 
 
-def test_nothing_links_to_the_phone_page_and_desktop_files_are_untouched():
-    out = subprocess.run(['git', 'diff', '--name-only', 'origin/main', '--', 'launch/js/rn-report.js', 'launch/js/rn-page.js',
-                          'launch/js/rn-parts.js', 'launch/rn.css'], capture_output=True, text=True, cwd=ROOT)
-    assert out.stdout.strip() == ''
+def test_one_address_for_the_founder_and_no_other_link_to_the_phone_page():
+    # The founder keeps one address: /report-new/ sends a phone to the cards, /report-phone/ sends a wide screen to the page. Same width both ways.
+    desk = open(os.path.join(ROOT, 'launch', 'js', 'rn-page.js'), encoding='utf-8').read()
+    phone = open(os.path.join(ROOT, 'launch', 'js', 'rn-phone-page.js'), encoding='utf-8').read()
+    assert "(max-width: 640px)" in desk and "location.replace('/report-phone/' + location.search)" in desk
+    assert "(min-width: 641px)" in phone and "location.replace('/report-new/'" in phone
+    out = subprocess.run(['git', 'diff', '--name-only', 'origin/main', '--', 'launch/js/rn-report.js', 'launch/js/rn-parts.js', 'launch/rn.css'],
+                         capture_output=True, text=True, cwd=ROOT)
+    assert out.stdout.strip() == ''                                          # the desktop report's drawing and styles are not touched
     hits = subprocess.run(['grep', '-rl', '/report-phone', os.path.join(ROOT, 'launch'), '--include=*.py', '--include=*.js', '--include=*.json',
                            '--include=*.html', '--exclude-dir=node_modules', '--exclude-dir=dist'], capture_output=True, text=True).stdout.split()
-    allowed = {'new_pages.py', 'rn-phone-page.js', 'rn-phone.test.mjs'}
+    allowed = {'new_pages.py', 'rn-phone-page.js', 'rn-phone.test.mjs', 'rn-page.js'}
     assert all(os.path.basename(h) in allowed for h in hits), hits

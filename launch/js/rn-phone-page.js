@@ -10,6 +10,7 @@
   const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
+  if (window.matchMedia && window.matchMedia('(min-width: 641px)').matches) { location.replace('/report-new/' + location.search + location.hash.replace(/^#card-\d+$/, '')); return; }   // a wide screen gets the desktop report
   let view = null, list = [], at = 0, draft = '';
 
   const say = (text) => { root.innerHTML = `<p class="rp-state" role="status">${RN.esc(text)}</p>`; };

@@ -88,7 +88,7 @@
   function deck(v, W) {
     const tiles = v.deck.tiles, line = R.lineOf(tiles), out = [];
     tiles.forEach((t, ti) => {
-      const items = line.filter((e) => e.tile === ti); if (!items.length) return;
+      const items = line.filter((e) => e.tile === ti && !e.empty); if (!items.length) return;   // a slide with nothing to say gets no card (the board draws none)
       const name = t.n ? fill(W.slide_pill, { n: t.n }) : t.key === 'whole' ? W.deck_whole : W.not_in_deck;
       const fix = t.red.length + t.amber.length, good = t.good.length;
       const sub = [fix ? fill(fix === 1 ? W.deck_fix_1 : W.deck_fix_n, { n: fix }) : '', good ? fill(good === 1 ? W.deck_good_1 : W.deck_good_n, { n: good }) : ''].filter(Boolean).join(' · ');
@@ -144,12 +144,14 @@
   function frame(list, i, W0, st) {
     const W = Object.assign({}, W0.words || W0, { fixed: W0.fixed || (W0.words && W0.words.fixed) });
     const n = list.length, k = Math.min(Math.max(0, i), n - 1), c = list[k];
-    const name = c.section === 3 ? (c.id.startsWith('tried') || c.id === 'askf' ? W.fixed.tried : W.fixed.competitors) : SECTION_KEYS[c.section] ? W.fixed[SECTION_KEYS[c.section]] : null;
+    const nameOf = (c) => (c.section === 3 ? (c.id.startsWith('tried') || c.id === 'askf' ? W.fixed.tried : W.fixed.competitors) : SECTION_KEYS[c.section] ? W.fixed[SECTION_KEYS[c.section]] : null);
+    const name = nameOf(c), nx = list[k + 1];
+    const next = nx && nx.section && nx.section !== 4 && nameOf(nx) !== name ? nameOf(nx) : W.deck_next;   // the last card of a part: the button names the part it opens
     const label = c.section ? `${String(c.section).padStart(2, '0')} ${name}` : W.report_label;
     return `<div class="rp"><div class="rp-top"><span>${esc(label)}</span><span class="rp-pos">${esc(fill(W.of_n, { n: k + 1, m: n }))}</span></div>`
       + `<div class="rp-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${k + 1}"><i style="width:${(100 * (k + 1) / n).toFixed(1)}%"></i></div>`
       + `<section class="rp-card rp-${c.tone} rp-scroll" id="rp-card" aria-live="polite">${c.html}</section>`
-      + `<nav class="rp-nav" aria-label="${esc(W.report_label)}">${button(W.deck_prev, { id: 'rp-prev', disabled: k === 0 })}${button(W.deck_next, { id: 'rp-next', kind: 'dark', disabled: k === n - 1 })}</nav></div>`;
+      + `<nav class="rp-nav" aria-label="${esc(W.report_label)}">${button(W.deck_prev, { id: 'rp-prev', disabled: k === 0 })}${button(next, { id: 'rp-next', kind: 'dark', disabled: k === n - 1 })}</nav></div>`;
   }
 
   const API = { cards, frame, chunks, cost, ROOM };

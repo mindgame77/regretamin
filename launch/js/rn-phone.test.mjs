@@ -69,3 +69,12 @@ test('pager: first has Previous disabled, last has Next disabled, Previous befor
   assert.match(a, new RegExp(`aria-valuemax="${l.length}"`));
   assert.ok(PH.frame(l, 999, WORDS).includes(`aria-valuenow="${l.length}"`));
 });
+
+test('a slide with nothing to say gets no card, and Next names the part it opens', () => {
+  const list = make({});
+  assert.ok(!list.some((c) => c.id.startsWith('deck') && c.html.includes(WORDS.words.deck_empty)));
+  const lastRaise = list.map((c) => c.section).lastIndexOf(1), lastDeck = list.map((c) => c.section).lastIndexOf(2);
+  assert.ok(PH.frame(list, lastRaise, WORDS).includes(`id="rp-next"`) && new RegExp(`id="rp-next"[^>]*>\\s*${WORDS.fixed.deck}`).test(PH.frame(list, lastRaise, WORDS)));
+  assert.ok(new RegExp(`id="rp-next"[^>]*>\\s*${WORDS.fixed.competitors}`).test(PH.frame(list, lastDeck, WORDS)));
+  assert.ok(new RegExp(`id="rp-next"[^>]*>\\s*${WORDS.words.deck_next}`).test(PH.frame(list, 0, WORDS)));
+});
