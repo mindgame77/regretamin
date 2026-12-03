@@ -195,8 +195,8 @@ test("the closing note carries the founder's photo, the same file as the pricing
   assert.ok(html.includes('<img src="/assets/team/olexi.jpg" width="72" height="72" alt="Olexi Masky" class="rr-photo">'));
   assert.ok(!('initials' in copy.closing));
   assert.ok(read('launch/js/ready.js').includes('photoAlt: (((C.copy || {}).site || {}).pricing || {}).photo_alt'));
-  assert.match(all.site.pricing.explain, /\b15 to find out who to pitch\b/);   // the full research costs 15 credits
-  assert.doesNotMatch(all.site.pricing.explain, /\b25\b/);
+  assert.match(all.site.pricing.explain, /\b25 credits for one report\b/);   // step 6: one report, 25 credits (no 10 and 15)
+  assert.doesNotMatch(all.site.pricing.explain, /\b(10|15) credits\b/);
 });
 
 test('firms that hold a competitor: only the red group (round 4), never a card, never numbered', () => {

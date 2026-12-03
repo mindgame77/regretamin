@@ -223,9 +223,8 @@ test('full report header uses the common name; the SEC legal name stays in the p
 });
 
 test('Pricing and Sign in go to real pages, and those pages exist', () => {
-  const home = read('index.html');
-  assert.match(home, /href="plans\/"[^>]*data-open="paywall"/);
-  assert.match(home, /href="login\/"[^>]*data-open="signup"/);
+  const home = read('investors/index.html');
+  assert.match(home, /href="\/login\/"[^>]*data-open="signup"/);
   assert.match(home, /dates\.js\?v=/);
   const plans = read('plans/index.html'), login = read('login/index.html');
   assert.match(plans, /noindex/);

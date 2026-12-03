@@ -13,6 +13,12 @@
 .rn-logo{display:flex;align-items:center;gap:12px;text-decoration:none}
 .rn-lg{display:flex;flex-direction:column}.rn-name{font-size:20px;font-weight:600;letter-spacing:-.055em;line-height:1.1}.rn-tag{font-size:11px;color:#5F6F6A}
 .rn-nav{display:flex;gap:34px}.rn-nav a{font-weight:500;text-decoration:none}
+/* the header and footer are drawn on every page, the old ones too (they have no .rn on the body), so they carry their own type */
+.rn-head,.rn-foot{font:400 16px/1.4 Geist,system-ui,sans-serif;color:#10201C}.rn-head{background:#fff}.rn-head *,.rn-foot *{box-sizing:border-box}
+.rn-head a,.rn-head button{color:#10201C}.rn-nav{align-items:center;padding:0;border:0}
+.rn-nav #acct{display:contents}.rn-nav #acct[hidden]{display:none}
+html.au-in .rn-nav #acct[hidden]{display:contents}html.au-in .rn-nav #signin{display:none}
+html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-foot{padding:22px 20px;border-top:1px solid #DDE6E2;background:#fff;display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:14px;color:#5F6F6A}.rn-foot a{color:#10201C}
 /* buttons */
 .rn-btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 24px;border-radius:22px;font:500 16px Geist,sans-serif;text-decoration:none;cursor:pointer;border:1px solid #C9D6D1;background:#fff;color:#10201C}
@@ -189,3 +195,11 @@
 
 /* the fixed 12/10 mark on every exceptional card (boards 2 and 4) */
 .rn-excrow{display:flex;justify-content:space-between;align-items:center;gap:12px}.rn-twelve{font:600 28px Geist,sans-serif;color:#0A6B43;white-space:nowrap;line-height:1}.rn-twelve small{font:500 14px 'Geist Mono',monospace}
+.ckbar{position:fixed;left:20px;bottom:20px;z-index:60;max-width:420px;display:flex;flex-direction:column;gap:12px;background:#fff;color:#10201C;border:1px solid #E4E7E5;border-radius:14px;padding:16px 18px;box-shadow:0 8px 28px rgba(16,32,28,.12);font:400 13px/1.45 Geist,sans-serif}
+.ckbar a{color:#10201C;text-decoration:underline}
+.ckbar .ckb{display:flex;gap:8px;justify-content:flex-end}
+.ckbar button{font:600 13px Geist,sans-serif;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D5DAD8;background:#fff;color:#10201C}
+.ckbar .ckyes{background:#10201C;border-color:#10201C;color:#fff}
+@media (max-width:520px){.ckbar{left:12px;right:12px;bottom:12px;max-width:none}}
+/* the home page while reports are switched off (/api/report-status): a notice in the box's place */
+.rh-off{align-items:center;text-align:center}.rh-off .rh-go{display:flex;justify-content:center}

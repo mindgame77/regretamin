@@ -120,3 +120,10 @@ test('every key the controller fails with has a screen', () => {
   for (const k of keys) assert.ok(H.SCREENS.includes(k) || k === 'err_title' || k === 'err_retry', k);
   for (const e of ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https']) assert.ok(H.SCREENS.includes(e));
 });
+
+test('switched off: the box takes nothing and says so; the map button stays', () => {
+  const on = H.home(W, S, {}), off = H.home(W, S, { closed: true });
+  assert.ok(on.includes('id="rh-check"') && on.includes('id="rh-drop"') && !on.includes('rh-off'));
+  assert.ok(off.includes('id="rh-off"') && off.includes(W.off_title) && off.includes('href="/map/"'));
+  for (const id of ['rh-check', 'rh-drop', 'rh-file', 'rh-link']) assert.ok(!off.includes(`id="${id}"`), id);   // nothing to drop a file on, nothing to press
+});

@@ -29,12 +29,12 @@ def test_terms_and_privacy_render_the_approved_pages():
     assert "not a consumer reporting agency" in terms
     assert "<code>regretamin.anon</code>" in privacy
     assert "2 free credits on your device" in privacy
-    assert "its own 10 credits" in privacy and "Device credits are not transferred" in privacy
+    assert "its own 35 credits" in privacy and "Device credits are not transferred" in privacy
     assert "those searches move to your account" not in privacy
     assert "Pre-seed" in terms and "$29" in terms and "$290" in terms
     assert "Seed" in terms and "$99" in terms and "$990" in terms
     assert "Incubator" in terms and "$199" in terms and "$1,990" in terms
-    assert "costs 10 credits" in terms and "15 credits" in terms and "adds 10 more" in terms
+    assert "costs 25 credits" in terms and "adds 35 more" in terms and "10 credits" not in terms and "15 credits" not in terms
     assert "Starter" not in terms and "single credit" not in terms.lower()
     assert 'id="8-credits"' in terms and 'id="10-subscriptions-and-promo-codes"' in terms
     # A heading in the table of contents points at the section it names.

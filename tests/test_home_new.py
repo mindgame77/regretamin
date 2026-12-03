@@ -24,28 +24,28 @@ def test_link_function():
 
 
 def _page():
+    import build
     from pages import new_pages
-    return new_pages.home_new(SimpleNamespace(CFG={'url': 'https://sb.test', 'key': 'k', 'flv': 'x', 'copy': {}}))
+    return new_pages.home_live(SimpleNamespace(**vars(build)), head='<meta name="description" content="x">')
 
 
-def test_page_is_private_and_self_contained():
+def test_page_is_the_live_home_page_and_self_contained():
     h = _page()
-    assert 'name="robots" content="noindex, nofollow"' in h                  # not indexed
+    assert 'noindex' not in h                                                 # step 6: indexed like the old home page was
     assert '<div id="rn-hd">' in h and '<div id="rn-ft">' in h              # the shared header and footer are drawn by rn-parts.js, once
     assert h.count('<header') == 0 and h.count('<footer') == 0
     assert 'js/rn-parts.js' in h and 'js/rn-home-page.js' in h
+    assert 'gtag(' in h and '/ga.js' in h and '/track.js' in h              # the analytics and the cookie bar every other page has
     assert 'window.REGRET=' in h and '"copy"' not in h                       # only the three settings the page needs, not the whole copy file
     stats = json.loads(h.split('id="rn-home">')[1].split('</script>')[0])['stats']
     assert all(set(v) == {'label'} for v in stats.values())                  # no number is shipped with the page: they are read from the database
 
 
-def test_nothing_links_to_it_and_it_is_not_registered():
-    from pages.registry import PAGES
-    assert not any('home-new' in json.dumps(p, default=str) for p in PAGES)
-    for rel in ('launch/copy.json', 'launch/js/app.js', 'launch/index.html'):
-        p = os.path.join(ROOT, rel)
-        if os.path.exists(p):
-            assert 'home-new' not in open(p, encoding='utf-8').read(), rel
+def test_home_new_is_only_a_redirect_now():
+    from pages import new_pages
+    h = new_pages.home_new_redirect()
+    assert 'noindex' in h and 'location.replace("/"+location.search+location.hash)' in h and 'content="0;url=/"' in h
+    assert 'rn-home-page' not in h
 
 
 def test_the_page_makes_no_call_before_sign_in():

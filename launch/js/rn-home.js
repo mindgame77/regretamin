@@ -71,9 +71,12 @@
       : `<div class="rh-linkbox"><div class="rh-dt">${esc(W.link_title)}</div><input class="rh-in" id="rh-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="${esc(W.link_ph)}" value="${esc(o.link || '')}" aria-label="${esc(W.link_title)}"><div class="rh-ds">${esc(W.link_help)}</div></div>`;
     return `<section class="rh-hero" aria-label="${esc(W.title_1)}"><div class="rh-bg">${DOTS('#E6ECE9', '0 0 1200 620')}</div><div class="rh-hin">`
       + `<h1 class="rh-h1">${esc(W.title_1)}<br><span>${esc(W.title_2)}</span></h1>`
-      + `<div class="rh-card"><div class="rh-segs" role="tablist">${seg('pdf', tab === 'pdf', UP(18), W.tab_pdf)}${seg('link', tab === 'link', LINK, W.tab_link)}</div>${body}`
-      + `<p class="rh-err" id="rh-err" role="alert"${o.error ? '' : ' hidden'}>${o.error ? esc(W[o.error] || o.error) : ''}</p>`
-      + `<div class="rh-go">${button(W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`
+      + (o.closed
+        // The report is switched off (/api/report-status): the box takes nothing, so nothing is started that would fail. The map stays.
+        ? `<div class="rh-card rh-off" id="rh-off" role="status"><div class="rh-dt">${esc(W.off_title)}</div><div class="rh-ds">${esc(W.off_sub)}</div><div class="rh-go">${button(W.off_map, { kind: 'dark', href: '/map/' })}</div></div>`
+        : `<div class="rh-card"><div class="rh-segs" role="tablist">${seg('pdf', tab === 'pdf', UP(18), W.tab_pdf)}${seg('link', tab === 'link', LINK, W.tab_link)}</div>${body}`
+        + `<p class="rh-err" id="rh-err" role="alert"${o.error ? '' : ' hidden'}>${o.error ? esc(W[o.error] || o.error) : ''}</p>`
+        + `<div class="rh-go">${button(W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`)
       + `<figure class="rh-quote">${o.photo ? `<img src="${esc(o.photo)}" alt="${esc(W.quote_by)}" width="56" height="56">` : `<span class="rh-ph" aria-hidden="true">${esc(String(W.quote_by || '').trim().slice(0, 1))}</span>`}<div><blockquote>“${esc(W.quote)}”</blockquote><figcaption>— ${esc(W.quote_by)}</figcaption></div></figure>`
       + `</div></section>`
       + `<section class="rh-dr"><div class="rh-drin"><div class="rh-drh"><h2>${esc((real(stats.firms.n) ? fill(W.dragons, { n: num(stats.firms.n) }) : W.dragons_plain)).replace(/\. And /, '.<br class="rh-br"> And ')}</h2><p>${esc(W.dragons_sub)}</p>${['deals', 'firms', 'startups', 'cases'].some((k) => real(stats[k].d)) ? `<div class="rh-mono">${TRI} ${esc(W.added)}</div>` : ''}</div><div class="rh-tiles">${tiles(stats)}</div></div></section>`;

@@ -25,22 +25,35 @@
       : `<button type="${o.submit ? 'submit' : 'button'}" class="${cls}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.disabled ? ' disabled' : ''}${o.aria ? ` aria-label="${esc(o.aria)}"` : ''}>${label}</button>`;
   }
 
-  // The header: the same on every new page. `signed` is true / false / null (not known yet).
+  // The header: the same on every page. `signed` is true / false / null (not known yet). o.hooks = true is the old pages' form: the page's own
+  // script (js/app.js) decides which of the two account parts shows, so both are drawn, the one that does not apply hidden, and they carry the
+  // ids that script reads (#signin opens the sign-in box in place, #acct holds Account and Sign out, #signout signs out).
   function header(words, o) {
     o = o || {};
     const nav = (words.nav || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('');
-    const acct = o.signed ? `<a href="/account/">${esc(words.account)}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
+    const out = esc(words.sign_out || 'Sign out');
+    const acct = o.hooks
+      ? `<a href="${esc(o.signin || '/login/')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden><a href="/account/">${esc(words.account)}</a><a href="#" id="signout">${out}</a></span>`
+      : o.signed ? `<a href="/account/">${esc(words.account)}</a><a href="#" id="rn-so">${out}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
       + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>`
-      + `<nav class="rn-nav" id="rn-nav" aria-label="Main">${nav}${o.signed === null ? '' : acct}</nav></header>`;
+      + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
   }
-  // The phone menu button of the header: opens and closes the links (Escape and a press on a link close it). Called by every new page once.
+  // The header's two buttons: the phone menu (opens and closes the links; Escape and a press on a link close it) and, on the new pages,
+  // Sign out. Called by every page once. (The old pages' Sign out is handled by js/app.js.)
   function wireHeader(doc) {
     const b = doc.getElementById('rn-bg'), h = doc.querySelector('.rn-head'); if (!b || !h) return;
     const set = (on) => { h.classList.toggle('rn-open', on); b.setAttribute('aria-expanded', String(on)); };
     b.addEventListener('click', () => set(!h.classList.contains('rn-open')));
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
     h.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.rn-nav a')) set(false); });
+    const so = doc.getElementById('rn-so');
+    if (so) so.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const C = (typeof window !== 'undefined' && window.REGRET) || {}, S = typeof window !== 'undefined' && window.supabase;
+      try { if (S && C.url && C.key) await S.createClient(C.url, C.key).auth.signOut(); } catch (x) { /* the page reloads signed out or not */ }
+      location.href = '/';
+    });
   }
 
   // The footer: the same on every new page.

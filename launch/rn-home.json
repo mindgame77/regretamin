@@ -87,7 +87,10 @@
   "err_limit_title": "That is the limit for today",
   "err_upload_title": "The upload did not go through",
   "err_gone_title": "We lost your file",
-  "err_off_title": "Not open yet"
+  "err_off_title": "Not open yet",
+  "off_title": "Reports are paused for now",
+  "off_sub": "We are not taking new decks at the moment. Nothing was uploaded. The map and the investors list work as usual.",
+  "off_map": "Open the map"
  },
  "stats": {
   "deals": {
@@ -112,6 +115,7 @@
   "the open burger menu on a phone (not drawn)",
   "error screens (step 4); here a plain line in the same card",
   "err_link_pdf, err_link_gone: new placeholder lines for a link that is not a PDF or cannot be opened (the error screens are step 4).",
-  "Step 4: the error screens' titles and lines (err_*_title and err_*), dragons_plain, step_deals_plain, step_firms_plain. All placeholders; err_credits has no 'add credits' link because no page for it is settled."
+  "Step 4: the error screens' titles and lines (err_*_title and err_*), dragons_plain, step_deals_plain, step_firms_plain. All placeholders; err_credits has no 'add credits' link because no page for it is settled.",
+  "Step 6: off_title, off_sub, off_map (the box while reports are switched off). Placeholders."
  ]
 }

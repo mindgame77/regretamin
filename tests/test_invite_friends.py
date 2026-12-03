@@ -21,20 +21,14 @@ def built(*p):
     return open(os.path.join(out, *p), encoding='utf-8').read()
 
 
-def test_header_has_a_gift_icon_with_the_small_box_and_nothing_else():
-    html = built('index.html')
-    assert 'id="invbtn"' in html and 'aria-label="Invite friends"' in html and '<svg' in html.split('id="invbtn"')[1].split('</button>')[0]
-    assert html.index('id="invw"') < html.index('id="acct"')                                   # between the credits chip and the account button
-    assert html.index('id="left"') < html.index('id="invw"')
-    box = html.split('id="invbox"')[1].split('</div></div></span>')[0]
-    assert 'Invite a friend' in box and "Know a founder who's raising? Send them a dose. You both get 50 credits." in box and '>Copy<' in box
-    assert 'href=' not in box and 'invites left' not in box                                     # no count, no link to the page
+def test_header_has_no_gift_icon_since_the_switch_on_and_the_invite_page_is_reached_from_the_account_page():
+    # Step 6: one shared header on every page (Investors, How we check, Map, Sign in / Account, Sign out). The gift icon and its small box
+    # left the header with the old account menu; the invite page is linked from the Account page.
+    html = built('investors', 'index.html')
+    assert 'id="invbtn"' not in html and 'id="invw"' not in html
     assert '😀' not in html and '🎁' not in html                                                  # our own drawing, not an emoji
-
-
-def test_account_menu_and_phone_menu_get_an_invite_friends_line_and_no_tabs():
-    html = built('index.html')
-    assert html.count('href="account/invite/">Invite friends</a>') >= 2 or html.count('/account/invite/">Invite friends</a>') >= 2   # account menu and burger panel
+    acct = built('account', 'index.html')
+    assert 'id="aninvite" href="invite/">Invite friends</a>' in acct
     page = built('account', 'invite', 'index.html')
     assert 'Invite friends' in page and 'id="ivlink"' in page and 'Your invites' in page
     for t in ('Every friend who signs up through your link gets 50 credits.', 'You get 50 credits for each of your first 5 friends.', 'When a friend pays, you get 50 credits each for the next 5.'):
@@ -53,7 +47,7 @@ def test_nothing_about_invites_in_checkout():
 
 def test_the_friend_sees_the_invited_signup_words():
     su = json.loads(read('launch', 'copy.json'))['site']['signup']
-    assert su['invited_title'] == 'A friend invited you.' and su['invited_sub'] == 'Sign up and you both get 50 credits. Enough for five pitch reports.' and su['invited_badge'] == '+50'
+    assert su['invited_title'] == 'A friend invited you.' and su['invited_sub'] == 'Sign up and you both get 50 credits. Enough for two reports.' and su['invited_badge'] == '+50'
     js = read('launch', 'js', 'app.js')
     assert 'redeem_invite' in js and "localStorage.removeItem(INV)" in js and "if (error) return;" in js    # a failed call keeps the code for the next sign-in
 

@@ -1,5 +1,6 @@
-"""The new pages (onboarding redesign). They are not in the page registry: they have no link in the navigation, no place in the
-sitemap and the same address is never indexed (noindex). Each one has the shared header and footer (js/rn-parts.js) and nothing of
+"""The new pages (onboarding redesign). /report-new/ and /report-phone/ are not in the page registry: no place in the sitemap and noindex.
+Since the switch-on (step 6) the home page is registered (home_live, below) and /home-new/ only leads to it.
+Before: they had no link in the navigation and the same address was never indexed (noindex). Each one has the shared header and footer (js/rn-parts.js) and nothing of
 the old site's header, footer or modals.
 
 build(c) is called once by build.py after the registered pages are written. c is the build context (the same one the page builders get).
@@ -40,21 +41,40 @@ def report_new(c):
 {scripts}</body></html>'''
 
 
-def home_new(c):
-    """/home-new/: the new home page (step 3). Private: noindex, no link to it, and the live home page (the map) is not touched.
-    The deck box, sign-in, extra information and reading are drawn by the page's own scripts; whether a report can be made is decided by
-    the server (the private switch REPORT_ONE in /api/report and /api/report-link), not here."""
+# What a visitor who opens an old address on the home page needs: the map (?view=...), the Stripe return (?paid=1), an invite link (?i=CODE),
+# the pricing popup (?pricing=1). The server does this first with a 302 (functions/_switch/routes.js); this runs when the page is served
+# without the functions. Kept identical to routes.js (a test runs both on the same addresses).
+HOME_REDIRECT = ("(function(){var q=location.search,p=new URLSearchParams(q),t=null;"
+                 "if(p.has('view'))t='/map/'+q;else if(p.get('paid')==='1')t='/account/'+q;else if(p.has('i'))t='/login/'+q;else if(p.get('pricing')==='1')t='/plans/';"
+                 "if(t)location.replace(t+location.hash)})()")
+
+
+def home_live(c, head=''):
+    """/ : the home page since the switch-on (step 6): the deck box, sign-in, extra information and reading are drawn by the page's own scripts;
+    whether a report can be made is decided by the server (the private switch REPORT_ONE, read through /api/report-status and enforced by
+    /api/report). Indexed like the old home page was, with the analytics and cookie bar every other page has. `head` is the registry's
+    description, canonical and share tags."""
     words = json.load(open(os.path.join(HERE, 'rn-words.json'), encoding='utf-8'))
     home = json.load(open(os.path.join(HERE, 'rn-home.json'), encoding='utf-8'))
     cfg = {k: v for k, v in c.CFG.items() if k in ('url', 'key', 'flv')}
     cfg['photo'] = '/assets/team/olexi.jpg' if os.path.exists(os.path.join(HERE, 'assets', 'team', 'olexi.jpg')) else None
-    scripts = ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['home-new'])
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(home['words']['page_title'])}</title>
-<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/rn.css?v={_v('rn.css')}">
+    own = ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['home-new'])
+    shared = ''.join(f'<script defer src="/{u}?v={c.V[k]}"></script>' for u, k in (('ga.js', 'ga'), ('track.js', 'track')))
+    title = html.escape(c.S['pages']['home']['title'])
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
+<script>{HOME_REDIRECT}</script>{c.GA_HEAD}{head}
+<link rel="icon" href="/logo.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="stylesheet" href="/rn.css?v={_v('rn.css')}">
 <script>window.REGRET={_json(cfg)};window.REGRET_ROOT='/'</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script></head>
 <body class="rn rn-home"><div id="rn-hd"></div><main id="rn-root"></main><div id="rn-ft"></div>
 <script type="application/json" id="rn-words">{_json(words)}</script><script type="application/json" id="rn-home">{_json({'words': home['words'], 'stats': home['stats']})}</script>
-{scripts}</body></html>'''
+{own}{shared}</body></html>'''
+
+
+def home_new_redirect():
+    """/home-new/ (the private address of steps 3 to 5) leads to the home page, with the query kept."""
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Regretamin</title>'
+            '<meta http-equiv="refresh" content="0;url=/"><script>location.replace("/"+location.search+location.hash)</script></head>'
+            '<body><a href="/">Regretamin</a></body></html>')
 
 
 def report_phone(c):
@@ -89,7 +109,7 @@ def build(c):
         shutil.copytree(os.path.join(HERE, 'assets', 'home'), os.path.join(out, 'assets', 'home'), dirs_exist_ok=True)
     d = os.path.join(out, 'home-new')
     os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new(c))
+    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new_redirect())
     d = os.path.join(out, 'report-phone')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(report_phone(c))
