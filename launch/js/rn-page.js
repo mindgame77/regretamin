@@ -9,6 +9,7 @@
   const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
+  if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) { location.replace('/report-phone/' + location.search); return; }   // a phone gets the card report (step 5)
   let view = null, back = [], extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };

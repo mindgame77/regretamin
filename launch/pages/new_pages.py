@@ -9,8 +9,9 @@ Step 2 adds one page: /report-new/?report=<id>, the new report page, desktop. Wh
 import hashlib, html, json, os, shutil
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHARED = ('js/rn-parts.js', 'rn.css')
-FILES = {'report-new': ('js/rn-report.js', 'js/rn-page.js'), 'home-new': ('js/rn-home.js', 'js/rn-home-page.js')}
+SHARED = ('js/rn-parts.js', 'rn.css', 'rn-phone.css')
+FILES = {'report-new': ('js/rn-report.js', 'js/rn-page.js'), 'home-new': ('js/rn-home.js', 'js/rn-home-page.js'),
+         'report-phone': ('js/rn-report.js', 'js/rn-phone.js', 'js/rn-phone-page.js')}
 
 
 def _v(path):
@@ -56,6 +57,22 @@ def home_new(c):
 {scripts}</body></html>'''
 
 
+def report_phone(c):
+    """/report-phone/?report=<id>: the phone report (step 5, board 4), one card at a time. Private like the others: noindex, no link to it.
+    It reads the same data call as the desktop report (functions/api/report-view.js), so who may open it is decided there."""
+    words = json.load(open(os.path.join(HERE, 'rn-words.json'), encoding='utf-8'))
+    own = json.load(open(os.path.join(HERE, 'rn-phone.json'), encoding='utf-8'))
+    cfg = {k: v for k, v in c.CFG.items() if k in ('url', 'key', 'flv')}
+    cfg['photo'] = '/assets/team/olexi.jpg' if os.path.exists(os.path.join(HERE, 'assets', 'team', 'olexi.jpg')) else None
+    scripts = ''.join(f'<script defer src="/{p}?v={_v(p)}"></script>' for p in ('js/rn-parts.js',) + FILES['report-phone'])
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{html.escape(words['words']['toolbar_title'])}</title>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/rn.css?v={_v('rn.css')}"><link rel="stylesheet" href="/rn-phone.css?v={_v('rn-phone.css')}">
+<script>window.REGRET={_json(cfg)};window.REGRET_ROOT='/'</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script></head>
+<body class="rn rn-phone"><div id="rn-hd"></div><main id="rn-root"></main><div id="rn-ft"></div>
+<script type="application/json" id="rn-words">{_json(words)}</script><script type="application/json" id="rn-phone">{_json({'words': own['words']})}</script>
+{scripts}</body></html>'''
+
+
 def build(c):
     out = c.OUT
     for p in SHARED + tuple(dict.fromkeys(sum(FILES.values(), ()))):
@@ -73,3 +90,6 @@ def build(c):
     d = os.path.join(out, 'home-new')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new(c))
+    d = os.path.join(out, 'report-phone')
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(report_phone(c))

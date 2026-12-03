@@ -1,0 +1,19 @@
+{
+ "words": {
+  "report_label": "Your report",
+  "of_n": "{n} OF {m}",
+  "shown": "{n} of {m} shown",
+  "fit_title": "Investors who fit",
+  "comp_n": "Competitor {n}",
+  "comp_of": "of {m}",
+  "page_n": "Page {n} of {m}",
+  "deck_fix_1": "1 thing to fix",
+  "deck_fix_n": "{n} things to fix",
+  "deck_good_1": "1 thing that works",
+  "deck_good_n": "{n} things that work"
+ },
+ "todo": [
+  "Every line in this file is a placeholder (the phone's own words); the rest are the desktop report's words in rn-words.json, shared.",
+  "report_label, of_n, shown, fit_title, comp_n, comp_of, page_n, deck_fix_*, deck_good_*"
+ ]
+}
