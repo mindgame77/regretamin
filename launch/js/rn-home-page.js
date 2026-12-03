@@ -251,7 +251,11 @@
     document.getElementById('rn-ft').innerHTML = RN.footer(W);
     RN.wireHeader(document);
     if (q.get('signin') === '1' && !ses) { S.kind = 'in'; return showAuth('in'); }
-    if (ses && q.get('resume') === '1') {                 // back from Google or the email link: the held deck goes on to the extra information
+    // Back from Google or the email link: the held deck goes on to the extra information. The sign-in normally returns to /?resume=1; if it
+    // returns to the plain home page instead (the address was not on the sign-in allow-list), a deck dropped in the last 30 minutes still goes on.
+    const back = q.get('resume') === '1';
+    const recent = ses && !back && OPEN ? await hold.get() : null;
+    if (ses && (back || (recent && Date.now() - recent.at < 30 * 60 * 1000))) {
       const held = OPEN ? await hold.get() : null;
       try { history.replaceState(null, '', '/'); } catch (e) {}
       if (!OPEN) { await hold.clear(); return showHome(); }

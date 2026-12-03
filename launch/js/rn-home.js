@@ -51,8 +51,8 @@
     cases: { vb: '560 160 520 260', art: '<path d="M50 150 L140 100 L230 130 L330 70" fill="none" stroke="#10201C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round"/><circle cx="50" cy="150" r="7" fill="#5B93F0"/><circle cx="140" cy="100" r="7" fill="#5B93F0"/><circle cx="230" cy="130" r="7" fill="#5B93F0"/><circle cx="330" cy="70" r="7" fill="#3DDC84"/>' },
   };
   // Where each tile goes (founder, 3 Dec): Deals -> the Money flow map, VC firms -> Top 100, Startups -> Founders, Legal cases -> the general map
-  // (its opening view, Trends). Every link carries ?view=, so it keeps opening the map after the home page becomes the box (step 6).
-  const MAPS = { deals: '/?view=flow', firms: '/?view=top', startups: '/?view=founders', cases: '/?view=hot' };
+  // (its opening view, Trends). The map lives at /map/ since the switch-on.
+  const MAPS = { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' };
   function tiles(stats) {
     return ['deals', 'firms', 'startups', 'cases'].map((k) => {
       const s = stats[k], t = TILES[k];

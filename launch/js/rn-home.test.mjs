@@ -126,8 +126,10 @@ test('switched off: the box takes nothing and says so; the map button stays', ()
   assert.ok(on.includes('id="rh-check"') && on.includes('id="rh-drop"') && !on.includes('rh-off'));
   assert.ok(off.includes('id="rh-off"') && off.includes(W.off_title) && off.includes('href="/map/"'));
   for (const id of ['rh-check', 'rh-drop', 'rh-file', 'rh-link']) assert.ok(!off.includes(`id="${id}"`), id);   // nothing to drop a file on, nothing to press
+});
+
 test('each tile opens its map (founder, 3 Dec)', () => {
-  assert.deepEqual(H.MAPS, { deals: '/?view=flow', firms: '/?view=top', startups: '/?view=founders', cases: '/?view=hot' });
+  assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' });
   const html = H.tiles({ deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } });
-  assert.equal((html.match(/<a class="rh-tile" href="\/\?view=(flow|top|founders|hot)"/g) || []).length, 4);
+  assert.equal((html.match(/<a class="rh-tile" href="\/map\/(\?view=(flow|top|founders))?"/g) || []).length, 4);
 });
