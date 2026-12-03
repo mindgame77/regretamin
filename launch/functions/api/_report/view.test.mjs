@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { onRequestPost } from '../report-view.js';
 import { buildView, exceptionalOf, isTopUniversity, raiseFirms, deckOf } from './view.js';
-import { rangeOf } from './view_rules.js';
+import { rangeKey, choose, valid, show, PHRASES, idOf } from './phrases.js';
+import { PICS } from './phrase_pics.js';
 
 const require = createRequire(import.meta.url);
 const RN = require('../../../js/rn-parts.js');
 const R = require('../../../js/rn-report.js');   // finds RN through require
 const WORDS = JSON.parse(fs.readFileSync(new URL('../../../rn-words.json', import.meta.url)));
-const SCORES = JSON.parse(fs.readFileSync(new URL('../../../rn-scores.json', import.meta.url)));
+const SCORES = null;
 const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
 
 // Invented company, firms, competitors. Nothing here is a real startup, deck or investor.
@@ -28,17 +29,33 @@ const REPORT = (o = {}) => ({
     tried: [{ name: 'OldCo', years: '2016 to 2020', status: 'Shut down', happened: 'Ran out of money.', src: 'https://b.example/x', founders: [{ name: 'A. Person', url: 'https://l.example/a' }] }, { name: 'Weird', status: 'Closed, kind of', happened: 'Unclear.' }],
     rounds: { n: 12, p25: 1e5, p50: 4e5, p75: 9e5, p90: 1.4e6, amounts: [2e4, 3e4, 1e5, 2e5, 4e5, 5e5, 9e5, 1.2e6], months: 24, ask: 2000000, stage: 'Seed', sector: 'Consumer', line: 'x' } },
   job: { kind: 'full', draft: { report: {}, work: {} }, lines: [], fail: null }, ...o });
-const NUMS = { topline: 143, fit: 49, stage: 'Seed', sector: 'Consumer', peers: { rounds: 36, months: 24, known: 30, uni: 12, co: 9, built: 6, unis: ['Alpha University'], cos: ['Beta Corp'] } };
+const NUMS = { topline: 143, fit: 49, stage: 'Series A', sector: 'Consumer', rounds: { n: 12, p25: 1e5, p50: 4e5, p75: 9e5, p90: 1.4e6, amounts: [2e4, 3e4, 1e5, 2e5, 4e5, 5e5, 9e5, 1.2e6], months: 24 }, peers: { rounds: 36, months: 24, known: 30, uni: 12, co: 9, built: 6, unis: ['Alpha University'], cos: ['Beta Corp'] } };
 
-test('score ranges: 0-1 ... 9-10, a boundary belongs to the higher range, 10 to 9-10, no score no range', () => {
-  assert.equal(rangeOf(0), '0-1'); assert.equal(rangeOf(0.99), '0-1'); assert.equal(rangeOf(1), '1-2'); assert.equal(rangeOf(6.4), '6-7'); assert.equal(rangeOf(10), '9-10'); assert.equal(rangeOf(null), null);
+test('score ranges: 6 covers 6.0 to 6.9, exactly 6.9 is its own, exactly 10 is in 9, no score no range', () => {
+  const k = [0, 0.9, 1, 5.99, 6, 6.8, 6.9, 7, 9.9, 10, null, 11, -1].map(rangeKey);
+  assert.deepEqual(k, ['0', '0', '1', '6', '6', '6', '6.9', '7', '9', '9', null, null, null]);
+  assert.equal(rangeKey(6.9000001), '6.9'); assert.equal(rangeKey(6.94), '6.9');   // one decimal
+});
+test('phrases: the founder\'s lists, one random pick of the range, validated against today\'s lists', () => {
+  assert.deepEqual(Object.keys(PHRASES), ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '6.9']);
+  assert.deepEqual(Object.values(PHRASES).map((l) => l.length), [1, 1, 2, 2, 2, 2, 3, 2, 2, 3, 1]);
+  assert.deepEqual(PHRASES['6.9'], ['66, 67, 68, 69 :)']); assert.equal(PHRASES['9'][0], 'WOW!');
+  const pics = { '6b': ['6b-1.jpg', '6b-2.webp'] };
+  const seen = new Set(); for (let i = 0; i < 60; i++) { const c = choose('6', pics); seen.add(c.p); assert.ok(valid(c, '6', pics)); }
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);                                             // every phrase of the range can come up
+  assert.deepEqual(choose('6', pics, () => 0.5), { k: '6', p: 1, q: 1 });                    // phrase 6b has two pictures: one is picked too
+  assert.deepEqual(choose('6', pics, () => 0), { k: '6', p: 0, q: null });                   // a phrase with no picture shows alone
+  assert.deepEqual(show({ k: '6', p: 1, q: 1 }, pics), { text: "Decent. Don't get comfortable.", pic: '/assets/scores/6b-2.webp' });
+  assert.deepEqual(show({ k: '6', p: 0, q: null }, pics), { text: 'Not bad.', pic: null });
+  assert.ok(!valid({ k: '6', p: 3, q: null }, '6', pics) && !valid({ k: '5', p: 0, q: null }, '6', pics) && !valid({ k: '6', p: 1, q: null }, '6', pics) && !valid(null, '6', pics));   // a saved pick that no longer fits is chosen again
+  assert.equal(idOf('6.9', 0), '6.9'); assert.equal(idOf('2', 1), '2b');
 });
 
 test("what's exceptional: two or four, never three, never more than four; a top university is always shown", () => {
   const n = (k, o) => exceptionalOf({ special: Array.from({ length: k }, (_, i) => card(i + 1)) }, o);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map((k) => n(k).cards.length), [0, 1, 2, 2, 4, 4, 4]);
   assert.ok([0, 1, 2, 3, 4, 5, 9].every((k) => n(k).cards.length !== 3));
-  assert.deepEqual([0, 1].map((k) => n(k).short), [true, true]); assert.equal(n(2).short, false);
+  assert.deepEqual([0, 1, 2].map((k) => n(k).short), [true, false, false]);   // one found shows one; none found waits for the founder
   // three found with the third a top university: it is kept, the weakest of the others goes
   const three = { special: [card(1), card(2), card(3, 'University')] };
   const got = exceptionalOf(three).cards; assert.equal(got.length, 2); assert.ok(got.some((c) => c.what === 'Exceptional thing 3' && c.top_university)); assert.equal(got[0].what, 'Exceptional thing 3');
@@ -58,11 +75,20 @@ test('your raise: five firms, the hidden groups never shown, and the count is th
 test('the view holds only what the blocks show: no deck record, no draft, no slides, no heartbeat', () => {
   const v = buildView(ID, REPORT(), NUMS), s = JSON.stringify(v);
   for (const secret of ['THE DECK RECORD', 'SECRET DRAFT', '"record"', '"draft"', '"lines"', '"job"', 'heartbeat']) assert.ok(!s.includes(secret), secret);
-  assert.equal(v.competitors.length, 5); assert.equal(v.tried.length, 2); assert.equal(v.tried[1].status, null);   // a status that is not one of the three is dropped
-  assert.equal(v.result.topline, 143); assert.equal(v.result.fit, 49); assert.equal(v.result.red, 2); assert.equal(v.result.range, '6-7');
+  assert.equal(v.competitors.length, 5); assert.equal(v.tried.length, 1); assert.equal(v.rounds, undefined); assert.equal(v.raise.rounds.stage, 'Series A'); assert.equal(v.raise.rounds.ask, 2000000);
+  assert.equal(v.result.topline, 143); assert.equal(v.result.fit, 49); assert.equal(v.result.red, 2);
   assert.equal(v.facts.ask, 2000000); assert.equal(v.facts.ask_in_deck, true);
   assert.equal(buildView(ID, REPORT({ company: { name: 'X' } }), null).facts.ask_in_deck, false);
   assert.equal(v.peers, undefined); assert.equal(v.raise.peers.uni, 40); assert.equal(buildView(ID, REPORT(), { peers: { known: 3 } }).raise.peers, null);   // under 5 founders known: no block
+});
+
+test('who tried this before: only a company with one of the three statuses AND a source link, never one without both', () => {
+  const t = (o) => ({ name: 'X', happened: 'Something.', years: '2010', ...o });
+  const got = (list) => buildView(ID, REPORT({ research: { tried: list } }), NUMS).tried.map((x) => x.name);
+  assert.deepEqual(got([t({ name: 'A', status: 'Acquired', src: 'https://s.example/a' }), t({ name: 'B', status: 'Shut down' }), t({ name: 'C', src: 'https://s.example/c' }),
+    t({ name: 'D', status: 'Changed direction', src: 'javascript:alert(1)' }), t({ name: 'E', status: 'Closed, kind of', src: 'https://s.example/e' }), t({ name: 'F', status: 'Shut down', src: 'https://s.example/f' })]), ['A', 'F']);
+  assert.equal(got(Array.from({ length: 6 }, (_, i) => t({ name: 'N' + i, status: 'Acquired', src: 'https://s.example/' + i }))).length, 3);   // still at most three
+  assert.ok(html(buildView(ID, REPORT({ research: { tried: [t({ status: 'Shut down' })] } }), NUMS)).includes(W.tried_none));
 });
 
 test('the deck: every slide in order, whole-deck items first, "not in the deck" last', () => {
@@ -73,20 +99,21 @@ test('the deck: every slide in order, whole-deck items first, "not in the deck" 
 
 // ---- the endpoint -------------------------------------------------------------------------------------------------------------
 async function call(o = {}) {
-  const { env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: '1' }, row = { id: ID, status: 'done', result: REPORT() }, paid = true, user = { id: 'u1', email: 'a@invented.test' }, body = { id: ID }, token = 'tok' } = o;
-  const seen = [], orig = globalThis.fetch;
-  globalThis.fetch = async (url) => {
+  const { env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: '1' }, row = { id: ID, status: 'done', result: REPORT() }, paid = true, user = { id: 'u1', email: 'a@invented.test' }, body = { id: ID }, token = 'tok', saveFails = false } = o;
+  const seen = [], saves = [], orig = globalThis.fetch;
+  globalThis.fetch = async (url, opt = {}) => {
     const u = String(url); seen.push(u.replace('https://db.example', ''));
     const ok = (x) => new Response(JSON.stringify(x), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.includes('/auth/v1/user')) return user ? ok(user) : new Response('{}', { status: 401 });
     if (u.includes('/rest/v1/ready_reports')) return ok(row ? [row] : []);
     if (u.includes('/rpc/report_paid')) return ok(paid);
     if (u.includes('/rpc/report_view_numbers')) return ok(NUMS);
+    if (u.includes('/rpc/report_phrase_save')) { saves.push(JSON.parse(opt.body).p_pick); return saveFails ? new Response('{}', { status: 404 }) : ok(row && row.result.job.phrase || JSON.parse(opt.body).p_pick); }
     return new Response('{}', { status: 404 });
   };
   try {
     const res = await onRequestPost({ env, request: new Request('https://x.example/api/report-view', { method: 'POST', headers: { authorization: token ? 'Bearer ' + token : '' }, body: JSON.stringify(body) }) });
-    return { status: res.status, body: await res.json(), seen };
+    return { status: res.status, body: await res.json(), seen, saves };
   } finally { globalThis.fetch = orig; }
 }
 
@@ -105,6 +132,19 @@ test('the endpoint: a report that is not paid as full, or not finished, or not n
     const r = await call(o); assert.equal(r.status, 404); assert.deepEqual(r.body, { error: 'not_found' });
   }
 });
+test('the endpoint: the phrase is chosen once and saved; a saved one is kept; if it cannot be saved the same phrase still comes every time', async () => {
+  const a = await call(); assert.equal(a.saves.length, 1); assert.equal(a.saves[0].k, '6'); assert.ok(a.body.view.result.phrase.text);
+  const saved = { k: '6', p: 2, q: null };
+  const b = await call({ row: { id: ID, status: 'done', result: REPORT({ job: { kind: 'full', phrase: saved } }) } });
+  assert.equal(b.saves.length, 0); assert.equal(b.body.view.result.phrase.text, PHRASES['6'][2]);              // the saved pick shows, nothing is saved again
+  const stale = await call({ row: { id: ID, status: 'done', result: REPORT({ job: { kind: 'full', phrase: { k: '6', p: 9, q: null } } }) } });
+  assert.equal(stale.saves.length, 1);                                                                           // a pick that no longer fits is chosen again
+  const x = await call({ saveFails: true }), y = await call({ saveFails: true });
+  assert.equal(x.body.view.result.phrase.text, y.body.view.result.phrase.text);
+  const exact = await call({ row: { id: ID, status: 'done', result: REPORT({ scores: { deck: 6.9 } }) } });
+  assert.equal(exact.body.view.result.phrase.text, '66, 67, 68, 69 :)');
+  assert.equal((await call({ row: { id: ID, status: 'done', result: REPORT({ scores: {} }) } })).saves.length, 0);   // no score, no phrase to save
+});
 test('the endpoint: a paid report gets the view, read-only (only reads, one write-free path)', async () => {
   const r = await call(); assert.equal(r.status, 200); assert.equal(r.body.view.id, ID); assert.equal(r.body.view.result.fit, 49);
   assert.ok(r.seen.every((u) => !/charge|claim|progress|picks_log/.test(u)));
@@ -112,20 +152,20 @@ test('the endpoint: a paid report gets the view, read-only (only reads, one writ
 
 // ---- the page's blocks ---------------------------------------------------------------------------------------------------------
 const VIEW = buildView(ID, REPORT(), NUMS);
-const html = (v = VIEW, x = {}) => R.render(v, WORDS, SCORES, x);
+const html = (v = VIEW, x = {}) => R.render(v, WORDS, null, x);
 
 test('the page: the six headers are the fixed words, in the plan order, and the blocks come in the plan order', () => {
   const h = html(), at = (s) => h.indexOf(s);
   const six = ["What's exceptional about you", 'Your raise', 'Your deck', 'Competitors', 'Who tried this before', 'Your feedback'];
   six.forEach((s) => assert.ok(at(RN.esc(s)) > 0, s));
-  const order = ['class="rn-result"', 'id="exceptional"', 'class="rn-facts"', 'id="raise"', 'id="deck"', 'id="competitors"', 'id="tried"', 'id="feedback"'].map(at);
+  const order = ['class="rn-result', 'id="exceptional"', 'class="rn-facts"', 'id="raise"', 'id="deck"', 'id="competitors"', 'id="tried"', 'id="feedback"'].map(at);
   assert.deepEqual([...order].sort((a, b) => a - b), order); assert.ok(order.every((n) => n > 0));
 });
-test('the page: a missing picture shows the phrase alone; a phrase not written yet shows the plain sentence', () => {
-  const none = html(); assert.ok(!none.includes('<img class="rn-rpic"')); assert.ok(none.includes('6.4'));
-  const withPhrase = R.render(VIEW, WORDS, { ranges: { '6-7': { phrase: 'Nearly there' } } }, { scorePics: { '6-7': '/assets/scores/6-7.png' } });
-  assert.ok(withPhrase.includes('Nearly there') && withPhrase.includes('<img class="rn-rpic" src="/assets/scores/6-7.png"'));
-  assert.ok(R.render(VIEW, WORDS, { ranges: { '6-7': { phrase: 'Nearly there' } } }, {}).includes('Nearly there') && !R.render(VIEW, WORDS, { ranges: { '6-7': { phrase: 'Nearly there' } } }, {}).includes('rn-rpic'));
+test('the page: a missing picture shows the phrase alone; a missing phrase shows the plain sentence', () => {
+  const v = (ph) => ({ ...VIEW, result: { ...VIEW.result, phrase: ph } });
+  const none = R.render(v(null), WORDS, null, {}); assert.ok(!none.includes('rn-rpic') && none.includes('6.4'));
+  const alone = R.render(v({ text: 'Nearly there', pic: null }), WORDS, null, {}); assert.ok(alone.includes('Nearly there') && !alone.includes('rn-rpic'));
+  const both = R.render(v({ text: 'Nearly there', pic: '/assets/scores/6a-1.gif' }), WORDS, null, {}); assert.ok(both.includes('<img class="rn-rpic" src="/assets/scores/6a-1.gif"'));
 });
 test('the page: top line, investors fit and the see-all button use the numbers given, never the count of all firms', () => {
   const h = html();
@@ -137,18 +177,27 @@ test('the page: facts always show four cards; no ask shows the ask in red with i
   const h = html(buildView(ID, REPORT({ company: { name: 'X' }, read: undefined }), NUMS));
   assert.equal((h.match(/class="rn-fact"/g) || []).length, 4); assert.ok(h.includes('rn-redv')); assert.ok(h.includes(W.ask_missing));
 });
-test("the page: one or no exceptional item shows the founder's words for it (placeholder for now)", () => {
-  assert.ok(html(buildView(ID, REPORT({ special: [card(1)] }), NUMS)).includes(W.exceptional_one));
+test("the page: one found shows one; none found shows the founder's words (placeholder, waiting)", () => {
+  assert.equal((html(buildView(ID, REPORT({ special: [card(1)] }), NUMS)).match(/class="rn-card rn-exc"/g) || []).length, 1);   // one found shows one
   assert.ok(html(buildView(ID, REPORT({ special: [] }), NUMS)).includes(W.exceptional_none));
   assert.equal((html().match(/class="rn-card rn-exc"/g) || []).length, 4);
 });
-test('the deck window: Previous first, Next second; Next forward by one window, Previous back by the same; a tile press is a slide', () => {
-  const h = html(); assert.ok(h.indexOf('id="rn-prev"') < h.indexOf('id="rn-next"'));
-  assert.ok(h.includes('id="rn-prev" disabled'));                                   // at the start there is nothing before
-  const shown = (st) => (R.render(VIEW, WORDS, SCORES, { deck: st }).match(/data-tile="(\d+)"/g) || []).map((x) => Number(x.match(/\d+/)[0]));
-  assert.deepEqual(shown({ sel: 0, start: 0 }), [0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(shown({ sel: 6, start: R.WIN }), [6, 7]);                         // 8 slides: the second window holds the rest
-  assert.ok(R.render(VIEW, WORDS, SCORES, { deck: { sel: 6, start: R.WIN } }).includes('id="rn-next" disabled'));
+test('the deck: the buttons move the comments, not the tiles; one long line in slide order; a tile jumps to its slide', () => {
+  const rep = REPORT({ reds: [1, 2, 3, 4, 5].map((i) => ({ what: 'Red ' + i, where: 'Slide 2' })), yellows: [{ what: 'Amber 3', where: 'Slide 4' }], good: [{ what: 'Good 6', where: 'Slide 6' }] });
+  const v = buildView(ID, rep, NUMS), tiles = v.deck.tiles;
+  const line = R.lineOf(tiles);
+  assert.deepEqual(line.map((e) => (e.empty ? '-' : e.it.what)).slice(0, 8), ['-', 'Red 1', 'Red 2', 'Red 3', 'Red 4', 'Red 5', '-', 'Amber 3']);   // slide 1 has its empty line, then slide 2's five, in slide order
+  assert.ok(line.every((e, i) => i === 0 || e.tile >= line[i - 1].tile));
+  const panel = (st) => { const h = R.render(v, WORDS, null, { deck: st }); return { h, items: [...(h.match(/<li class="rn-it[^>]*>.*?<\/li>/g) || [])].map((x) => x.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')) }; };
+  const first = panel({ off: 0 }), second = panel({ off: R.BATCH });
+  assert.equal(first.items.length, R.BATCH); assert.ok(first.h.includes('id="rn-prev" disabled') && !first.h.includes('id="rn-next" disabled'));
+  assert.ok(first.items[1].includes('Red 1') && second.items[0].includes('Red 3'));                       // Next moved the comments on by one batch
+  const allTiles = (h) => (h.match(/data-tile="(\d+)"/g) || []).length; assert.equal(allTiles(first.h), tiles.length); assert.equal(allTiles(second.h), tiles.length);   // the tiles never change
+  assert.ok(second.h.indexOf('id="rn-prev"') < second.h.indexOf('id="rn-next"'));
+  const jump = panel({ off: R.firstOf(line, tiles.findIndex((t) => t.key === 's4')) });
+  assert.ok(jump.items[0].includes('Slide 4') && jump.items[0].includes('Amber 3'));                      // pressing tile 4 puts slide 4's comments first
+  const end = panel({ off: line.length - 1 }); assert.ok(end.h.includes('id="rn-next" disabled'));
+  assert.ok(R.firstOf(line, tiles.findIndex((t) => t.key === 's7')) > R.firstOf(line, tiles.findIndex((t) => t.key === 's6')));   // a slide with nothing to fix still has a place to jump to
 });
 test('links that leave the site say so; links inside carry no mark', () => {
   const out = RN.link('https://other.example/a', 'Source', W), inside = RN.link('/investors/', 'Investors', W);
@@ -175,5 +224,4 @@ test('the words file: the six fixed headers, a todo list, and every key the page
   assert.equal(WORDS.fixed.exceptional, "What's exceptional about you"); assert.equal(WORDS.fixed.tried, 'Who tried this before');
   const used = new Set(); for (const f of ['rn-report.js', 'rn-parts.js', 'rn-page.js']) for (const m of fs.readFileSync(new URL('../../../js/' + f, import.meta.url), 'utf8').matchAll(/\b(?:W|Ww|words)\.([a-z_]+)\b/g)) used.add(m[1]);
   const missing = [...used].filter((k) => !(k in W) && !['fixed', 'words', 'source', 'external', 'json'].includes(k)); assert.deepEqual(missing, []);
-  assert.deepEqual(Object.keys(SCORES.ranges), ['0-1', '1-2', '2-3', '3-4', '4-5', '5-6', '6-7', '7-8', '8-9', '9-10']);
 });

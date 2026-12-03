@@ -15,6 +15,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIGS = os.path.join(ROOT, 'supabase', 'migrations')
 GATE = os.path.join(MIGS, '20261203010000_investors_gate_full.sql')
 NUMBERS = os.path.join(MIGS, '20261203010100_report_view_numbers.sql')
+STAGE = os.path.join(MIGS, '20261203020000_report_view_numbers_stage.sql')
+PHRASE = os.path.join(MIGS, '20261203020100_report_phrase_pick.sql')
 ONE = os.path.join(MIGS, '20261203000000_report_one_credits.sql')
 CREDITS = ['20261127013452_ready_credits.sql', '20261129024923_ready_research_price_15.sql']
 PICKER = ['20261129030512_ready_firm_picker_v3.sql', '20261129051108_ready_firm_picker_followup.sql', '20261129052720_ready_firm_picker_recheck.sql',
@@ -23,7 +25,7 @@ MI = ['20261130180000_my_investors_engine.sql', '20261130200000_my_investors_tab
       '20261130210100_my_investors_forget.sql', '20261130220000_my_investors_save.sql', '20261201040000_my_investors_lines_read_only_fix.sql',
       '20261201070000_my_investors_live_fixes.sql']
 DSN = os.environ.get('PICKER_PG_DSN', '').strip()
-OWNER, OTHER, R_RESEARCH, R_FULL, R_NONE = (str(uuid.uuid4()) for _ in range(5))
+OWNER, OTHER, R_RESEARCH, R_FULL, R_NONE, R_A, R_C, R_X = (str(uuid.uuid4()) for _ in range(8))
 NAMES = {}
 
 EXTRA = """
@@ -41,7 +43,8 @@ MAP_STUB = """
 create or replace function public.v2_map_summary(p_from date default '2021-01-01', p_to date default null, p_stages text[] default null, p_sectors text[] default null)
 returns jsonb language sql stable as $$
   select jsonb_build_object('totals', jsonb_build_object('world', jsonb_build_object('deals', 70,
-    'firms', case when p_stages = array['Pre-seed'] and p_sectors = array['Fintech'] and p_from <= current_date - 1800 then 7 else 99 end))) $$;
+    'firms', case when p_sectors = array['Fintech'] and p_from <= current_date - 1800 then
+      case p_stages[1] when 'Pre-seed' then 7 when 'Series A' then 11 when 'Series C+' then 13 when 'Seed' then 5 else 99 end else 99 end))) $$;
 """
 
 
@@ -63,6 +66,10 @@ insert into v2_funds (firm_id, closed_on) values (102, current_date-100);
 -- rounds for the ask chart and the founders block: 12 Pre-seed rounds in the last 24 months, every amount, small ones too
 insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency, event_id)
   select 101, i, 'Pre-seed', current_date - (i * 10), case when i <= 3 then 20000 else i * 100000 end, 'USD', 5000 + i from generate_series(6, 17) i;
+insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency, event_id)
+  select 101, i, 'Series A', current_date - (i * 5), i * 1000000, 'USD', 7000 + i from generate_series(18, 22) i;
+insert into v2_deals (firm_id, startup_id, round, deal_date, round_amount, amount_currency, event_id) values
+  (101, 23, 'Series C', current_date - 30, 40000000, 'USD', 8001), (101, 24, 'Series D', current_date - 40, 80000000, 'USD', 8002), (101, 25, 'Series B', current_date - 40, 9000000, 'USD', 8003);
 -- founders: startups 6..17 are the rounds' companies; 3 of them have a founder at a known university, 2 a known company, 1 built before
 insert into v2_founder_org_aliases (value_norm, kind, name) values ('alpha uni', 'uni', 'Alpha University'), ('beta corp', 'co', 'Beta Corp');
 insert into v2_founder_facts (founder_id, startup_id, fact, value) select i, i, 'role', 'founder' from generate_series(6, 17) i;
@@ -94,8 +101,8 @@ def db():
     conn.execute(FIXTURE)
     conn.execute(MAP_STUB)
     bal = conn.execute("insert into check_balances (user_id) values (%s) returning id", (OWNER,)).fetchone()[0]
-    for rid, kinds, nm in ((R_RESEARCH, ('report', 'research'), 'Research Co'), (R_FULL, ('full',), 'Full Co'), (R_NONE, (), 'None Co')):
-        conn.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (rid, OWNER, 'done', json.dumps(_report(name=nm))))
+    for rid, kinds, nm in ((R_RESEARCH, ('report', 'research'), 'Research Co'), (R_FULL, ('full',), 'Full Co'), (R_NONE, (), 'None Co'), (R_A, ('full',), 'A Co'), (R_C, ('full',), 'C Co'), (R_X, ('full',), 'X Co')):
+        conn.execute('insert into ready_reports (id, user_id, status, result) values (%s,%s,%s,%s::jsonb)', (rid, OWNER, 'done', json.dumps(_report(name=nm, stage={R_A: 'Series A', R_C: 'Series C', R_X: 'Mystery round'}.get(rid, 'Pre-seed')))))
         for k in kinds:
             conn.execute('insert into credit_log (balance_id, report_id, kind, amount) values (%s,%s,%s,%s)', (bal, rid, k, -25))
     yield conn
@@ -114,7 +121,7 @@ def test_the_javascript_half_passes():
 
 
 def test_the_two_files_are_additive_and_the_gate_touches_only_its_three_functions():
-    for f in (GATE, NUMBERS):
+    for f in (GATE, NUMBERS, STAGE):
         s = open(f).read().lower()
         for bad in ('drop table', 'drop function', 'alter table', 'delete from', 'truncate', 'insert into', 'update public.'):
             assert bad not in s, (f, bad)
@@ -146,7 +153,8 @@ def test_the_gate_opens_for_full_as_well_as_research(db):
 
 def test_the_numbers(db):
     db.execute(open(NUMBERS).read())
-    db.execute(open(NUMBERS).read())                                             # applying twice is harmless
+    db.execute(open(STAGE).read())
+    db.execute(open(STAGE).read())                                               # applying twice is harmless
     as_user(db, '')
     assert db.execute('select report_view_numbers(%s)', (R_FULL,)).fetchone()[0] is None          # signed out
     as_user(db, OTHER)
@@ -163,6 +171,57 @@ def test_the_numbers(db):
     assert p['months'] == 24 and p['rounds'] == 12                                               # all 12 rounds, the small 20K ones too: no amount threshold
     assert p['known'] == 12 and p['uni'] == 3 and p['co'] == 2 and p['built'] == 1
     assert p['unis'] == ['Alpha University'] and p['cos'] == ['Beta Corp']
+    rd = n['rounds']                                                                              # the ask chart's rounds: the same 12, from the same query
+    assert rd['n'] == p['rounds'] == 12 and rd['months'] == 24 and len(rd['amounts']) == 12 and rd['amounts'][0] == 600000 and rd['amounts'] == sorted(rd['amounts'])
+
+
+def test_the_decks_real_stage_is_used(db):
+    as_user(db, OWNER)
+    a = db.execute('select report_view_numbers(%s)', (R_A,)).fetchone()[0]
+    assert a['stage'] == 'Series A' and a['topline'] == 11                                        # the map's function was asked for Series A, not Seed
+    assert a['rounds']['n'] == 5 and a['rounds']['months'] == 60 and a['rounds']['amounts'] == [18e6, 19e6, 20e6, 21e6, 22e6]     # only Series A rounds, no Seed or Series B
+    c = db.execute('select report_view_numbers(%s)', (R_C,)).fetchone()[0]
+    assert c['stage'] == 'Series C+' and c['topline'] == 13 and c['rounds']['n'] == 2             # Series C and D rounds together, as the map folds them
+    x = db.execute('select report_view_numbers(%s)', (R_X,)).fetchone()[0]
+    assert x['stage'] is None and x['topline'] is None and x['rounds'] is None and x['peers'] is None   # a stage the map cannot take: nothing guessed
+    assert db.execute('select report_view_numbers(%s)', (R_FULL,)).fetchone()[0]['stage'] == 'Pre-seed'
+
+
+def test_the_phrase_is_saved_once_and_first_wins(db):
+    db.execute(open(PHRASE).read())
+    db.execute(open(PHRASE).read())                                                               # applying twice is harmless
+    pick = json.dumps({'k': '6', 'p': 1, 'q': None})
+    as_user(db, '')
+    assert db.execute('select report_phrase_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0] is None
+    as_user(db, OTHER)
+    assert db.execute('select report_phrase_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0] is None   # not your report
+    as_user(db, OWNER)
+    assert db.execute('select report_phrase_save(%s, %s::jsonb)', (R_NONE, pick)).fetchone()[0] is None   # not paid as full
+    assert db.execute("select report_phrase_save(%s, '{\"k\":\"6\"}'::jsonb)", (R_FULL,)).fetchone()[0] is None   # not a pick
+    assert db.execute('select report_phrase_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0] == {'k': '6', 'p': 1, 'q': None}
+    again = json.dumps({'k': '6', 'p': 2, 'q': 0})
+    assert db.execute('select report_phrase_save(%s, %s::jsonb)', (R_FULL, again)).fetchone()[0] == {'k': '6', 'p': 1, 'q': None}   # the first pick stays
+    r = db.execute('select result from ready_reports where id = %s', (R_FULL,)).fetchone()[0]
+    assert r['job']['kind'] == 'full' and r['company']['name'] == 'Full Co'                       # nothing else in the report changed
+
+
+def test_the_picture_list_matches_the_folder():
+    out = subprocess.run(['node', '--input-type=module', '-e', "import {PICS} from './launch/functions/api/_report/phrase_pics.js'; import {PHRASES, idOf} from './launch/functions/api/_report/phrases.js'; console.log(JSON.stringify({PICS, ids: Object.entries(PHRASES).flatMap(([k, l]) => l.map((_, i) => idOf(k, i)))}))"], capture_output=True, text=True, cwd=ROOT)
+    assert out.returncode == 0, out.stderr
+    d = json.loads(out.stdout); folder = os.path.join(ROOT, 'launch', 'assets', 'scores')
+    listed = [f for fs in d['PICS'].values() for f in fs]
+    assert set(d['PICS']) <= set(d['ids'])                                                        # a picture belongs to a phrase that exists
+    for f in listed:
+        assert re.search(r'\.(jpg|png|webp|gif)$', f), f
+        assert os.path.exists(os.path.join(folder, f)), f
+    assert {f for f in os.listdir(folder) if f != 'README.md'} == set(listed)                     # every picture in the folder is listed
+
+
+def test_the_phrase_file_is_small_and_additive():
+    s = open(PHRASE).read().lower()
+    for bad in ('drop table', 'drop function', 'alter table', 'delete from', 'truncate', 'insert into'):
+        assert bad not in s, bad
+    assert "'{job,phrase}'" in s and 'is null' in s
 
 
 def test_the_window_widens_to_sixty_months_when_twenty_four_hold_fewer_than_ten(db):

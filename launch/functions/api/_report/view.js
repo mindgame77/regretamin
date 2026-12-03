@@ -1,7 +1,7 @@
 // What the new report page is given (POST /api/report-view): exactly the blocks of the page, in the page's own shape.
 // A pure function of the saved report and the numbers the database added. It copies out only what a block shows, so anything a
 // block does not show (the deck record, the firm groups the page hides, a draft, a heartbeat) cannot reach the page.
-import { rangeOf, RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH } from './view_rules.js';
+import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH } from './view_rules.js';
 
 const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
 const text = (x, n) => String(x == null ? '' : x).trim().slice(0, n || 400);
@@ -16,7 +16,7 @@ export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUS
   return !!trust && /universit/i.test(String(it && it.kind || ''));
 }
 // Two or four cards, never three, never more than four. With three found, the strongest two. A top university is always shown:
-// it goes first and is never the one dropped. With one or none the page gets `short` and the founder's words for it (not here).
+// it goes first and is never the one dropped. One found shows one. None found: `short`, and the founder's words for it (not here).
 // Reports hold no score per card today (every card reads 12/10 on the old page), so "strongest" is the order the reading gave.
 export function exceptionalOf(report, opt = {}) {
   const all = list(report && report.special).filter((s) => s && text(s.what));
@@ -26,7 +26,7 @@ export function exceptionalOf(report, opt = {}) {
   const show = found >= 4 ? 4 : found === 3 ? 2 : found;
   const cards = ordered.slice(0, Math.min(show, EXCEPTIONAL.max)).map((s) => ({
     kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: pinned.includes(s) }));
-  return { found, cards, short: cards.length < 2 };
+  return { found, cards, short: cards.length === 0 };   // one found shows one; none found: the founder's words (waiting)
 }
 
 // ---- Your raise: five firms --------------------------------------------------------------------------------------------------
@@ -69,27 +69,30 @@ function competitorsOf(research) {
     news: list(c.news).slice(0, 2).map((n) => ({ text: text(str(n), 220), src: https(n && n.src) })).filter((n) => n.text),
     backers: { ours: !!(c.backers && c.backers.ours), list: list(c.backers && c.backers.list).slice(0, 6).map((b) => ({ name: text(b && b.name, 80), slug: text(b && b.slug, 80) || null })).filter((b) => b.name) } }));
 }
+// A company is drawn only when we know what happened to it (one of the three statuses) AND hold a source link. Never one without both.
+const STATUSES = ['Acquired', 'Changed direction', 'Shut down'];
 function triedOf(research) {
-  return list(research && research.tried).slice(0, 3).map((t) => ({
-    name: text(t.name, 80), years: text(t.years, 30) || null, status: ['Acquired', 'Changed direction', 'Shut down'].includes(t.status) ? t.status : null,
+  return list(research && research.tried).filter((t) => t && STATUSES.includes(t.status) && https(t.src) && text(t.name)).slice(0, 3).map((t) => ({
+    name: text(t.name, 80), years: text(t.years, 30) || null, status: t.status,
     happened: text(t.happened, 300), src: https(t.src), founders: list(t.founders).slice(0, 3).map((f) => ({ name: text(f && f.name, 80), url: https(f && f.url) })) }));
 }
 
 // ---- The page --------------------------------------------------------------------------------------------------------------
-export function buildView(id, report, numbers) {
+export function buildView(id, report, numbers, phrase) {
   const r = report || {}, co = r.company || {}, rs = r.research || {}, nb = numbers || {};
   const score = num(r.scores && r.scores.deck);
   const peers = nb.peers && num(nb.peers.known) >= 5 ? {
     rounds: num(nb.peers.rounds), months: num(nb.peers.months), known: num(nb.peers.known),
     uni: Math.round(100 * (num(nb.peers.uni) || 0) / nb.peers.known), co: Math.round(100 * (num(nb.peers.co) || 0) / nb.peers.known), built: Math.round(100 * (num(nb.peers.built) || 0) / nb.peers.known),
     unis: list(nb.peers.unis).slice(0, 3).map((x) => text(x, 80)), cos: list(nb.peers.cos).slice(0, 3).map((x) => text(x, 80)) } : null;
-  const rounds = rs.rounds ? { n: num(rs.rounds.n), p25: num(rs.rounds.p25), p50: num(rs.rounds.p50), p75: num(rs.rounds.p75), p90: num(rs.rounds.p90),
-    amounts: list(rs.rounds.amounts).map(num).filter((x) => x != null).slice(0, 400), months: num(rs.rounds.months) || 24,
-    ask: num(rs.rounds.ask), stage: text(rs.rounds.stage, 20), sector: text(rs.rounds.sector, 60) || null, line: text(rs.rounds.line, 300) || null } : null;
+  // The ask chart's rounds come from the database for the deck's real stage, the same rounds as the founders block (report_view_numbers).
+  const nr = nb.rounds, rounds = nr ? { n: num(nr.n), p25: num(nr.p25), p50: num(nr.p50), p75: num(nr.p75), p90: num(nr.p90),
+    amounts: list(nr.amounts).map(num).filter((x) => x != null).slice(0, 400), months: num(nr.months) || 24,
+    ask: num(co.ask_usd), stage: text(nb.stage, 20), sector: text(nb.sector || co.sector, 60) || null } : null;
   const ask = num(co.ask_usd);
   return {
     v: 1, id,
-    result: { score, range: rangeOf(score), topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage || rs.stage || co.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
+    result: { score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
     exceptional: exceptionalOf(r),
     facts: { stage: text(rs.stage || co.stage, 30) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },

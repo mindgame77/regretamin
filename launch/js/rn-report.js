@@ -14,13 +14,13 @@
   // ---- result ---------------------------------------------------------------------------------------------------------------
   // The phrase of the score's range and its picture. A range with no phrase yet shows the plain sentence; a missing picture shows
   // the phrase alone (no empty frame).
-  function result(v, W, S, pics) {
-    const r = v.result, range = r.range && S && S.ranges && S.ranges[r.range] || {};
-    const phrase = range.phrase || (r.score != null ? fill(W.score_fallback, { n: Math.round(r.score * 10) / 10 }) : '');
-    const pic = r.range && pics && pics[r.range] ? `<img class="rn-rpic" src="${esc(pics[r.range])}" alt="" width="300" height="300">` : '';
+  function result(v, W) {
+    const r = v.result, ph = r.phrase;
+    const phrase = ph && ph.text ? ph.text : (r.score != null ? fill(W.score_fallback, { n: Math.round(r.score * 10) / 10 }) : '');
+    const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : '';
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const tile = (cls, n, label) => `<div class="rn-tile ${cls}"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
-    return `<section class="rn-result" aria-label="Result">${pic}<div class="rn-rbody"><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}`
+    return `<section class="rn-result${pic ? '' : ' rn-nopic'}" aria-label="Result">${pic}<div class="rn-rbody"><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}`
       + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score)}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
   }
 
@@ -28,7 +28,7 @@
   function exceptional(v, W) {
     const e = v.exceptional;
     const card = (c) => `<div class="rn-card rn-exc"><span class="rn-pill">${esc(c.kind || '')}</span><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
-    const short = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : e.short ? `<p class="rn-small">${esc(W.exceptional_one)}</p>` : '';
+    const short = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
     return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}"><h2 class="rn-bt">${esc(W.fixed.exceptional)}</h2><div class="rn-cards">${e.cards.map(card).join('')}</div>${short}</section>`;
   }
 
@@ -62,20 +62,32 @@
     return `<div class="rn-block rn-cream">${table}</div><h3 class="rn-bt2">${esc(W.ask_title)}</h3><div class="rn-whitebox">${askChart(r.rounds, W)}</div><h3 class="rn-bt2">${esc(W.peers_title)}</h3>${peers(r.peers, W)}`;
   }
 
-  // ---- Your deck: a window over one long line of feedback -----------------------------------------------------------------------
-  const WIN = 6;   // tiles in the window
+  // ---- Your deck: every slide's comments are one long line, in slide order, and the window shows a batch of it. The buttons move the
+  // comments (Next on by one batch, Previous back by the same); a slide's tile jumps the comments to that slide. A slide with nothing to
+  // fix has one line of its own, so every tile has somewhere to jump to.
+  const BATCH = 3;   // comments in the window
   const tileName = (t, W) => (t.n ? String(t.n) : t.key === 'whole' ? W.deck_whole : W.not_in_deck);
+  function lineOf(tiles) {
+    const out = [];
+    tiles.forEach((t, ti) => {
+      const before = out.length;
+      [['red', t.red], ['amber', t.amber], ['good', t.good]].forEach(([kind, items]) => items.forEach((it) => out.push({ tile: ti, kind, it })));
+      if (out.length === before) out.push({ tile: ti, empty: true });
+    });
+    return out;
+  }
+  const firstOf = (line, ti) => Math.max(0, line.findIndex((e) => e.tile === ti));
   function deck(v, W, st, pics) {
     const tiles = v.deck.tiles; if (!tiles.length) return '';
-    const sel = Math.min(Math.max(0, st.sel), tiles.length - 1), start = Math.min(Math.max(0, st.start), Math.floor((tiles.length - 1) / WIN) * WIN);   // whole windows only, so Previous goes back by exactly what Next went forward
+    const line = lineOf(tiles), off = Math.min(Math.max(0, st.off || 0), line.length - 1), win = line.slice(off, off + BATCH), on = win[0].tile;
     const worst = (t) => (t.red.length ? 'r' : t.amber.length ? 'a' : t.good.length ? 'g' : 'n');
-    const shown = tiles.slice(start, start + WIN).map((t, i) => { const k = start + i;
-      return `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${k === sel}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span></span><span class="rn-cnt">${t.red.length ? `<i class="rn-c-r">${t.red.length}</i>` : ''}${t.amber.length ? `<i class="rn-c-a">${t.amber.length}</i>` : ''}${t.good.length ? `<i class="rn-c-g">${t.good.length}</i>` : ''}</span></button>`; }).join('');
-    const t = tiles[sel], item = (it, kind) => `<li class="rn-it rn-it-${kind}"><b>${esc(it.what)}</b>${it.fix ? `<p>${esc(it.fix)}</p>` : ''}${it.why ? `<p class="rn-small">${esc(it.why)}</p>` : ''}${it.where && !t.n ? `<span class="rn-slidepill">${esc(it.where)}</span>` : ''}</li>`;
-    const all = [].concat(t.red.map((i) => item(i, 'red')), t.amber.map((i) => item(i, 'amber')), t.good.map((i) => item(i, 'good')));
-    return `<div class="rn-block rn-blue"><div class="rn-strip"><div class="rn-win" id="rn-win">${shown}</div></div>`
-      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: start === 0 })}${button(W.deck_next, { id: 'rn-next', disabled: start + WIN >= tiles.length })}</div>`
-      + `<div class="rn-panel" id="rn-panel">${all.length ? `<ul>${all.join('')}</ul>` : `<p class="rn-small">${esc(W.deck_empty)}</p>`}</div></div>`;
+    const strip = tiles.map((t, k) => `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${win.some((e) => e.tile === k)}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span></span><span class="rn-cnt">${t.red.length ? `<i class="rn-c-r">${t.red.length}</i>` : ''}${t.amber.length ? `<i class="rn-c-a">${t.amber.length}</i>` : ''}${t.good.length ? `<i class="rn-c-g">${t.good.length}</i>` : ''}</span></button>`).join('');
+    const entry = (e) => { const t = tiles[e.tile], slide = `<span class="rn-slidepill">${esc(t.n ? fill(W.slide_pill, { n: t.n }) : tileName(t, W))}</span>`;
+      if (e.empty) return `<li class="rn-it rn-it-empty">${slide}<p class="rn-small">${esc(W.deck_empty)}</p></li>`;
+      const it = e.it; return `<li class="rn-it rn-it-${e.kind}">${slide}<b>${esc(it.what)}</b>${it.fix ? `<p>${esc(it.fix)}</p>` : ''}${it.why ? `<p class="rn-small">${esc(it.why)}</p>` : ''}</li>`; };
+    return `<div class="rn-block rn-blue"><div class="rn-strip"><div class="rn-win" id="rn-win">${strip}</div></div>`
+      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: off === 0 })}${button(W.deck_next, { id: 'rn-next', disabled: off + BATCH >= line.length })}</div>`
+      + `<div class="rn-panel" id="rn-panel" data-off="${off}" data-slide="${on}"><ul>${win.map(entry).join('')}</ul></div></div>`;
   }
 
   // ---- Competitors, who tried -----------------------------------------------------------------------------------------------
@@ -94,11 +106,11 @@
   }
 
   // ---- the page -------------------------------------------------------------------------------------------------------------
-  function render(v, W, S, x) {
-    x = x || {}; const st = x.deck || { sel: 0, start: 0 };
+  function render(v, W, S, x) {   // S is kept for the callers' sake and is not used: the phrases come with the view
+    x = x || {}; const st = x.deck || { off: 0 };
     const Ww = Object.assign({}, W.words, { fixed: W.fixed });
     const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}</span></div>`;
-    return `${toolbar}<div class="rn-body">${result(v, Ww, S, x.scorePics)}${exceptional(v, Ww)}${facts(v, Ww)}`
+    return `${toolbar}<div class="rn-body">${result(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
       + section(1, 'raise', Ww, raise(v, Ww, x.logos)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics)) 
       + section(3, 'competitors', Ww, competitors(v, Ww) + `<h3 class="rn-bt2" id="tried">${esc(Ww.fixed.tried)}</h3>` + tried(v, Ww))
       + section(4, 'feedback', Ww, `${founderQuote(Ww)}<form class="rn-fb" id="rn-fb"><textarea id="rn-fbt" rows="4" maxlength="4000" placeholder="${esc(Ww.feedback_prompt)}" aria-label="${esc(Ww.feedback_prompt)}"></textarea>${button(Ww.feedback_send, { kind: 'dark', id: 'rn-fbs' })}<p class="rn-small" id="rn-fbm" aria-live="polite"></p></form>`) + '</div>';
@@ -124,6 +136,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, blocksOf, aiText, pdfDoc, WIN };
+  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);
