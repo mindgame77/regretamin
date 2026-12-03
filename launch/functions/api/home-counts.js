@@ -23,7 +23,7 @@ const json = (o, status, cache) => new Response(JSON.stringify(o), { status, hea
 export async function onRequestGet(ctx) {
   const env = ctx.env || {}, SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-  const key = new Request(new URL('/api/home-counts', ctx.request.url).toString(), { method: 'GET' });
+  const key = new Request(new URL('/api/home-counts?k=2', ctx.request.url).toString(), { method: 'GET' });   // k: raise it when a number's meaning changes, so the kept answer is dropped
   if (cache) { const hit = await cache.match(key); if (hit) return hit; }
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503, 'no-store');
   let data = null;
