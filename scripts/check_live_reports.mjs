@@ -56,11 +56,16 @@ try {
     const r = await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 45000 });
     if (!r || r.status() !== 200) throw new Error('home status ' + (r && r.status()));
   });
-  // The home page is the map since 2026-11-23 (the search box moved to the Investors list and the firm pages).
-  try { await page.waitForFunction(() => document.querySelectorAll('#vm-stage [data-i]').length > 0, null, { timeout: 20000 }); ok('home: map drawn, ' + (await page.locator('#vm-stage [data-i]').count()) + ' places'); }
-  catch (_) { fail('home: the map never drew its places'); }
-  try { await page.waitForFunction(() => /\d/.test((document.querySelector('#left') || {}).textContent || ''), null, { timeout: 20000 }); ok('home: check counter "' + (await page.textContent('#left')).trim() + '"'); }
-  catch (_) { fail('home: check counter never loaded'); }
+  // The home page is the deck box since the switch-on (3 Dec 2026); the map lives at /map/.
+  try { await page.waitForSelector('#rh-check', { timeout: 20000 }); ok('home: the deck box is drawn'); }
+  catch (_) { fail('home: the deck box never drew' + ((await page.locator('#rh-off').count()) ? ' (the page says reports are paused)' : '')); }
+  try { await page.waitForFunction(() => document.querySelectorAll('.rh-num b').length === 4, null, { timeout: 20000 }); ok('home: four tiles with numbers (' + (await page.locator('.rh-num b').allTextContents()).join(' / ') + ')'); }
+  catch (_) { fail('home: the four tiles did not all get a number (' + (await page.locator('.rh-num b').allTextContents()).join(' / ') + ')'); }
+  // A shared map link still opens the map, with its view kept.
+  { await page.goto(BASE + '?view=flow', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    if (!/\/map\/\?view=flow/.test(page.url())) fail('shared map link /?view=flow ended at ' + page.url()); else ok('shared map link opens ' + page.url());
+    try { await page.waitForFunction(() => document.querySelectorAll('#vm-stage [data-i]').length > 0, null, { timeout: 20000 }); ok('map: drawn, ' + (await page.locator('#vm-stage [data-i]').count()) + ' places'); }
+    catch (_) { fail('map: the map never drew its places'); } }
 
   // firm_page.open follows app_settings.lock_enabled. Assert the matching view.
   const REAL = ['state', 'count', 'searched_at', 'items', 'itemized'];
@@ -125,7 +130,7 @@ try {
   // How we check
   { const r = await page.goto(BASE + 'how-we-check/', { waitUntil: 'domcontentloaded', timeout: 45000 });
     if (!r || r.status() !== 200) fail('how-we-check: status ' + (r && r.status()));
-    else if (!(await page.locator('nav a.on[href$="how-we-check/"]').count())) fail('how-we-check: nav link not active'); else ok('how-we-check: page and active nav link'); }
+    else if (!(await page.locator('header.rn-head a[href$="how-we-check/"]').count())) fail('how-we-check: the shared header is missing'); else ok('how-we-check: page and the shared header'); }
 
   // Full pages follow the same switch. The firm name stays public either way.
   for (const slug of FIRMS) {

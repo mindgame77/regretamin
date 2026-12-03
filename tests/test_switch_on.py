@@ -154,3 +154,10 @@ def test_the_report_is_open_unless_the_variable_says_off():
     job = open(os.path.join(ROOT, 'launch', 'functions', 'api', '_report', 'job.js'), encoding='utf-8').read()
     assert "if (v === '0' || v === 'off') return { on: false };" in job
     assert "if (!v || v === '1' || v === 'on') return { on: true, everyone: true };" in job
+
+
+def test_the_old_pages_script_never_needs_the_removed_header_parts():
+    # 3 Dec: `$('#left').textContent = ...` threw on every old page once the credits counter left the header, so the account never painted.
+    app = open(os.path.join(ROOT, 'launch', 'js', 'app.js'), encoding='utf-8').read()
+    for gone in ("$('#left').", "$('#av').", "$('#ddem').", "$('#ddplan').", "$('#ddleft')."):
+        assert gone not in app, gone
