@@ -14,6 +14,7 @@
   let view = null, list = [], at = 0, draft = '';
 
   const say = (text) => { root.innerHTML = `<p class="rp-state" role="status">${RN.esc(text)}</p>`; };
+  const wait = (text) => { root.innerHTML = `<div class="rn-wait" role="status" aria-live="polite"><p class="rp-state"><i class="rn-ring" aria-hidden="true"></i>${RN.esc(text)}</p><div class="rh-bar" aria-hidden="true"></div></div>`; };   // the wait moves, as on the computer
   const fromHash = () => { const n = parseInt((location.hash.match(/^#card-(\d+)$/) || [])[1], 10); return Number.isFinite(n) ? n - 1 : 0; };
   const show = (n, push) => {
     at = Math.min(Math.max(0, n), list.length - 1);
@@ -63,7 +64,7 @@
     const { data } = await sb.auth.getSession(); const ses = data && data.session;
     head.innerHTML = RN.header(W, { signed: !!ses });
     if (!ses) return say(W.signed_out);
-    say(W.loading);
+    wait(W.loading);
     const q = await fetch('/api/report-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ id }) }).catch(() => null);
     if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // the same words for a switch that is off, a report that is not paid, one that is not yours
     view = (await q.json()).view;

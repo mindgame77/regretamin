@@ -258,7 +258,9 @@ html.rn-lock{overflow:hidden}
 @keyframes rh-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.55)}}
 @keyframes rh-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 @keyframes rh-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){.rh-bar::before{animation:none;left:0;width:100%;opacity:.5}.rh-m.rh-now::after,.rh-m.rh-now i,.rh-m.rh-done{animation:none}.rh-s.rh-now>span:last-child::after{animation:none;content:"..."}}
+/* opening a report: a ring beside the words and the sliding bar under them */
+.rn-wait{max-width:1040px;margin:80px auto;padding:0 24px}.rn-wait .rn-state,.rn-wait .rp-state{max-width:none;margin:0;padding:0}.rn-wait .rh-bar{max-width:320px;margin:16px 0 0}.rn-ring{display:inline-block;width:18px;height:18px;margin-right:12px;vertical-align:-3px;border-radius:50%;border:2.5px solid #DDE6E2;border-top-color:#F0861E;animation:rh-spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.rn-ring{animation:none}.rh-bar::before{animation:none;left:0;width:100%;opacity:.5}.rh-m.rh-now::after,.rh-m.rh-now i,.rh-m.rh-done{animation:none}.rh-s.rh-now>span:last-child::after{animation:none;content:"..."}}
 
 /* what our own search found about an exceptional thing (a founder's earlier company) */
 .rn-found{margin:10px 0 0;font-size:15px;line-height:1.45;color:#44544F}.rn-found b{color:#10201C;font-weight:600}.rn-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}

@@ -39,10 +39,20 @@ export async function onRequestPost(ctx) {
   if ((await rpc('report_paid', { p_report: id })) !== true) return json({ error: 'not_found' }, 404);
   // The five firms are the My investors list itself and its "They want / You have" lines (the same functions the Investors page calls).
   // mi_list is the full list, so only the first rows of it are passed on, never the whole list. Null: the rows show their empty state.
-  const miList = await rpc('mi_list', { p_report: id });
-  const top = ((miList && miList.firms) || []).filter((f) => f && (f.light === 'gold' || f.light === 'green')).slice(0, 5).map((f) => f.slug);
-  const miLines = top.length ? await rpc('mi_lines', { p_report: id, p_slugs: top }) : null;
-  const numbers = await rpc('report_view_numbers', { p_report: id });   // null (not found, or the function is not installed yet): the blocks that need it show their empty state
+  // These lookups do not depend on each other, so they run side by side (3 Dec, founder: opening a report was slow; the two heaviest each take about 1.4 seconds in the database):
+  // the firm list and then its lines; the numbers; the investor names matched to the firms we hold.
+  const firmsPart = (async () => {
+    const miList = await rpc('mi_list', { p_report: id });
+    const top = ((miList && miList.firms) || []).filter((f) => f && (f.light === 'gold' || f.light === 'green')).slice(0, 5).map((f) => f.slug);
+    const miLines = top.length ? await rpc('mi_lines', { p_report: id, p_slugs: top }) : null;
+    return { miList, miLines };
+  })();
+  const names = backerNames(row.result);
+  const [{ miList, miLines }, numbers, slugs] = await Promise.all([
+    firmsPart,
+    rpc('report_view_numbers', { p_report: id }),   // null (not found, or the function is not installed yet): the blocks that need it show their empty state
+    names.length ? rpc('report_firm_slugs', { p_names: names }) : Promise.resolve(null),   // null when the function is not installed: the names show as plain text
+  ]);
   // The phrase of the score's range: chosen once at random and saved with the report (report_phrase_save: the first one saved wins).
   const score = row.result && row.result.scores ? row.result.scores.deck : null, key = rangeKey(score);
   let pick = null;
@@ -55,9 +65,5 @@ export async function onRequestPost(ctx) {
       pick = valid(kept, key, PICS) ? kept : choose(key, PICS, fromId(id));
     }
   }
-  // Investor names of competitors and of those who tried before, matched to the firms we hold, so each can open its page (read-only;
-  // null when the function is not installed: the names show as plain text).
-  const names = backerNames(row.result);
-  const slugs = names.length ? await rpc('report_firm_slugs', { p_names: names }) : null;
   return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines }, slugs && typeof slugs === 'object' ? slugs : null), id });
 }

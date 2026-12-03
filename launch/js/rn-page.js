@@ -14,6 +14,8 @@
   let view = null, back = [], extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
+  // While the report is being fetched the screen moves (founder, 3 Dec: "we need some animation here"): a ring beside the words, a sliding bar under them.
+  const wait = (text) => { root.innerHTML = `<div class="rn-wait" role="status" aria-live="polite"><p class="rn-state"><i class="rn-ring" aria-hidden="true"></i>${RN.esc(text)}</p><div class="rh-bar" aria-hidden="true"></div></div>`; };
   const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); };
 
   // Signed addresses for the slide pictures, as the live report makes them (private bucket, the owner only).
@@ -82,7 +84,7 @@
     const { data } = await sb.auth.getSession(); const ses = data && data.session;
     head.innerHTML = RN.header(W, { signed: !!ses });
     if (!ses) return say(W.signed_out);
-    say(W.loading);
+    wait(W.loading);
     const q = await fetch('/api/report-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ id }) }).catch(() => null);
     if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // 404 for a switch that is off, a report that is not paid, one that is not yours: the same words
     view = (await q.json()).view;
