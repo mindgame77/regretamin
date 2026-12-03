@@ -68,6 +68,8 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 /* the firms table: the live My investors row (my-investors-report.css), its dark "more" row inside the same table */
 .rn-block .rm-wrap .rm-table{border-radius:14px}
 .rn-block .rm-row:last-of-type{border-bottom:0}
+/* the report's firm rows: the Activity column holds the status and every icon (founder, 3 Dec: the icons were cut off) */
+.rn-block .rm-row{grid-template-columns:36px 226px 52px minmax(0,1fr) 292px}
 .rn-seeall{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 24px;background:#10201C;color:#fff}
 .rn-seel{display:flex;align-items:center;gap:16px}.rn-seel b{font:600 22px/1.2 Geist,sans-serif}
 .rn-avs{display:inline-flex;align-items:center}.rn-avs i{width:40px;height:40px;border-radius:50%;background:#31453F;border:2px solid #10201C;display:inline-flex;align-items:center;justify-content:center;font:600 13px Geist,sans-serif;font-style:normal;margin-left:-10px;color:#fff}.rn-avs i:first-child{margin-left:0}
@@ -109,12 +111,12 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-crow p{margin:0}.rn-who{display:flex;gap:10px;align-items:center}.rn-who b{font:600 19px/1.2 Geist,sans-serif}
 .rn-av{width:36px;height:36px;border-radius:50%;background:#10201C;color:#fff;font:600 15px/36px Geist,sans-serif;text-align:center;flex:none}
 .rn-crow .rn-grey-t{font:400 16px/1.5 Geist,sans-serif;margin-top:6px}.rn-who+.rn-grey-t{margin-top:10px}
-.rn-lab-b{margin-bottom:5px}.rn-b16{display:block;font:600 16px/1.4 Geist,sans-serif}
+.rn-lab-b{margin-bottom:5px}.rn-has{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px;font:600 15px/1.2 Geist,sans-serif;color:#0A6B43}.rn-has svg{flex:none}.rn-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rn-inv a:hover{text-decoration-color:#10201C}.rn-b16{display:block;font:600 16px/1.4 Geist,sans-serif}
 .rn-ul{text-decoration:underline}
 .rn-years{font:500 14px 'Geist Mono',monospace;color:#44544F;margin-top:10px!important}
 .rn-status{display:flex;gap:8px;align-items:center;font:600 16px Geist,sans-serif}.rn-status i{width:10px;height:10px;border-radius:50%;background:currentColor}
 .rn-s-a{color:#44544F}.rn-s-c{color:#8A4B00}.rn-s-s{color:#B42318}
-.rn-links{grid-column:span 2;display:flex;flex-direction:column;gap:6px;font:400 15px Geist,sans-serif;padding-top:2px}
+.rn-links{display:flex;flex-direction:column;gap:6px;font:400 15px Geist,sans-serif;padding-top:2px}
 .rn-sub{display:flex;flex-direction:column}
 .rn-cream>.rn-sub{margin-top:8px}
 .rn-askf{background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:24px}.rn-askf ol{margin:0;padding:0;list-style:none}
@@ -213,13 +215,13 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-nav .rn-ivw,.rn-nav .rn-acw{position:relative;display:inline-flex;align-items:center}
 .rn-nav .rn-gift{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 -10px;border:0;border-radius:50%;background:none;cursor:pointer;padding:0}.rn-nav .rn-gift:hover,.rn-nav .rn-gift[aria-expanded=true]{background:#F3F7F5}.rn-nav .rn-gift svg{flex:none}
 .rn-ab{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 5px;border:1px solid #DDE6E2;border-radius:99px;background:#fff;font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}.rn-ab:hover,.rn-ab[aria-expanded=true]{border-color:#10201C}
-.rn-av{width:32px;height:32px;border-radius:50%;background:#10201C;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 14px/1 Geist,system-ui,sans-serif}.rn-av:empty{display:none}.rn-av:empty+span{margin-left:9px}
+.rn-hav{width:32px;height:32px;border-radius:50%;background:#10201C;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 14px/1 Geist,system-ui,sans-serif}.rn-hav:empty{display:none}.rn-hav:empty+span{margin-left:9px}
 .rn-dd,.rn-ivbox{position:absolute;right:0;top:54px;z-index:60;background:#fff;border:1px solid #DDE6E2;border-radius:20px;box-shadow:0 18px 44px rgba(16,32,28,.14)}
 .rn-dd{width:300px;padding:8px}.rn-ddh{padding:12px 12px 12px;border-bottom:1px solid #DDE6E2;margin-bottom:6px}.rn-ddem{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.rn-ddpl{color:#5F6F6A;font-size:14px;margin-top:2px}.rn-ddpl:empty{display:none}
 .rn-nav .rn-dd a{display:block;padding:11px 12px;border-radius:10px;font-weight:500;font-size:16px}.rn-nav .rn-dd a:hover{background:#F3F7F5}.rn-sep{border-top:1px solid #DDE6E2;margin:6px 0}.rn-nav .rn-dd a#signout{color:#44544F}
 .rn-ivbox{width:340px;padding:18px}.rn-ivbox b{font:600 17px/1.3 Geist,system-ui,sans-serif}.rn-ivbox p{margin:6px 0 14px;font-size:14.5px;line-height:1.45;color:#44544F}
 .rn-ivl{display:flex;gap:8px}.rn-ivlink{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid #DDE6E2;border-radius:12px;background:#F3F7F5;font:400 14px 'Geist Mono',ui-monospace,monospace;color:#10201C}.rn-ivcopy{height:42px;padding:0 16px;border:0;border-radius:12px;background:#10201C;color:#fff !important;font:600 15px Geist,system-ui,sans-serif;cursor:pointer}
-.rn-mlab,.rn-av2,.rn-oi,.rn-burger .rn-bx{display:none}
+.rn-mlab,.rn-hav2,.rn-oi,.rn-burger .rn-bx{display:none}
 /* phone menu (founder approved the sketch, 3 Dec): it covers the screen; who you are and your credits first (once, with Buy more), then the
    menu, then your own pages, every line from the same left edge and tall enough for a thumb; Sign out apart at the bottom; the menu button
    becomes a close button. Signed out: the menu and one Sign in button at the bottom. */
@@ -229,7 +231,7 @@ html.rn-lock{overflow:hidden}
  .rn-head .rn-nav{position:absolute;left:0;right:0;top:76px;height:calc(100vh - 76px);height:calc(100dvh - 76px);overflow-y:auto;z-index:10000;align-items:stretch;gap:0;padding:0 20px;border:0;box-shadow:none;border-top:1px solid #DDE6E2}
  .rn-nav .rn-acw,.rn-nav .rn-dd,.rn-nav .rn-dd[hidden]{display:contents}
  .rn-ab,.rn-nav .rn-ivw,.rn-nav .rn-dd a[data-open=paywall],.rn-sep{display:none}
- .rn-ddh{order:1;padding:18px 0 12px;border:0;margin:0}.rn-ddt{display:flex;gap:12px;align-items:center;min-width:0}.rn-av2{display:inline-flex;flex:none;width:44px;height:44px;font-size:17px}.rn-ddem{font-size:16px}
+ .rn-ddh{order:1;padding:18px 0 12px;border:0;margin:0}.rn-ddt{display:flex;gap:12px;align-items:center;min-width:0}.rn-hav2{display:inline-flex;flex:none;width:44px;height:44px;font-size:17px}.rn-ddem{font-size:16px}
  .rn-nav .rn-cr{order:2;display:flex;align-items:center;justify-content:space-between;align-self:stretch;margin:0 0 6px;height:auto;padding:12px 12px 12px 16px;border:0;border-radius:16px;background:#F3F7F5;font:600 17px/1.2 Geist,system-ui,sans-serif}
  .rn-nav .rn-cr::after{content:attr(data-buy);display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:20px;background:#10201C;color:#fff;font:600 14px/1 Geist,system-ui,sans-serif}.rn-nav .rn-cr:empty{display:none}
  .rn-mlab{display:block;order:3;padding:16px 0 4px;font:500 11px/1.3 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#5F6F6A}

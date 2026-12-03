@@ -86,10 +86,15 @@
     const inside = askCurve(rd, { X0: 64, X1: 904, Y0: 296, Y1: 18, lx: 54, ly: 326, cx: 'rn-cx', fx: 14, r: 4.2, sw: 1.5, lw: 4.5, big: 9.5, small: 5, fs: 20, max: 12 });
     return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${inside}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
   }
+  // Investor names, at most 5: one we hold is a link to its page in a new window, the others plain text (founder, 3 Dec).
+  const CHECK = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>';
+  const investors = (items) => { const l = (items || []).slice(0, 5); return l.length ? `<p class="rn-grey-t rn-inv">${l.map((b) => (b.slug ? `<a href="/vc/${esc(b.slug)}/" target="_blank" rel="noopener">${esc(b.name)}</a>` : esc(b.name))).join(', ')}</p>` : ''; };
   function peers(p, W) {
     if (!p) return `<p class="rn-small">${esc(W.peers_none)}</p>`;
-    const c = (pill, pct, text, names) => `<div class="rn-card rn-peer"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}</div>`;
-    return `<div class="rn-cards">${c(W.peer_uni, p.uni, W.peer_uni_t, p.unis)}${c(W.peer_co, p.co, W.peer_co_t, p.cos)}${c(W.peer_built, p.built, W.peer_built_t, [])}</div>`;
+    // A green check on a card when this deck's own founders have that thing (founder, 3 Dec). Only when the reading or the founder lookup found it.
+    const m = p.mine || {}, yes = `<p class="rn-has">${CHECK}${esc(W.peer_yours)}</p>`;
+    const c = (pill, pct, text, names, has) => `<div class="rn-card rn-peer"><div class="rn-row"><span class="rn-pill rn-grey">${esc(pill)}</span><b class="rn-big">${pct}%</b></div><p class="rn-h3">${esc(text)}</p>${names.length ? `<p class="rn-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}</div>`;
+    return `<div class="rn-cards">${c(W.peer_uni, p.uni, W.peer_uni_t, p.unis, m.uni)}${c(W.peer_co, p.co, W.peer_co_t, p.cos, m.co)}${c(W.peer_built, p.built, W.peer_built_t, [], m.built)}</div>`;
   }
   // The firms table is the live My investors row (js/my-investors-report.js and its stylesheet), drawn by RN.firmTable; under it the dark
   // "more" row: the stack of the next firms' initials, the "+N" chip, the words and the red button.
@@ -147,14 +152,15 @@
     return `<div class="rn-rows">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who"><span class="rn-av">${esc(initial(c.name))}</span><b>${esc(c.name)}</b></div>${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
       + col(W.comp_has, c.has.length ? `<b class="rn-b16">${esc(c.has[0])}</b>${c.has.length > 1 ? `<p class="rn-grey-t">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '')
       + col(W.comp_news, c.news.length ? c.news.map((n) => `<p>${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '')
-      + col(W.comp_backed, c.backers.list.length ? `<p class="rn-grey-t">${esc(c.backers.list.map((b) => b.name).join(', '))}</p>` : '') + '</div>').join('')}</div>`;
+      + col(W.comp_backed, investors(c.backers.list)) + '</div>').join('')}</div>`;
   }
   const STATUS = { 'Acquired': 'rn-s-a', 'Changed direction': 'rn-s-c', 'Shut down': 'rn-s-s' };
   function tried(v, W) {
     if (!v.tried.length) return `<p class="rn-small">${esc(W.tried_none)}</p>`;
     return `<div class="rn-rows">${v.tried.map((t) => `<div class="rn-crow"><div><div class="rn-who"><span class="rn-av">${esc(initial(t.name))}</span><b>${esc(t.name)}</b></div>${t.years ? `<p class="rn-years">${esc(t.years)}</p>` : ''}</div>`
       + `<div><div class="rn-status ${STATUS[t.status] || ''}"><i></i>${esc(t.status)}</div><p class="rn-grey-t">${esc(t.happened)}</p></div>`
-      + `<div class="rn-links">${t.src ? link(t.src, W.tried_read, W, 'rn-ul') : ''}${t.founders.filter((f) => f.url).map((f) => link(f.url, f.name, W, 'rn-ul')).join('')}</div></div>`).join('')}</div>`;
+      + `<div class="rn-links">${t.src ? link(t.src, W.tried_read, W, 'rn-ul') : ''}${t.founders.filter((f) => f.url).map((f) => link(f.url, f.name, W, 'rn-ul')).join('')}</div>`
+      + `<div>${(t.backers || []).length ? `<div class="rn-lab rn-lab-b">${esc(W.comp_backed)}</div>${investors(t.backers)}` : ''}</div></div>`).join('')}</div>`;   // investors: blank when we know none
   }
   const askFounders = (W) => `<div class="rn-askf">${P.subhead('askf', W.ask_founders)}<ol>${W.questions.map((q, i) => `<li><span>${i + 1}</span>${esc(q)}</li>`).join('')}</ol></div>`;
   const lilac = (v, W) => `<div class="rn-block rn-lilac">${competitors(v, W)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${askFounders(W)}</div>`;
@@ -196,6 +202,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

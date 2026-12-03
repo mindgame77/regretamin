@@ -60,10 +60,14 @@
   }
   const ask = (v, W) => ({ id: 'ask', tone: 'cream', section: 1, html: head('ask', W.ask_title) + white(chart(v.raise.rounds, W)) });
   // 6. The founders who raised: the three things, or the line that says we hold too little.
+  const CHECK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg>';
+  // Investor names, at most 5: one we hold opens its page in a new window (the same rule as the computer page).
+  const investors = (items) => { const l = (items || []).slice(0, 5); return l.length ? `<p class="rp-text rp-inv">${l.map((b) => (b.slug ? `<a href="/vc/${esc(b.slug)}/" target="_blank" rel="noopener">${esc(b.name)}</a>` : esc(b.name))).join(', ')}</p>` : ''; };
   function peers(v, W) {
     const p = v.raise.peers;
-    const c = (pl, pct, text, names) => white(`<div class="rp-row">${pill(pl)}<b class="rp-pct">${pct}%</b></div><p class="rp-mid">${esc(text)}</p>${names && names.length ? `<p class="rp-small">${esc(names.join(', '))}</p>` : ''}`);
-    return { id: 'peers', tone: 'cream', section: 1, html: head('founders', W.peers_title) + (p ? c(W.peer_uni, p.uni, W.peer_uni_t, p.unis) + c(W.peer_co, p.co, W.peer_co_t, p.cos) + c(W.peer_built, p.built, W.peer_built_t, []) : white(`<p class="rp-small">${esc(W.peers_none)}</p>`)) };
+    const m = (p && p.mine) || {}, yes = `<p class="rp-has">${CHECK}${esc(W.peer_yours)}</p>`;   // a green check when this deck's founders have it
+    const c = (pl, pct, text, names, has) => white(`<div class="rp-row">${pill(pl)}<b class="rp-pct">${pct}%</b></div><p class="rp-mid">${esc(text)}</p>${names && names.length ? `<p class="rp-small">${esc(names.join(', '))}</p>` : ''}${has === true ? yes : ''}`);
+    return { id: 'peers', tone: 'cream', section: 1, html: head('founders', W.peers_title) + (p ? c(W.peer_uni, p.uni, W.peer_uni_t, p.unis, m.uni) + c(W.peer_co, p.co, W.peer_co_t, p.cos, m.co) + c(W.peer_built, p.built, W.peer_built_t, [], m.built) : white(`<p class="rp-small">${esc(W.peers_none)}</p>`)) };
   }
 
   // 7. The deck: one card per slide (and per page of a slide with many comments). The comments of one card are counted by the room they take,
@@ -98,7 +102,7 @@
       const blk = (label, inner) => inner ? `<div class="rp-lab">${esc(label)}</div>${inner}<div class="rp-gap"></div>` : '';
       const has = c.has.length ? `<p class="rp-mid">${esc(c.has[0])}</p>${c.has.length > 1 ? `<p class="rp-small">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '';
       const news = c.news.length ? c.news.map((n) => `<p class="rp-text">${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '';
-      const back = c.backers.list.length ? `<p class="rp-text">${esc(c.backers.list.map((b) => b.name).join(', '))}</p>` : '';
+      const back = investors(c.backers.list);
       return { id: 'comp-' + i, tone: 'lilac', section: 3, scroll: true, html: head('', fill(W.comp_n, { n: i + 1 }), fill(W.comp_of, { m: cs.length }))
         + white(`<div class="rp-who"><span class="rp-av">${esc(initial(c.name))}</span><b>${esc(c.name)}</b></div>${c.line ? `<p class="rp-small">${esc(c.line)}</p>` : ''}`)
         + (has || news || back ? white(blk(W.comp_has, has) + blk(W.comp_news, news) + blk(W.comp_backed, back)) : '') };
@@ -110,7 +114,8 @@
     if (!ts.length) return [{ id: 'tried-0', tone: 'lilac', section: 3, html: head('tried', W.fixed.tried) + white(`<p class="rp-small">${esc(W.tried_none)}</p>`) }];
     return ts.map((t, i) => ({ id: 'tried-' + i, tone: 'lilac', section: 3, scroll: true, html: head('tried', W.fixed.tried)
       + white(`<div class="rp-who"><span class="rp-av">${esc(initial(t.name))}</span><div><b>${esc(t.name)}</b>${t.years ? `<span class="rp-grey">${esc(t.years)}</span>` : ''}</div></div><div class="rp-row">${pill(t.status)}</div><p class="rp-text">${esc(t.happened)}</p>`
-        + `<div class="rp-links">${t.src ? link(t.src, W.tried_read, W, 'rn-ul') : ''}${t.founders.filter((f) => f.url).map((f) => link(f.url, f.name, W, 'rn-ul')).join('')}</div>`) }));
+        + `<div class="rp-links">${t.src ? link(t.src, W.tried_read, W, 'rn-ul') : ''}${t.founders.filter((f) => f.url).map((f) => link(f.url, f.name, W, 'rn-ul')).join('')}</div>`
+        + ((t.backers || []).length ? `<div class="rp-lab2">${esc(W.comp_backed)}</div>${investors(t.backers)}` : '')) }));
   }
   const askf = (W) => ({ id: 'askf', tone: 'lilac', section: 3, html: head('askf', W.ask_founders) + W.questions.map((q, i) => white(`<div class="rp-q"><span>${i + 1}</span><p class="rp-mid">${esc(q)}</p></div>`)).join('') });
   // 10. Your feedback: the founder's quote and the box.
