@@ -11,18 +11,25 @@
   const read = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
   const SITE = read('rn-words') || { words: {} }, HOME = read('rn-home') || { words: {}, stats: {} };
   const W = Object.assign({}, SITE.words, HOME.words);
-  // The numbers: read from the database, the same answer the map's headline uses (the ready-made opening view, counted every 15 minutes;
-  // the live count when there is none). totals.world.deals and .firms. A number that could not be read stays empty and the page shows the
-  // line without it. Startups and legal cases have no source yet: they stay empty.
+  // The numbers. First /api/home-counts: all four counts and how many were added in the last 7 days (database function v2_home_counts,
+  // kept 15 minutes; project doc claude/home-counts.md). If that cannot be read, deals and firms come from the map's own headline answer.
+  // A number that could not be read stays empty and the page shows the line without it. Never a made-up number.
   const STATS = JSON.parse(JSON.stringify(HOME.stats));
+  const whole = (v) => Number.isInteger(v) && v > 0;
   async function loadStats() {
+    try {
+      const q = await fetch('/api/home-counts');
+      const j = q.ok ? await q.json() : null;
+      if (j) ['deals', 'firms', 'startups', 'cases'].forEach((k) => { const c = j[k] || {}; if (whole(c.n)) { STATS[k].n = c.n; if (whole(c.week)) STATS[k].d = c.week; } });
+    } catch (e) { /* the fallback below */ }
+    if (whole(STATS.deals.n) && whole(STATS.firms.n)) return;
     if (!sb) return;
     try {
       let r = await sb.rpc('v2_map_cached', { p_key: 'summary' });
       if (r.error || !r.data) r = await sb.rpc('v2_map_summary', {});
       const t = r && !r.error && r.data && r.data.totals && r.data.totals.world;
-      if (t && Number.isInteger(t.deals) && t.deals > 0) STATS.deals.n = t.deals;
-      if (t && Number.isInteger(t.firms) && t.firms > 0) STATS.firms.n = t.firms;
+      if (t && whole(t.deals) && !whole(STATS.deals.n)) STATS.deals.n = t.deals;
+      if (t && whole(t.firms) && !whole(STATS.firms.n)) STATS.firms.n = t.firms;
     } catch (e) { /* no numbers, no made-up numbers */ }
   }
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');

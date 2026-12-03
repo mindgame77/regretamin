@@ -57,7 +57,8 @@ def test_the_page_makes_no_call_before_sign_in():
 
 def test_numbers_come_from_the_maps_own_answer():
     js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
-    assert "v2_map_cached" in js and "totals" in js and "world" in js        # the same source as the map's headline
+    assert "/api/home-counts" in js                                           # all four counts and the week's additions (claude/home-counts.md)
+    assert "v2_map_cached" in js and "totals" in js and "world" in js        # the fallback: the same source as the map's headline
     assert 'deals: {' not in js                                               # no number is written into the page
 
 
@@ -67,3 +68,12 @@ def test_a_failed_run_is_read_where_the_job_writes_it():
     assert 'fail: { code, screen: failScreen(code)' in api                   # the job writes job.fail.screen
     assert 'job.fail.screen' in js and 'job.failScreen' not in js            # and the page reads the same place
     assert 'j.running' in js                                                 # a run already going is followed, not shown as an error
+
+
+def test_home_counts_is_a_new_read_only_function_that_returns_counts_only():
+    sql = open(os.path.join(ROOT, 'supabase', 'migrations', '20261203040000_home_counts.sql'), encoding='utf-8').read().lower()
+    assert 'create or replace function public.v2_home_counts()' in sql and ' stable ' in sql
+    for word in ('insert into', 'update ', 'delete from', 'alter table', 'drop ', 'create table'):
+        assert word not in sql, word                                         # it reads; it changes nothing that exists
+    assert 'nothing_found' in sql and 'lead_only' in sql                     # "we looked and found nothing" is not a legal case
+    assert "to_regclass('public.v2_deals') is null" in sql                   # skipped on a database without the v2 tables
