@@ -4,11 +4,11 @@
 //
 //   /?view=...        a shared map link (flow, founders, pathfinders, hot, top ... and every other setting after it) -> /map/ with the query kept
 //   /?paid=1&...      the return from Stripe -> /account/ (query kept: the sign-in claim reads it)
-//   /?i=CODE          a friend's invite link -> /login/ (query kept: the sign-up box opens in its "invited" wording)
+//   /?i=CODE          a friend's invite link -> /?signin=1&i=CODE (the one sign-in screen, in its "invited" wording)
+//   /login/           the old sign-in page -> /?signin=1 (query kept; one sign-in for the whole site since 3 Dec)
 //   /?pricing=1       the pricing popup -> /plans/
 //   /home-new/        the private address of steps 3 to 5 -> /
 //   /ready/           the old upload page: with ?report=<id> the new report, otherwise the home page
-//   /account/score/   the old list of pitch reports -> /
 export function redirectFor(input) {
   const u = new URL(input, 'https://regretamin.com');
   const p = u.pathname.replace(/\/index\.html$/, '/'), q = u.searchParams, s = u.search;
@@ -16,12 +16,12 @@ export function redirectFor(input) {
   if (dir === '/') {
     if (q.has('view')) return '/map/' + s;
     if (q.get('paid') === '1') return '/account/' + s;
-    if (q.has('i')) return '/login/' + s;
+    if (q.has('i') && q.get('signin') !== '1') return '/?signin=1&' + s.slice(1);
     if (q.get('pricing') === '1') return '/plans/';
     return null;
   }
+  if (dir === '/login/') return '/?signin=1' + (s ? '&' + s.slice(1) : '');
   if (dir === '/home-new/') return '/' + s;
   if (dir === '/ready/') return /[?&]report=[^&]/.test(s) ? '/report-new/' + s : '/';
-  if (dir === '/account/score/') return '/';
   return null;
 }

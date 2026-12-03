@@ -162,7 +162,7 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rh-quote img,.rh-ph{width:56px;height:56px;border-radius:50%;flex:0 0 56px;object-fit:cover;border:1px solid #DDE6E2}.rh-ph{display:flex;align-items:center;justify-content:center;background:#fff;font-weight:600;font-size:22px}
 .rh-quote blockquote{margin:0;font:italic 500 18px/1.45 Geist,sans-serif}.rh-quote figcaption{margin-top:6px;font:400 13px 'Geist Mono',monospace;color:#5F6F6A}
 .rh-dr{background:#fff;padding:80px 0;display:flex;justify-content:center}.rh-drin{width:1200px;max-width:100%;display:flex;flex-direction:column;gap:40px}
-.rh-drh{display:flex;flex-direction:column;gap:10px}.rh-drh h2{margin:0;font:600 44px/1.05 Geist,sans-serif;letter-spacing:-.03em}.rh-drh p{margin:0;max-width:640px;font-size:20px;line-height:1.4}.rh-br{display:none}
+.rh-drh{display:flex;flex-direction:column;gap:10px}.rh-drh h2{margin:0;font:600 44px/1.05 Geist,sans-serif;letter-spacing:-.03em}.rh-drh p{margin:0;max-width:640px;font-size:20px;line-height:1.4}.rh-drh h2 .rh-n{color:#F0861E}.rh-br{display:none}
 .rh-mono{font:400 13px 'Geist Mono',monospace;color:#5F6F6A}.rh-tri{color:#5F6F6A;vertical-align:baseline}
 .rh-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
 .rh-tile{border:1px solid #DDE6E2;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column}a.rh-tile{color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}a.rh-tile:hover{border-color:#10201C;box-shadow:0 6px 20px rgba(16,32,28,.08)}a.rh-tile:focus-visible{outline:2px solid #EE8A22;outline-offset:2px}
@@ -209,8 +209,37 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 
 /* the header, signed in: credits left and the gift icon (invite friends), on every page (founder, 3 Dec) */
 .rn-nav .rn-cr{font:500 14px/1 Geist,system-ui,sans-serif;padding:8px 14px;border:1px solid #DDE6E2;border-radius:99px;white-space:nowrap}.rn-nav .rn-cr:empty{display:none}.rn-nav .rn-cr:hover{border-color:#10201C}
-.rn-nav .rn-gift{display:inline-flex;align-items:center;gap:10px;margin:0 -10px}.rn-nav .rn-gift svg{flex:none}.rn-gl{display:none}
-@media (max-width:640px){.rn-nav .rn-cr{align-self:center;margin:6px 0;font-size:15px}.rn-nav .rn-gift{margin:0}.rn-gl{display:inline}}
+/* the gift (opens the invite box) and the account menu, in the one header (put back 3 Dec) */
+.rn-nav .rn-ivw,.rn-nav .rn-acw{position:relative;display:inline-flex;align-items:center}
+.rn-nav .rn-gift{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 -10px;border:0;border-radius:50%;background:none;cursor:pointer;padding:0}.rn-nav .rn-gift:hover,.rn-nav .rn-gift[aria-expanded=true]{background:#F3F7F5}.rn-nav .rn-gift svg{flex:none}
+.rn-ab{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 5px;border:1px solid #DDE6E2;border-radius:99px;background:#fff;font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}.rn-ab:hover,.rn-ab[aria-expanded=true]{border-color:#10201C}
+.rn-av{width:32px;height:32px;border-radius:50%;background:#10201C;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 14px/1 Geist,system-ui,sans-serif}.rn-av:empty{display:none}.rn-av:empty+span{margin-left:9px}
+.rn-dd,.rn-ivbox{position:absolute;right:0;top:54px;z-index:60;background:#fff;border:1px solid #DDE6E2;border-radius:20px;box-shadow:0 18px 44px rgba(16,32,28,.14)}
+.rn-dd{width:300px;padding:8px}.rn-ddh{padding:12px 12px 12px;border-bottom:1px solid #DDE6E2;margin-bottom:6px}.rn-ddem{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.rn-ddpl{color:#5F6F6A;font-size:14px;margin-top:2px}.rn-ddpl:empty{display:none}
+.rn-nav .rn-dd a{display:block;padding:11px 12px;border-radius:10px;font-weight:500;font-size:16px}.rn-nav .rn-dd a:hover{background:#F3F7F5}.rn-sep{border-top:1px solid #DDE6E2;margin:6px 0}.rn-nav .rn-dd a#signout{color:#44544F}
+.rn-ivbox{width:340px;padding:18px}.rn-ivbox b{font:600 17px/1.3 Geist,system-ui,sans-serif}.rn-ivbox p{margin:6px 0 14px;font-size:14.5px;line-height:1.45;color:#44544F}
+.rn-ivl{display:flex;gap:8px}.rn-ivlink{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid #DDE6E2;border-radius:12px;background:#F3F7F5;font:400 14px 'Geist Mono',ui-monospace,monospace;color:#10201C}.rn-ivcopy{height:42px;padding:0 16px;border:0;border-radius:12px;background:#10201C;color:#fff !important;font:600 15px Geist,system-ui,sans-serif;cursor:pointer}
+.rn-mlab,.rn-av2,.rn-oi,.rn-burger .rn-bx{display:none}
+/* phone menu (founder approved the sketch, 3 Dec): it covers the screen; who you are and your credits first (once, with Buy more), then the
+   menu, then your own pages, every line from the same left edge and tall enough for a thumb; Sign out apart at the bottom; the menu button
+   becomes a close button. Signed out: the menu and one Sign in button at the bottom. */
+html.rn-lock{overflow:hidden}
+@media (max-width:640px){
+ .rn-open .rn-burger .rn-bo{display:none}.rn-open .rn-burger .rn-bx{display:block}
+ .rn-head .rn-nav{position:absolute;left:0;right:0;top:76px;height:calc(100vh - 76px);height:calc(100dvh - 76px);overflow-y:auto;z-index:10000;align-items:stretch;gap:0;padding:0 20px;border:0;box-shadow:none;border-top:1px solid #DDE6E2}
+ .rn-nav .rn-acw,.rn-nav .rn-dd,.rn-nav .rn-dd[hidden]{display:contents}
+ .rn-ab,.rn-nav .rn-ivw,.rn-nav .rn-dd a[data-open=paywall],.rn-sep{display:none}
+ .rn-ddh{order:1;padding:18px 0 12px;border:0;margin:0}.rn-ddt{display:flex;gap:12px;align-items:center;min-width:0}.rn-av2{display:inline-flex;flex:none;width:44px;height:44px;font-size:17px}.rn-ddem{font-size:16px}
+ .rn-nav .rn-cr{order:2;display:flex;align-items:center;justify-content:space-between;align-self:stretch;margin:0 0 6px;height:auto;padding:12px 12px 12px 16px;border:0;border-radius:16px;background:#F3F7F5;font:600 17px/1.2 Geist,system-ui,sans-serif}
+ .rn-nav .rn-cr::after{content:attr(data-buy);display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:20px;background:#10201C;color:#fff;font:600 14px/1 Geist,system-ui,sans-serif}.rn-nav .rn-cr:empty{display:none}
+ .rn-mlab{display:block;order:3;padding:16px 0 4px;font:500 11px/1.3 'Geist Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#5F6F6A}
+ .rn-nav>a,.rn-nav .rn-dd a{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0;font:500 17px/1.2 Geist,system-ui,sans-serif;border-radius:0}
+ .rn-nav>a{order:4}.rn-nav>a::after,.rn-nav .rn-dd a::after{content:"\203A";color:#B9C6C1;font-size:22px;font-weight:400}
+ .rn-dd .rn-mlab{order:5;margin-top:6px;padding-top:18px;border-top:1px solid #DDE6E2}.rn-nav .rn-dd a{order:6}
+ .rn-nav .rn-dd a#signout{order:99;margin:auto -20px 0;padding:0 20px;height:62px;flex:none;justify-content:flex-start;gap:10px;border-top:1px solid #DDE6E2;color:#44544F}.rn-nav .rn-dd a#signout::after{content:none}.rn-oi{display:block}
+ .rn-nav .rn-si{order:99;margin:auto 0 24px;flex:none;justify-content:center;border-radius:26px;background:#10201C;color:#fff !important;font-weight:600}.rn-nav .rn-si::after{content:none}.rn-nav .rn-si[hidden]{display:none}
+ html.au-in .rn-nav .rn-si{display:none}
+}
 
 /* the reading screen moves, so it never looks stuck (founder, 3 Dec): a sliding bar, a spinning ring and a pulsing dot on the lines being
    worked on, three dots after their text, and a small pop when a line is done */

@@ -999,9 +999,9 @@
     "nav_label": "Invite friends"
    },
    "account/score": {
-    "title": "My score · Regretamin",
+    "title": "My decks · Regretamin",
     "description": "Your pitch deck reports.",
-    "nav_label": "My score"
+    "nav_label": "My decks"
    },
    "my-checks": {
     "title": "My firms · Regretamin",

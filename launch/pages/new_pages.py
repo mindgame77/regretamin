@@ -45,7 +45,7 @@ def report_new(c):
 # the pricing popup (?pricing=1). The server does this first with a 302 (functions/_switch/routes.js); this runs when the page is served
 # without the functions. Kept identical to routes.js (a test runs both on the same addresses).
 HOME_REDIRECT = ("(function(){var q=location.search,p=new URLSearchParams(q),t=null;"
-                 "if(p.has('view'))t='/map/'+q;else if(p.get('paid')==='1')t='/account/'+q;else if(p.has('i'))t='/login/'+q;else if(p.get('pricing')==='1')t='/plans/';"
+                 "if(p.has('view'))t='/map/'+q;else if(p.get('paid')==='1')t='/account/'+q;else if(p.has('i')&&p.get('signin')!=='1')t='/?signin=1&'+q.slice(1);else if(p.get('pricing')==='1')t='/plans/';"
                  "if(t)location.replace(t+location.hash)})()")
 
 

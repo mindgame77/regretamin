@@ -16,7 +16,9 @@ test('a home page address without a view stays the home page', () => {
 });
 test('the Stripe return, an invite link and the pricing popup keep working', () => {
   assert.equal(R('/?paid=1&session_id=cs_test_1'), '/account/?paid=1&session_id=cs_test_1');
-  assert.equal(R('/?i=ABCD1234'), '/login/?i=ABCD1234');
+  assert.equal(R('/?i=ABCD1234'), '/?signin=1&i=ABCD1234');   // the one sign-in screen, invited wording
+  assert.equal(R('/?signin=1&i=ABCD1234'), null);              // and it stays there: no loop
+  assert.equal(R('/login/'), '/?signin=1'); assert.equal(R('/login/?i=ABCD1234'), '/?signin=1&i=ABCD1234');   // the old sign-in page forwards
   assert.equal(R('/?pricing=1'), '/plans/');
   assert.equal(R('/?paid=0'), null);
 });
@@ -28,7 +30,7 @@ test('the old addresses lead to the new pages', () => {
   assert.equal(R('/ready/?demo=finished-8'), '/');
   assert.equal(R('/ready/?report=11111111-2222-3333-4444-555555555555'), '/report-new/?report=11111111-2222-3333-4444-555555555555');
   assert.equal(R('/ready/?report=abc&pdf=1'), '/report-new/?report=abc&pdf=1');
-  assert.equal(R('/account/score/'), '/');
+  assert.equal(R('/account/score/'), null);   // My score is a real page again (3 Dec): the list of the account's reports
 });
 test('the new report pages and every other page are left alone', () => {
   for (const u of ['/report-new/?report=a', '/report-phone/?report=a', '/map/?view=flow', '/investors/', '/vc/a16z/', '/privacy/', '/account/', '/api/report', '/api/report-status'])

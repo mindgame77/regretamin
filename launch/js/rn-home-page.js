@@ -46,8 +46,18 @@
   // Sign in): that is not a lost file. Coming back with the note but without the file is.
   const mark = (on) => { try { if (on) localStorage.setItem('rn-deck', String(Date.now())); else localStorage.removeItem('rn-deck'); } catch (e) {} };
   const marked = () => { try { const t = Number(localStorage.getItem('rn-deck')); return t > 0 && Date.now() - t < DAY; } catch (e) { return false; } };
+  // Sign-in is one screen for the whole site (founder, 3 Dec): another page sends the visitor here with ?signin=1&next=<its own address>, and
+  // after the sign-in the visitor goes back there. `next` is only ever a path on this site. The friend's invite code and the visit's source go
+  // with a new account, as the old sign-in card sent them (the database reads them in redeem_invite and the admin numbers).
+  const NEXT = 'rn-next', INV = 'regretamin.invite';
+  const okNext = (p) => typeof p === 'string' && p.length > 1 && p.length < 300 && /^\/(?![/\\])[^\s\\]*$/.test(p);
+  const keepNext = (p) => { try { if (p) localStorage.setItem(NEXT, JSON.stringify({ p, t: Date.now() })); else localStorage.removeItem(NEXT); } catch (e) {} };
+  const takeNext = () => { try { const v = JSON.parse(localStorage.getItem(NEXT) || 'null'); localStorage.removeItem(NEXT); return v && okNext(v.p) && Date.now() - v.t < 30 * 60 * 1000 ? v.p : null; } catch (e) { return null; } };
+  (() => { const c = (new URLSearchParams(location.search).get('i') || '').toUpperCase(); if (/^[A-Z0-9]{4,12}$/.test(c)) { try { localStorage.setItem(INV, JSON.stringify({ c, t: Date.now() })); } catch (e) {} } })();
+  const invite = () => { try { const v = JSON.parse(localStorage.getItem(INV) || 'null'); return v && Date.now() - v.t < 30 * 864e5 ? String(v.c) : ''; } catch (e) { return ''; } };
+  const source = () => { try { const j = JSON.parse(sessionStorage.getItem('rg.src') || 'null'); if (j && j.src) return j; } catch (e) {} return window.REGRET_SRC || {}; };
   const hold = {
-    async put(v) { mark(true); try { const d = await idb(); await new Promise((ok, no) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').put(Object.assign({ at: Date.now() }, v), 'deck'); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
+    async put(v) { mark(true); keepNext(null); try { const d = await idb(); await new Promise((ok, no) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').put(Object.assign({ at: Date.now() }, v), 'deck'); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
     async get() { try { const d = await idb(); const v = await new Promise((ok, no) => { const q = d.transaction('hold').objectStore('hold').get('deck'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); if (v && Date.now() - v.at > DAY) { await hold.clear(); return null; } return v || null; } catch (e) { return null; } },
     async clear() { mark(false); try { const d = await idb(); await new Promise((ok) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').delete('deck'); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} },
   };
@@ -122,7 +132,7 @@
     showExtra(ses);
   }
   function showAuth(kind) {
-    S.kind = kind; say(H.auth(W, kind, {}));
+    S.kind = kind; say(H.auth(W, kind, { invited: kind === 'up' && !!invite() }));
     $('#rh-swap').addEventListener('click', (e) => { e.preventDefault(); showAuth(kind === 'up' ? 'in' : 'up'); });
     $('#rh-google').addEventListener('click', async () => {
       if (!sb) return err('err_off');
@@ -134,7 +144,8 @@
       const mail = $('#rh-email').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return err('email_bad');
       const b = $('#rh-mail'); b.disabled = true;
-      const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK } });   // an email we do not know yet gets its account, as on the live sign-in: no dead end on either screen
+      const sr = source();
+      const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK, data: { src: sr.src || '', code: sr.code || invite() || '' } } });   // an email we do not know yet gets its account, as on the live sign-in: no dead end on either screen
       b.disabled = false;
       if (r.error) return err(kind === 'in' && /signups? not allowed|not found/i.test(r.error.message || '') ? 'no_such_account' : 'err_upload');
       say(H.mail(W, mail));
@@ -263,13 +274,16 @@
     head.innerHTML = RN.header(W, { signed: !!ses, signin: '/?signin=1' });
     document.getElementById('rn-ft').innerHTML = RN.footer(W);
     RN.wireHeader(document);
-    if (q.get('signin') === '1' && !ses) { S.kind = 'in'; return showAuth('in'); }
+    const nx = okNext(q.get('next')) ? q.get('next') : null;
+    if (q.get('signin') === '1' && ses && nx) return location.replace(nx);                       // already signed in: straight back
+    if (q.get('signin') === '1' && !ses) { keepNext(nx); S.kind = q.has('i') && invite() ? 'up' : 'in'; return showAuth(S.kind); }
     // Back from Google or the email link: the held deck goes on to the extra information. The sign-in normally returns to /?resume=1; if it
     // returns to the plain home page instead (the address was not on the sign-in allow-list), a deck dropped in the last 30 minutes still goes on.
     const back = q.get('resume') === '1';
     const recent = ses && !back && OPEN ? await hold.get() : null;
     if (ses && (back || (recent && Date.now() - recent.at < 30 * 60 * 1000))) {
       const held = OPEN ? await hold.get() : null;
+      const to = takeNext(); if (to) return location.replace(to);   // the sign-in was started on another page (later than any deck drop): back to it
       try { history.replaceState(null, '', '/'); } catch (e) {}
       if (!OPEN) { await hold.clear(); return showHome(); }
       if (held) { mem = held; return showExtra(ses); }

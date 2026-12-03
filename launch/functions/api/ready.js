@@ -1,3 +1,6 @@
+import { gone } from './_gone.js';
+// CLOSED (3 Dec 2026): every method answers 410 before anything else runs. The old handler below is kept as legacyPost and is not a route.
+export const onRequest = gone;
 // POST /api/ready  { id }  with the visitor's own sign-in token: reads their deck, returns their report.
 // "Am I ready to pitch?", first working version (founder, 26 Nov 2026: "just do it so we could test it, then credits").
 // One request does everything while the page waits: no queue, no email yet. A report costs 10 credits, taken only once it is made
@@ -20,7 +23,7 @@ import { keepOpen } from './_ready/keep_open.js';
 const MAIN_TOKENS = 32000;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export async function onRequestPost(ctx) {
+export async function legacyPost(ctx) {
   const env = ctx.env || {};
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);

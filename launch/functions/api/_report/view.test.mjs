@@ -218,7 +218,7 @@ test('links that leave the site say so; links inside carry no mark', () => {
 test('one header, one footer: the same text every time, the same on every page, and the page draws neither itself', () => {
   assert.equal(RN.header(W, { signed: false }), RN.header(W, { signed: false })); assert.equal(RN.footer(W), RN.footer(W));
   assert.ok(!html().includes('<header') && !html().includes('<footer'));              // the page body holds neither: they come from the shared parts only
-  assert.ok(RN.header(W, { signed: false }).includes('/login/') && RN.header(W, { signed: true }).includes('/account/'));
+  assert.ok(RN.header(W, { signed: false }).includes('/?signin=1') && RN.header(W, { signed: true }).includes('/account/'));
   const src = fs.readFileSync(new URL('../../../js/rn-report.js', import.meta.url), 'utf8'); assert.ok(!/class="rn-head"|class="rn-foot"/.test(src));
 });
 test('no emoji and no stray arrows in anything the page draws', () => {
@@ -308,4 +308,11 @@ test('the ask chart: a quarter with under 5 rounds or under 25 days in the windo
   const h = R.askChart({ ...ROUNDS, quarters: [['2025-01-01', 30, 5e6], ['2025-04-01', 30, 6e6], ['2026-10-01', 30, 9e6]] }, W);
   assert.equal((h.match(/class="rn-cq"/g) || []).length, 2); assert.ok(h.includes('fill:#0A6B43') && h.includes('fill:#B5382A') && !h.includes('fill:#10201C;'));
   assert.ok(!R.askChart({ ...ROUNDS, quarters: [] }, W).includes('rn-cq'));                      // no quarters (an older database answer): the dots alone
+});
+test('the header\'s own classes never hide a label of the report (3 Dec: a shared class name hid Stage, Country, Sectors, Ask)', () => {
+  const css = fs.readFileSync(new URL('../../../rn.css', import.meta.url), 'utf8');
+  const hidden = [...css.matchAll(/([^{}]+)\{[^}]*display:none[^}]*\}/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim());
+  for (const cls of ['.rn-lab', '.rn-fact', '.rn-lab-b']) assert.ok(!hidden.includes(cls), cls + ' is hidden by a bare rule');
+  const head = RN.header(W, { signed: true }); assert.ok(!/class="rn-lab"/.test(head) && head.includes('class="rn-mlab"'));
+  assert.ok(html().includes('<span class="rn-lab">'));   // the facts strip draws its labels
 });

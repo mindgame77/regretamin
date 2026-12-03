@@ -67,9 +67,9 @@ def test_one_header_and_one_footer_on_every_page():
             continue                                                                   # drawn by rn-parts.js in the browser, from the same words
         if 'location.replace' in h and '<header' not in h:
             continue
-        assert h.count('<header class="rn-head">') == 1 and h.count('<footer class="rn-foot">') == 1, rel
+        assert h.count('<header class="rn-head"') == 1 and h.count('<footer class="rn-foot">') == 1, rel
         assert ('Am I ready to pitch' not in h or rel in ('terms/index.html', 'privacy/index.html')) and 'readynav' not in h, rel   # legal text: PM's call, listed in the write-up
-        head = h.split('<header class="rn-head">')[1].split('</header>')[0]
+        head = h.split('<header class="rn-head"', 1)[1].split('</header>')[0]
         for t, u in words['nav']:
             assert f'<a href="{u}">{t}</a>' in head, (rel, t)
         assert '<nav' not in h.split('<body>')[1].split('</header>')[0], rel
@@ -100,7 +100,7 @@ def test_no_page_links_to_the_old_upload_page():
 def test_the_old_report_and_score_addresses_lead_on():
     pages = dict(_html())
     assert '"/report-new/"+location.search' in pages['ready/index.html'] and 'noindex' in pages['ready/index.html']
-    assert 'content="0;url=/"' in pages['account/score/index.html'] and 'noindex' in pages['account/score/index.html']
+    assert 'id="myrepl"' in pages['account/score/index.html'] and 'http-equiv="refresh"' not in pages['account/score/index.html'] and 'noindex' in pages['account/score/index.html']   # My score lists the reports again (3 Dec)
     assert 'url=../plans/' in pages['pricing/index.html'].replace('"', '')
 
 
@@ -164,6 +164,28 @@ def test_the_header_shows_credits_and_the_invite_gift_when_signed_in():
     # Founder, 3 Dec: "I don't see invite link that's supposed to be at the top. I don't see credits that's supposed to be on top."
     import sys; sys.path.insert(0, os.path.join(ROOT, 'launch'))
     js = open(os.path.join(ROOT, 'launch', 'js', 'rn-parts.js'), encoding='utf-8').read()
-    assert 'id="left" href="/plans/"' in js and 'id="rn-inv" href="/account/invite/"' in js and "rpc('check_balance'" in js
+    assert 'id="left" href="/plans/"' in js and 'id="invbtn"' in js and "rpc('check_balance'" in js
     page = open(os.path.join(ROOT, 'launch', 'build.py'), encoding='utf-8').read()
-    assert 'id="left" href="/plans/"' in page and 'id="rn-inv" href="/account/invite/"' in page   # the old pages' header is the same one
+    assert 'id="left" href="/plans/"' in page and 'id="invbtn"' in page   # the old pages' header is the same one
+
+
+def test_the_header_keeps_everything_the_old_one_did():
+    # Founder, 3 Dec: "I specifically asked to keep everything." The switch-on header had dropped the account menu, the Pricing link, the
+    # invite box and the list of reports. Every built page with a header carries them, with the ids js/app.js fills and wires.
+    words = json.load(open(os.path.join(ROOT, 'launch', 'rn-words.json'), encoding='utf-8'))['words']
+    assert ['Pricing', '/plans/'] in words['nav'] and words['brand'] == 'Regretamin'
+    assert [t for t, _ in words['account_menu']] == ['Account', 'My firms', 'My decks', 'Invite friends']
+    n = 0
+    for rel, h in _html():
+        if '<header class="rn-head"' not in h:
+            continue
+        head = h.split('<header class="rn-head"', 1)[1].split('</header>')[0]
+        for i in ('acctbtn', 'acctdd', 'av', 'ddem', 'ddplan', 'signout', 'invw', 'invbtn', 'invbox', 'invlink', 'invcopy', 'left', 'signin'):
+            assert head.count(f'id="{i}"') == 1, (rel, i)
+        for t, u in words['account_menu']:
+            assert f'<a href="{u}">{t}</a>' in head, (rel, t)
+        assert '>Buy more credits</a>' in head and '>Sign out</a>' in head and '<span class="rn-name">Regretamin</span>' in head, rel
+        assert 'id="ddleft"' not in head and head.count('id="left"') == 1, rel   # credits are shown once: the pill (founder, 3 Dec)
+        assert head.index('id="signout"') > head.index('id="acctdd"'), rel          # Sign out sits inside the account menu, not in the bar
+        n += 1
+    assert n > 10

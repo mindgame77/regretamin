@@ -40,6 +40,8 @@
     const on = (sel, fn) => { const el = root.querySelector(sel); if (el) el.addEventListener('click', fn); };
     on('#rp-prev', () => show(at - 1, true)); on('#rp-next', () => show(at + 1, true));
     on('#rn-pdf', (e) => savePdf(e.currentTarget));
+    // "Download PDF" in My decks opens the report with ?pdf=1: the download starts by itself, once (the button is on the first card).
+    if (new URLSearchParams(location.search).get('pdf') === '1' && !window.__rnPdfAsked) { const b = document.getElementById('rn-pdf'); if (b) { window.__rnPdfAsked = true; setTimeout(() => b.click(), 300); } }
     on('#rn-ai', async (e) => { const b = e.currentTarget, t = b.textContent; try { await navigator.clipboard.writeText(R.aiText(view, WORDS)); b.textContent = W.ai_done; setTimeout(() => { b.textContent = t; }, 1800); } catch (er) { /* the browser refused */ } });
     const f = root.querySelector('#rn-fb');
     if (f) {

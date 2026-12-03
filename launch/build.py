@@ -49,17 +49,6 @@ def pricing_inner(close=True):  # shared by the Pricing popup and /plans/
 def pricing_modal():  # nav "Pricing" popup
     return f'<div class="ov" id="paywall" hidden><div class="md w">{pricing_inner()}</div></div>'
 
-def signup_inner(close=True):  # shared by the sign-in popup and /login/
-    su = S['signup']
-    x = '<button class="x" data-close aria-label="Close">×</button>' if close else ''
-    return f'''<div class="sgi sgcard">{x}<div class="sg4" aria-hidden="true"><b>+4</b><span>free<br>credits</span></div><h2 id="suh" data-t="{su["title"]}">{su["title"]}</h2><p class="s" id="sus">{su["sub"]}</p>
-<button type="button" class="gbx" id="google"><span class="gi">{GLOGO}</span><span class="gl">{su["google"]}</span></button><div class="orx">{su["or"]}</div><div class="emr"><input class="in" id="em" type="email" placeholder="{su["email_placeholder"]}" aria-label="{su["email_aria"]}"><button type="button" class="btn o" id="magic">{su["magic"]}</button></div><p class="sgt">{"".join(f"<span>{t}</span>" for t in su["trust"])}</p>
-<hr class="sudiv"><p class="sufoot"><span id="sufootnew">{su["have"]} <button type="button" id="sulinkin">{su["sign_in"]}</button></span><span id="sufootin" hidden><button type="button" id="sulinknew">{su["title"]}</button></span></p><p class="msg" id="sumsg"></p></div>'''
-
-def signup_modal():
-    su = S['signup']
-    return f'<div class="ov sgo" id="signup" hidden><div class="md sgm" role="dialog" aria-modal="true" aria-labelledby="suh">{signup_inner()}</div></div>'
-
 def outcredits_modal():  # signed-out purchase (approved out-of-credits popup). Not the Sign in popup.
     o = S['outcredits']
     return f'''<div class="ov sgo" id="outcredits" hidden><div class="md sgm" role="dialog" aria-modal="true" aria-labelledby="outh"><div class="sgi">
@@ -93,14 +82,21 @@ def rn_header():
     from html import escape as e
     nav = ''.join(f'<a href="{e(h, quote=True)}">{e(t)}</a>' for t, h in RNW['nav'])
     cl, inv = RNW['credits_left'], e(RNW['invite'])
-    mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{e(cl[0], quote=True)}" data-many="{e(cl[1], quote=True)}"></a>'
-            f'<a class="rn-gift" id="rn-inv" href="/account/invite/" aria-label="{inv}" title="{inv}">{GIFT}<span class="rn-gl">{inv}</span></a>')
-    acct = (f'<a href="/login/" id="signin" data-open="signup">{e(RNW["sign_in"])}</a><span id="acct" hidden>{mine}<a href="/account/">{e(RNW["account"])}</a>'
-            f'<a href="#" id="signout">{e(RNW["sign_out"])}</a></span>')
-    return ('<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span>'
+    OUT = '<svg class="rn-oi" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>'
+    CHEV = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>'
+    q = lambda t: ''.join({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}.get(ch, ch) for ch in str(t))   # the same escaping as js/rn-parts.js esc()
+    mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{q(cl[0])}" data-many="{q(cl[1])}" data-buy="{q(RNW["buy_short"])}"></a>'
+            f'<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="{inv}" title="{inv}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
+            f'<div class="rn-ivbox" id="invbox" hidden><b>{q(RNW["invite_box_title"])}</b><p>{q(RNW["invite_box_text"])}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="{q(RNW["invite_link_aria"])}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="{q(RNW["copied_btn"])}">{q(RNW["copy_btn"])}</button></div></div></span>'
+            f'<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>{q(RNW["account"])}</span>{CHEV}</button>'
+            f'<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>'
+            + f'<span class="rn-mlab">{q(RNW["account_label"])}</span>' + ''.join(f'<a href="{q(h)}">{q(t)}</a>' for t, h in RNW['account_menu'])
+            + f'<a href="/plans/" data-open="paywall">{q(RNW["buy_more"])}</a><div class="rn-sep"></div><a href="#" id="signout">{OUT}{q(RNW["sign_out"])}</a></div></span>')
+    acct = f'<a href="/?signin=1" id="signin" class="rn-si" data-open="signup">{q(RNW["sign_in"])}</a><span id="acct" hidden>{mine}</span>'
+    return (f'<header class="rn-head" data-free="{q(RNW["plan_free"])}"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">{q(RNW["brand"])}</span>'
             f'<span class="rn-tag">{e(RNW["tagline"])}</span></span></a>'
-            f'<button type="button" class="rn-burger" id="rn-bg" aria-label="{e(RNW["menu"])}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>'
-            f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">{nav}{acct}</div></header>')
+            f'<button type="button" class="rn-burger" id="rn-bg" aria-label="{e(RNW["menu"])}" aria-expanded="false" aria-controls="rn-nav"><svg class="rn-bo" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg><svg class="rn-bx" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l14 14M20 6L6 20"/></svg></button>'
+            f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-mlab">{q(RNW["menu"])}</span>{nav}{acct}</div></header>')
 
 
 def rn_footer():
@@ -121,7 +117,8 @@ def page(path, body, root, title=S['brand'], company=False, active='', head='', 
     scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script><script defer src="{root}my-investors.js?v={V["myinv"]}"></script>' if firms else '')
     nav = rn_header()
     rn_css, rn_js = shell_assets()
-    modals = (signup_modal() if modals in ('both', 'signup') else '') + (pricing_modal() if modals in ('both', 'pricing') else '') + outcredits_modal()
+    # no sign-in popup since 3 Dec: every page uses the one sign-in screen on the home page (js/app.js goSign)
+    modals = (pricing_modal() if modals in ('both', 'pricing') else '') + outcredits_modal()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w').write(f'''<!doctype html><html lang="en"><head>{'<meta name="robots" content="noindex">' if NOINDEX else ''}<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(title)}</title>{GA_HEAD}{head}
 <link rel="icon" href="{root}logo.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="{root}style.css?v={V['css']}">{rn_css}<script>window.REGRET={json.dumps(CFG)};window.REGRET_ROOT="{root}";{AUTH_HINT}</script>
@@ -347,7 +344,7 @@ def pay_case(root=''):  # simpler unlock popup (approved mockup). Summary and /f
             f'<button class="pb v big" id="usecheck" type="button" disabled>{p["check"]}</button>'
             f'<p class="helper" id="preadyh" hidden>{p["ready_help"]}</p><p class="msg" id="pmsg2"></p>'
             f'<div class="lks"><a href="{root}plans/" data-open="paywall">{p["see_plans"]}</a>'
-            f'<span id="psign">{p["have_account"]} <a href="{root}login/" data-open="signup">{p["sign_in"]}</a></span></div></div></div>')
+            f'<span id="psign">{p["have_account"]} <a href="/?signin=1" data-open="signup">{p["sign_in"]}</a></span></div></div></div>')
 
 def firm_shell(F, root, tab):  # both tabs in one shell. tab is the one shown before JS runs.
     Q, r = S['summary'], S['result']

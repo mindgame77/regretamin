@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onRequestPost } from '../ready.js';
+import { legacyPost as onRequestPost } from '../ready.js';
 
 // A dry run of /api/ready with stand-ins for the database and the model.
 function world({ geo, credits = 'ok', charge = 'ok', v3 = null }) {

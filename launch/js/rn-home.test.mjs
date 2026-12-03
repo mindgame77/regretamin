@@ -91,7 +91,7 @@ test('Continue on the extra-information screen submits its form', async () => {
 test('numbers: only ones that were read; nothing is made up', () => {
   assert.ok(Object.values(home.stats).every((x) => Object.keys(x).join() === 'label'), 'the words file holds no numbers');
   const a = H.home(W, S, { tab: 'pdf' });
-  assert.match(a, /1,234/); assert.match(a, /567 VC firms/);
+  assert.match(a, /1,234/); assert.match(a, /<span class="rh-n">567<\/span> VC firms/);
   assert.equal((a.match(/class="rh-num"/g) || []).length, 2);          // startups and cases have no source: no number
   assert.doesNotMatch(a, new RegExp(W.added));                           // no deltas read, so no "added this week"
   const b = H.home(W, NONE, { tab: 'pdf' });
@@ -129,7 +129,24 @@ test('switched off: the box takes nothing and says so; the map button stays', ()
 });
 
 test('each tile opens its map (founder, 3 Dec)', () => {
-  assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' });
+  assert.deepEqual(H.MAPS, { deals: '/map/?view=flow', firms: '/map/?view=top&chart=active', startups: '/map/?view=founders', cases: '/map/?view=hot' });   // Legal cases opens Trends ('hot'), VC firms opens Most active
   const html = H.tiles({ deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } });
-  assert.equal((html.match(/<a class="rh-tile" href="\/map\/(\?view=(flow|top|founders))?"/g) || []).length, 4);
+  assert.equal((html.match(/<a class="rh-tile" href="\/map\/\?view=(flow|top&amp;chart=active|top&chart=active|founders|hot)"/g) || []).length, 4);
+});
+test('the dragons headline: the firm count is the live number, in orange (founder, 3 Dec)', () => {
+  const stats = (n) => ({ ...S, firms: { ...S.firms, n } });
+  assert.ok(H.home(W, stats(7025), { tab: 'pdf' }).includes('<span class="rh-n">7,025</span>'));
+  assert.ok(H.home(W, stats(7026), { tab: 'pdf' }).includes('<span class="rh-n">7,026</span>'));   // it follows the count
+  assert.ok(!H.home(W, NONE, { tab: 'pdf' }).includes('rh-n'));                                      // no count: the plain headline, no number
+});
+test('one sign-in for the whole site: the invited wording, and the page script goes back only to a path on this site (founder, 3 Dec)', () => {
+  const plain = H.auth(W, 'up', {}), inv = H.auth(W, 'up', { invited: true });
+  assert.ok(plain.includes(W.signup_title) && !plain.includes(W.invited_title));
+  assert.ok(inv.includes(W.invited_title) && inv.includes(W.invited_sub));
+  assert.ok(!H.auth(W, 'in', { invited: true }).includes(W.invited_title));                // signing in is never "invited"
+  const src = fs.readFileSync(new URL('./rn-home-page.js', import.meta.url), 'utf8');
+  const okNext = new Function('return ' + src.match(/const okNext = ([^\n]+);\n/)[1])();
+  for (const p of ['/map/', '/map/?view=top', '/vc/a16z/', '/account/#plan']) assert.ok(okNext(p), p);
+  for (const p of ['/', '', '//evil.com', '/\\evil.com', 'https://evil.com', 'javascript:alert(1)', '/a b', null, '/' + 'x'.repeat(400)]) assert.ok(!okNext(p), String(p));
+  assert.ok(src.includes("data: { src: sr.src || '', code: sr.code || invite() || '' }"));   // a new account keeps the visit's source and the friend's code
 });

@@ -124,7 +124,7 @@ test('demo addresses work on *.pages.dev only, never on regretamin.com', async (
   assert.equal(demoHost('www.regretamin.com'), false);
   assert.equal(demoHost('regretamin.com.pages.dev.evil.com'), false);
   assert.equal(demoHost('abc123.regretamin.pages.dev'), true);
-  const get = (u) => demoApi.onRequestGet({ request: new Request(u) });
+  const get = (u) => demoApi.legacyGet({ request: new Request(u) });
   assert.equal((await get('https://regretamin.com/api/ready-demo?name=finished-8')).status, 404);
   assert.equal((await get('https://www.regretamin.com/api/ready-demo')).status, 404);
   const ok = await get('https://abc123.regretamin.pages.dev/api/ready-demo?name=finished-8');

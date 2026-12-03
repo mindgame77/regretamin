@@ -1,3 +1,6 @@
+import { gone } from './_gone.js';
+// CLOSED (3 Dec 2026): every method answers 410 before anything else runs. The old handler below is kept as legacyPost and is not a route.
+export const onRequest = gone;
 // POST /api/ready-view  { id }  with the visitor's own sign-in token: their finished report, as the page may show it.
 // The report page opens saved reports through here rather than reading the row itself, so the firm groups the page does not
 // show ("knows your sector, not buying now" and "long shots"; founder, 29 Nov 15:04) are not sent to it (forPage). Read-only:
@@ -8,7 +11,7 @@ import { matchCall } from './_ready/match_call.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export async function onRequestPost(ctx) {
+export async function legacyPost(ctx) {
   const env = ctx.env || {};
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);
