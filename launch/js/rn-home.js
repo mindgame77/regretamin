@@ -6,6 +6,7 @@
   const { esc, fill, button } = RN;
   const MAX = 20 * 1024 * 1024, WORDS = 1000;
   const num = (n) => Number(n).toLocaleString('en-US');
+  const real = (n) => Number.isFinite(n) && n >= 0;                       // a number is shown only when it was read; never a stand-in
 
   // ---- the checks (the same rules on the page and in tests) -----------------------------------------------------------------
   // A file: a PDF (by its name or its type), not empty, at most 20 MB. The first bytes are checked by the page when the file is read.
@@ -53,7 +54,7 @@
     return ['deals', 'firms', 'startups', 'cases'].map((k) => {
       const s = stats[k], t = TILES[k];
       return `<div class="rh-tile"><div class="rh-art">${DOTS('#C9D4D0', t.vb)}<svg viewBox="0 0 380 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">${t.art}</svg></div>`
-        + `<div class="rh-num"><b>${num(s.n)}</b><span>${TRI} +${num(s.d)}</span></div><div class="rh-lab"><span>${esc(s.label)}</span>${ARROW}</div></div>`;
+        + (real(s.n) ? `<div class="rh-num"><b>${num(s.n)}</b>${real(s.d) ? `<span>${TRI} +${num(s.d)}</span>` : ''}</div>` : '') + `<div class="rh-lab"><span>${esc(s.label)}</span>${ARROW}</div></div>`;
     }).join('');
   }
 
@@ -75,7 +76,7 @@
       + `<div class="rh-go">${button(W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`
       + `<figure class="rh-quote">${o.photo ? `<img src="${esc(o.photo)}" alt="${esc(W.quote_by)}" width="56" height="56">` : `<span class="rh-ph" aria-hidden="true">${esc(String(W.quote_by || '').trim().slice(0, 1))}</span>`}<div><blockquote>“${esc(W.quote)}”</blockquote><figcaption>— ${esc(W.quote_by)}</figcaption></div></figure>`
       + `</div></section>`
-      + `<section class="rh-dr"><div class="rh-drin"><div class="rh-drh"><h2>${esc(fill(W.dragons, { n: num(stats.firms.n) })).replace(/\. And /, '.<br class="rh-br"> And ')}</h2><p>${esc(W.dragons_sub)}</p><div class="rh-mono">${TRI} ${esc(W.added)}</div></div><div class="rh-tiles">${tiles(stats)}</div></div></section>`;
+      + `<section class="rh-dr"><div class="rh-drin"><div class="rh-drh"><h2>${esc((real(stats.firms.n) ? fill(W.dragons, { n: num(stats.firms.n) }) : W.dragons_plain)).replace(/\. And /, '.<br class="rh-br"> And ')}</h2><p>${esc(W.dragons_sub)}</p>${['deals', 'firms', 'startups', 'cases'].some((k) => real(stats[k].d)) ? `<div class="rh-mono">${TRI} ${esc(W.added)}</div>` : ''}</div><div class="rh-tiles">${tiles(stats)}</div></div></section>`;
   }
 
   // Sign in (kind 'in') and sign up (kind 'up'): Google or an email link, no password.
@@ -105,16 +106,20 @@
   function reading(W, stats, job) {
     const lines = IDS.map((id, i) => { const f = job && Array.isArray(job.lines) ? job.lines.find((l) => l && l.id === id) : null; return { id, state: f && /^(done|now|wait)$/.test(f.state) ? f.state : (i === 0 && !job ? 'now' : 'wait') }; });
     const pts = job && job.counts && Number.isInteger(job.counts.points) ? job.counts.points : null;
-    const text = { deck: W.step_deck, claims: W.step_claims, points: pts ? fill(W.step_points, { points: pts }) : W.step_points_plain, deals: fill(W.step_deals, { deals: num(stats.deals.n) }), firms: fill(W.step_firms, { firms: num(stats.firms.n) }), views: W.step_views, write: W.step_write };
+    const text = { deck: W.step_deck, claims: W.step_claims, points: pts ? fill(W.step_points, { points: pts }) : W.step_points_plain, deals: real(stats.deals.n) ? fill(W.step_deals, { deals: num(stats.deals.n) }) : W.step_deals_plain, firms: real(stats.firms.n) ? fill(W.step_firms, { firms: num(stats.firms.n) }) : W.step_firms_plain, views: W.step_views, write: W.step_write };
     const mark = { done: '<span class="rh-m rh-done"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#0A6B43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7.5l3.2 3L12 3.5"/></svg></span>', now: '<span class="rh-m rh-now"><i></i></span>', wait: '<span class="rh-m rh-wait"></span>' };
     return `<section class="rh-center"><div class="rh-panel rh-wide" role="status" aria-live="polite"><h1 class="rh-h">${esc(W.reading_title)}</h1><p class="rh-p">${esc(W.reading_sub)}</p>`
       + `<ol class="rh-steps">${lines.map((l) => `<li class="rh-s rh-${l.state}"${l.state === 'now' ? ' aria-current="step"' : ''}>${mark[l.state]}<span>${esc(text[l.id])}</span></li>`).join('')}</ol></div></section>`;
   }
-  // A stopped job or an upload that failed: one plain line in the same card (the error screens are step 4).
-  function stopped(W, key, again) {
-    return `<section class="rh-center"><div class="rh-panel"><h1 class="rh-h">${esc(W.err_title)}</h1><p class="rh-p">${esc(W[key] || W.err_busy)}</p><div class="rh-go">${button(again ? W.err_retry : W.err_home, { kind: 'orange', id: again ? 'rh-retry' : 'rh-restart' })}</div></div></section>`;
+  // The error screens (board 3): what went wrong in plain words, one button. `key` is a words key (err_not_pdf ...); its title is key + '_title'.
+  // The button is "Try again" and what it does is the controller's: the screen only carries id rh-retry.
+  const SCREENS = ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https', 'err_link_pdf', 'err_link_gone', 'err_unreadable', 'err_busy', 'err_credits', 'err_limit', 'err_upload', 'err_gone', 'err_off'];
+  function stopped(W, key) {
+    const k = SCREENS.includes(key) ? key : 'err_busy';
+    return `<section class="rh-center"><div class="rh-panel rh-err-screen" role="alert"><h1 class="rh-h">${esc(W[k + '_title'] || W.err_title)}</h1><p class="rh-p">${esc(W[k] || W.err_busy)}</p>`
+      + `<div class="rh-go">${button(W.err_retry, { kind: 'dark', id: 'rh-retry' })}</div></div></section>`;
   }
 
-  const API = { MAX, WORDS, checkFile, checkLink, isPdfBytes, words, home, auth, mail, extra, reading, stopped, tiles, num };
+  const API = { SCREENS, real, MAX, WORDS, checkFile, checkLink, isPdfBytes, words, home, auth, mail, extra, reading, stopped, tiles, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNHome = API;
 })(typeof window !== 'undefined' ? window : this);

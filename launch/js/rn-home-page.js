@@ -10,7 +10,21 @@
   const RN = window.RN, H = window.RNHome;
   const read = (id) => { try { return JSON.parse(document.getElementById(id).textContent); } catch (e) { return null; } };
   const SITE = read('rn-words') || { words: {} }, HOME = read('rn-home') || { words: {}, stats: {} };
-  const W = Object.assign({}, SITE.words, HOME.words), STATS = HOME.stats;
+  const W = Object.assign({}, SITE.words, HOME.words);
+  // The numbers: read from the database, the same answer the map's headline uses (the ready-made opening view, counted every 15 minutes;
+  // the live count when there is none). totals.world.deals and .firms. A number that could not be read stays empty and the page shows the
+  // line without it. Startups and legal cases have no source yet: they stay empty.
+  const STATS = JSON.parse(JSON.stringify(HOME.stats));
+  async function loadStats() {
+    if (!sb) return;
+    try {
+      let r = await sb.rpc('v2_map_cached', { p_key: 'summary' });
+      if (r.error || !r.data) r = await sb.rpc('v2_map_summary', {});
+      const t = r && !r.error && r.data && r.data.totals && r.data.totals.world;
+      if (t && Number.isInteger(t.deals) && t.deals > 0) STATS.deals.n = t.deals;
+      if (t && Number.isInteger(t.firms) && t.firms > 0) STATS.firms.n = t.firms;
+    } catch (e) { /* no numbers, no made-up numbers */ }
+  }
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const BACK = location.origin + '/home-new/?resume=1';
   const DAY = 24 * 3600 * 1000;
@@ -42,7 +56,7 @@
     const drop = $('#rh-drop'), pick = $('#rh-pick'), inp = $('#rh-file');
     root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { const l = $('#rh-link'); if (l) S.link = l.value; S.tab = b.dataset.tab; showHome(); }));
     if (drop) {
-      const take = (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; S.error = bad; return showHome(); } S.file = f; showHome(); };
+      const take = (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; return fail(bad, backToBox('pdf')); } S.file = f; showHome(); };
       pick.addEventListener('click', (e) => { e.stopPropagation(); inp.click(); });
       drop.addEventListener('click', () => inp.click());
       drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
@@ -59,16 +73,16 @@
   async function onCheck() {
     if (S.tab === 'pdf') {
       const bad = H.checkFile(S.file);
-      if (bad) { return err(bad); }
+      if (bad) return fail(bad, backToBox('pdf'));
       let head5 = null; try { head5 = new Uint8Array(await S.file.slice(0, 5).arrayBuffer()); } catch (e) { head5 = null; }
-      if (!head5) return err('err_unreadable');
-      if (!H.isPdfBytes(head5)) return err('err_not_pdf');
+      if (!head5) return fail('err_unreadable', backToBox('pdf'));
+      if (!H.isPdfBytes(head5)) return fail('err_not_pdf', backToBox('pdf'));
       mem = { kind: 'file', file: S.file };
       await hold.put({ kind: 'file', file: S.file, name: S.file.name, size: S.file.size });
     } else {
       const l = $('#rh-link'); S.link = l ? l.value : S.link;
       const c = H.checkLink(S.link);
-      if (c.error) return err(c.error);
+      if (c.error) return fail(c.error, backToBox('link'));
       mem = { kind: 'link', url: c.url };
       await hold.put({ kind: 'link', url: c.url });
     }
@@ -145,17 +159,19 @@
     } catch (e) { return null; } finally { try { if (pdf) pdf.destroy(); } catch (e) {} }
   }
 
-  const stop = (key, again, retry) => { say(H.stopped(W, key, again)); const b = $(again ? '#rh-retry' : '#rh-restart'); b.addEventListener('click', () => { if (again && retry) retry(); else location.href = '/home-new/'; }); };
+  // An error screen: what went wrong, one button. What the button does is `retry`; by default it goes back to the box.
+  const fail = (key, retry) => { say(H.stopped(W, key)); $('#rh-retry').addEventListener('click', () => (retry || showHome)()); };
+  const backToBox = (tab) => () => { if (tab) S.tab = tab; S.file = null; showHome(); };
   async function run(ses, extra, release) {
     const held = mem || (await hold.get());
-    if (!held) { release(); S.error = 'err_gone'; return showHome(); }   // the browser lost it: back to the box, with one plain line
+    if (!held) { release(); return fail('err_gone'); }   // the browser lost it: back to the box, with one plain line
     const uid = ses.user.id, tok = ses.access_token;
     say(H.reading(W, STATS, null));
     let path, name, buf = null;
     if (held.kind === 'file') {
       const file = held.file instanceof Blob ? held.file : null;
       try { buf = await file.arrayBuffer(); } catch (e) { buf = null; }
-      if (!buf) return stop('err_unreadable', false);
+      if (!buf) { await hold.clear(); mem = null; return fail('err_unreadable', backToBox('pdf')); }
       name = held.name || file.name || 'deck.pdf';
       const mark = await fingerprint(buf), safe = String(name).replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80) || 'deck.pdf';
       path = `${uid}/${mark ? mark + '-' : ''}${Date.now()}-${safe}`;
@@ -166,18 +182,20 @@
         up = await sb.storage.from('decks').upload(path, body, { contentType: 'application/pdf', upsert: false });
         if (up.error && /already exists|duplicate/i.test(up.error.message || '')) up = { error: null };
       }
-      if (up.error) return stop(up.error.statusCode == 413 || up.error.status == 413 ? 'err_too_large' : 'err_upload', true, () => run(ses, extra, release));
+      if (up.error) return fail(up.error.statusCode == 413 || up.error.status == 413 ? 'err_too_large' : 'err_upload', () => run(ses, extra, release));
     } else {
       const q = await fetch('/api/report-link', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ url: held.url }) }).catch(() => null);
       const j = q ? await q.json().catch(() => ({})) : {};
       if (!q || !q.ok) {
         const key = !q ? 'err_upload' : q.status === 401 ? 'err_gone' : q.status === 404 ? 'err_off' : j.error === 'too_large' ? 'err_too_large' : j.error === 'not_pdf' ? 'err_link_pdf' : j.error === 'unreachable' ? 'err_link_gone' : j.error === 'bad_link' ? 'err_link' : 'err_upload';
-        return stop(key, false);
+        if (key === 'err_upload') return fail(key, () => run(ses, extra, release));   // the connection, not the link: the same link again
+        await hold.clear(); mem = null; S.link = held.url; S.tab = 'link';           // the link is shown again in the box
+        return fail(key, backToBox('link'));
       }
       path = j.path; name = j.name;
     }
     const ins = await sb.from('ready_reports').insert({ deck_path: path, deck_name: String(name).slice(0, 200), linkedin: extra.linkedin, note: extra.note }).select('id').single();
-    if (ins.error || !ins.data) return stop('err_upload', true, () => run(ses, extra, release));
+    if (ins.error || !ins.data) return fail('err_upload', () => run(ses, extra, release));
     const rid = ins.data.id;
     await hold.clear(); mem = null;                    // from here the deck is in the founder's own private folder: the browser's copy is not needed
     if (buf) makeSlides(buf, rid, uid);                // the pictures are made while the report is read
@@ -190,7 +208,7 @@
       const g = await sb.from('ready_reports').select('result').eq('id', rid).maybeSingle();
       const job = g.data && g.data.result && g.data.result.job;
       if (!done && job) {
-        if (job.failScreen) { done = true; return stop(job.failScreen === 'still_working' ? 'err_busy' : 'err_unreadable', true, () => { location.href = '/home-new/?report=' + encodeURIComponent(rid); }); }
+        if (job.failScreen) { done = true; return job.failScreen === 'still_working' ? fail('err_busy', () => { done = false; say(H.reading(W, STATS, null)); follow(rid, tok); }) : fail('err_unreadable', backToBox('pdf')); }
         say(H.reading(W, STATS, job));
       }
       if (!done) setTimeout(poll, 3000);
@@ -201,12 +219,13 @@
     const j = q ? await q.json().catch(() => ({})) : {};
     if (q && q.ok && j.report) { location.href = '/report-new/?report=' + encodeURIComponent(rid); return; }
     const key = !q ? 'err_busy' : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : 'err_busy';
-    stop(key, key === 'err_busy', () => { done = false; follow(rid, tok); });
+    fail(key, key === 'err_busy' || key === 'err_credits' ? () => { say(H.reading(W, STATS, null)); follow(rid, tok); } : backToBox('pdf'));
   }
 
   // ---- start ------------------------------------------------------------------------------------------------------------------
   async function start() {
     const q = new URLSearchParams(location.search), ses = await session();
+    await Promise.race([loadStats(), new Promise((r) => setTimeout(r, 1500))]);   // the numbers that arrive later are used by the reading screen
     head.innerHTML = RN.header(W, { signed: !!ses, signin: '/home-new/?signin=1' });
     document.getElementById('rn-ft').innerHTML = RN.footer(W);
     RN.wireHeader(document);
@@ -215,7 +234,7 @@
       const held = await hold.get();
       try { history.replaceState(null, '', '/home-new/'); } catch (e) {}
       if (held) { mem = held; return showExtra(ses); }
-      S.error = 'err_gone';
+      return fail('err_gone');
     }
     showHome();
   }

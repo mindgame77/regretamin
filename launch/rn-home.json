@@ -56,41 +56,50 @@
   "step_write": "Writing your report",
   "err_title": "Something stopped us.",
   "err_not_pdf": "We read PDF files only. Export your deck as a PDF and add that.",
-  "err_too_large": "That file is larger than 20 MB. Export a smaller PDF.",
+  "err_too_large": "Over 20 MB. Export a smaller PDF.",
   "err_empty": "That file is empty.",
   "err_link": "That link does not lead to a PDF we can read. Use a direct link to a PDF, or a public Google Drive or Dropbox file.",
   "err_link_https": "Use a link that starts with https://.",
-  "err_unreadable": "We could not read that file. Save it to your device, then add it again.",
+  "err_unreadable": "Maybe the slides are images only. Try another export. Nothing was charged.",
   "err_upload": "The upload did not go through. Check your connection and try again.",
   "err_gone": "Your file is no longer in this browser. Add it again.",
-  "err_credits": "You do not have enough credits for a report.",
+  "err_credits": "A report costs 25 credits and your balance is lower. Add credits, then try again.",
   "err_limit": "That is the limit for today. Try again tomorrow.",
   "err_off": "This page is not open yet.",
-  "err_busy": "Something is not working on our side. Nothing was charged. Try again in a few minutes.",
+  "err_busy": "This is taking longer than we planned. Nothing was charged and your deck is saved. Try again in a minute.",
   "err_retry": "Try again",
   "err_home": "Back to the start",
   "err_link_pdf": "That link opens a page, not a PDF. Use a direct link to the PDF.",
-  "err_link_gone": "We could not open that link. Check that anyone with the link can view it."
+  "err_link_gone": "We could not open that link. Check that anyone with the link can view it.",
+  "dragons_plain": "Here be dragons. And a lot of VC firms.",
+  "step_deals_plain": "Comparing with the deals in our database",
+  "step_firms_plain": "Matching you with VC firms",
+  "err_not_pdf_title": "That is not a PDF",
+  "err_too_large_title": "That file is too large",
+  "err_empty_title": "That file is empty",
+  "err_link_title": "That link does not work",
+  "err_link_https_title": "That link does not work",
+  "err_link_pdf_title": "That link is not a PDF",
+  "err_link_gone_title": "We could not open that link",
+  "err_unreadable_title": "We could not read it",
+  "err_busy_title": "Still working",
+  "err_credits_title": "Not enough credits",
+  "err_limit_title": "That is the limit for today",
+  "err_upload_title": "The upload did not go through",
+  "err_gone_title": "We lost your file",
+  "err_off_title": "Not open yet"
  },
  "stats": {
   "deals": {
-   "n": 83161,
-   "d": 3736,
    "label": "Deals"
   },
   "firms": {
-   "n": 7037,
-   "d": 1335,
    "label": "VC firms"
   },
   "startups": {
-   "n": 44500,
-   "d": 1191,
    "label": "Startups"
   },
   "cases": {
-   "n": 724,
-   "d": 7,
    "label": "Legal cases"
   }
  },
@@ -102,6 +111,7 @@
   "a chosen-file state of the drop box (not drawn)",
   "the open burger menu on a phone (not drawn)",
   "error screens (step 4); here a plain line in the same card",
-  "err_link_pdf, err_link_gone: new placeholder lines for a link that is not a PDF or cannot be opened (the error screens are step 4)."
+  "err_link_pdf, err_link_gone: new placeholder lines for a link that is not a PDF or cannot be opened (the error screens are step 4).",
+  "Step 4: the error screens' titles and lines (err_*_title and err_*), dragons_plain, step_deals_plain, step_firms_plain. All placeholders; err_credits has no 'add credits' link because no page for it is settled."
  ]
 }

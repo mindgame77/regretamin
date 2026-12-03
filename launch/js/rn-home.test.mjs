@@ -6,7 +6,9 @@ const require = createRequire(import.meta.url);
 const H = require('./rn-home.js'), RN = require('./rn-parts.js');
 const home = JSON.parse(fs.readFileSync(new URL('../rn-home.json', import.meta.url)));
 const site = JSON.parse(fs.readFileSync(new URL('../rn-words.json', import.meta.url)));
-const W = Object.assign({}, site.words, home.words), S = home.stats;
+const W = Object.assign({}, site.words, home.words);
+const S = { deals: { n: 1234, label: 'Deals' }, firms: { n: 567, label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } };   // invented counts
+const NONE = { deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } };
 const f = (name, size, type = 'application/pdf') => ({ name, size, type });
 
 test('a file: PDF only, not empty, at most 20 MB', () => {
@@ -84,4 +86,37 @@ test('Continue on the extra-information screen submits its form', async () => {
   assert.match(src, /id: 'rh-cont', submit: true/);
   const parts = fs.readFileSync(new URL('./rn-parts.js', import.meta.url), 'utf8');
   assert.match(parts, /o\.submit \? 'submit' : 'button'/);
+});
+
+test('numbers: only ones that were read; nothing is made up', () => {
+  assert.ok(Object.values(home.stats).every((x) => Object.keys(x).join() === 'label'), 'the words file holds no numbers');
+  const a = H.home(W, S, { tab: 'pdf' });
+  assert.match(a, /1,234/); assert.match(a, /567 VC firms/);
+  assert.equal((a.match(/class="rh-num"/g) || []).length, 2);          // startups and cases have no source: no number
+  assert.doesNotMatch(a, new RegExp(W.added));                           // no deltas read, so no "added this week"
+  const b = H.home(W, NONE, { tab: 'pdf' });
+  assert.doesNotMatch(b, /class="rh-num"/); assert.match(b, new RegExp(W.dragons_plain.slice(-15))); assert.equal((b.match(/class="rh-tile"/g) || []).length, 4);
+  assert.match(H.reading(W, S, null), /1,234 deals/); assert.match(H.reading(W, S, null), /567 VC firms/);
+  const r = H.reading(W, NONE, null);
+  assert.match(r, new RegExp(W.step_deals_plain)); assert.match(r, new RegExp(W.step_firms_plain)); assert.doesNotMatch(r, /\d{3}/);
+  for (const bad of [NaN, -1, null, undefined, '12', Infinity]) assert.ok(!H.real(bad), String(bad));
+});
+test('error screens: a title, a plain line and one button, for every case on the list', () => {
+  const cases = { not_pdf: 'err_not_pdf', too_large: 'err_too_large', link_pdf: 'err_link_pdf', link_gone: 'err_link_gone', read_failed: 'err_unreadable', credits: 'err_credits', still: 'err_busy' };
+  const seen = new Set();
+  for (const k of Object.values(cases)) {
+    const h = H.stopped(W, k);
+    assert.equal((h.match(/<button/g) || []).length, 1, k); assert.match(h, /id="rh-retry"/); assert.match(h, /Try again/);
+    assert.ok(home.words[k + '_title'] && home.words[k], k); assert.match(h, new RegExp(home.words[k + '_title'].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    seen.add(h);
+  }
+  assert.equal(seen.size, 7, 'each case says its own thing');
+  assert.match(H.stopped(W, 'nonsense'), new RegExp(W.err_busy_title));        // an unknown key falls back to the "still working" screen
+  assert.doesNotMatch(H.stopped(W, 'err_not_pdf'), /<form/);
+});
+test('every key the controller fails with has a screen', () => {
+  const js = fs.readFileSync(new URL('./rn-home-page.js', import.meta.url), 'utf8');
+  const keys = new Set([...js.matchAll(/'(err_[a-z_]+)'/g)].map((m) => m[1]));
+  for (const k of keys) assert.ok(H.SCREENS.includes(k) || k === 'err_title' || k === 'err_retry', k);
+  for (const e of ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https']) assert.ok(H.SCREENS.includes(e));
 });

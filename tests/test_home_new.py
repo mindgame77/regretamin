@@ -35,7 +35,8 @@ def test_page_is_private_and_self_contained():
     assert h.count('<header') == 0 and h.count('<footer') == 0
     assert 'js/rn-parts.js' in h and 'js/rn-home-page.js' in h
     assert 'window.REGRET=' in h and '"copy"' not in h                       # only the three settings the page needs, not the whole copy file
-    assert json.loads(h.split('id="rn-home">')[1].split('</script>')[0])['stats']['deals']['n']
+    stats = json.loads(h.split('id="rn-home">')[1].split('</script>')[0])['stats']
+    assert all(set(v) == {'label'} for v in stats.values())                  # no number is shipped with the page: they are read from the database
 
 
 def test_nothing_links_to_it_and_it_is_not_registered():
@@ -52,3 +53,9 @@ def test_the_page_makes_no_call_before_sign_in():
     before = js.split('async function onCheck')[1].split('async function session')[0]
     for word in ('fetch(', 'storage', 'sb.from', 'sb.rpc', 'FormData'):
         assert word not in before, word                                      # dropping a file only keeps it in this browser
+
+
+def test_numbers_come_from_the_maps_own_answer():
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    assert "v2_map_cached" in js and "totals" in js and "world" in js        # the same source as the map's headline
+    assert 'deals: {' not in js                                               # no number is written into the page
