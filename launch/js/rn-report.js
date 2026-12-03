@@ -13,14 +13,14 @@
 
   // ---- result ---------------------------------------------------------------------------------------------------------------
   // The phrase of the score's range and its picture, the picture on the left of the phrase (the board's square). A range with no phrase
-  // yet shows the plain sentence; a missing picture shows the phrase alone (no empty frame).
+  // yet shows the plain sentence; a missing picture shows the placeholder square in its place (founder, 3 Dec: pictures are decided later).
   function result(v, W) {
     const r = v.result, ph = r.phrase;
     const phrase = ph && ph.text ? ph.text : (r.score != null ? fill(W.score_fallback, { n: Math.round(r.score * 10) / 10 }) : '');
-    const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : '';
+    const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : `<div class="rn-rpic rn-rhold" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="7"/><circle cx="17" cy="19" r="3.5"/><path d="M6 34l10-9 8 7 6-5 12 10"/></svg></div>`;
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const tile = (cls, n, label, unit) => `<div class="rn-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
-    return `<section class="rn-result${pic ? '' : ' rn-nopic'}" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}</div>`
+    return `<section class="rn-result" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}</div>`
       + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? ' /10' : '')}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
   }
 

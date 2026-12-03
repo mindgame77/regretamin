@@ -19,7 +19,7 @@
     const r = v.result, ph = r.phrase;
     const phrase = ph && ph.text ? ph.text : (r.score != null ? fill(W.score_fallback, { n: Math.round(r.score * 10) / 10 }) : '');
     const size = phrase.length > 70 ? ' rp-ph3' : phrase.length > 28 ? ' rp-ph2' : '';
-    const pic = ph && ph.pic ? `<img class="rp-pic" src="${esc(ph.pic)}" alt="" width="210" height="210">` : '';
+    const pic = ph && ph.pic ? `<img class="rp-pic" src="${esc(ph.pic)}" alt="" width="210" height="210">` : `<div class="rp-pic rp-hold" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="7"/><circle cx="17" cy="19" r="3.5"/><path d="M6 34l10-9 8 7 6-5 12 10"/></svg></div>`;
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const t = (cls, n, label, unit) => `<div class="rp-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
     return { id: 'result', tone: 'cream', section: null, scroll: true, html: `<div class="rp-label">${esc(W.toolbar_title)}</div>${pic}<h1 class="rp-phrase${size}">${esc(phrase)}</h1>${line ? `<p class="rp-line">${line}</p>` : ''}`
