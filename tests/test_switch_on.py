@@ -161,3 +161,9 @@ def test_the_old_pages_script_never_needs_the_removed_header_parts():
     app = open(os.path.join(ROOT, 'launch', 'js', 'app.js'), encoding='utf-8').read()
     for gone in ("$('#left').", "$('#av').", "$('#ddem').", "$('#ddplan').", "$('#ddleft')."):
         assert gone not in app, gone
+
+
+def test_signing_in_without_a_deck_is_not_a_lost_file():
+    # Founder, 3 Dec: he signed in from the header (no deck) and got "We lost your file". The error is only for a deck that was dropped.
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    assert "if (marked()) { mark(false); return fail('err_gone'); }" in js and "async put(v) { mark(true);" in js

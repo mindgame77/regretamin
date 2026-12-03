@@ -42,10 +42,14 @@
     r.onupgradeneeded = () => r.result.createObjectStore('hold');
     r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
   });
+  // A small note that a deck was dropped before the trip to sign in. Coming back with no note means the visitor only signed in (the header's
+  // Sign in): that is not a lost file. Coming back with the note but without the file is.
+  const mark = (on) => { try { if (on) localStorage.setItem('rn-deck', String(Date.now())); else localStorage.removeItem('rn-deck'); } catch (e) {} };
+  const marked = () => { try { const t = Number(localStorage.getItem('rn-deck')); return t > 0 && Date.now() - t < DAY; } catch (e) { return false; } };
   const hold = {
-    async put(v) { try { const d = await idb(); await new Promise((ok, no) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').put(Object.assign({ at: Date.now() }, v), 'deck'); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
+    async put(v) { mark(true); try { const d = await idb(); await new Promise((ok, no) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').put(Object.assign({ at: Date.now() }, v), 'deck'); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
     async get() { try { const d = await idb(); const v = await new Promise((ok, no) => { const q = d.transaction('hold').objectStore('hold').get('deck'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); if (v && Date.now() - v.at > DAY) { await hold.clear(); return null; } return v || null; } catch (e) { return null; } },
-    async clear() { try { const d = await idb(); await new Promise((ok) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').delete('deck'); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} },
+    async clear() { mark(false); try { const d = await idb(); await new Promise((ok) => { const t = d.transaction('hold', 'readwrite'); t.objectStore('hold').delete('deck'); t.oncomplete = ok; t.onerror = ok; }); } catch (e) {} },
   };
   // When the browser cannot keep the file over the trip, it is kept in memory only: it is lost when the page goes to Google.
   let mem = null;
@@ -259,7 +263,8 @@
       try { history.replaceState(null, '', '/'); } catch (e) {}
       if (!OPEN) { await hold.clear(); return showHome(); }
       if (held) { mem = held; return showExtra(ses); }
-      return fail('err_gone');
+      if (marked()) { mark(false); return fail('err_gone'); }   // a deck was dropped and the browser did not keep it
+      return showHome();                                        // only signed in: the home page, signed in
     }
     showHome();
   }
