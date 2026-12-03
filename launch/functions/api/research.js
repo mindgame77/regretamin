@@ -1,3 +1,6 @@
+import { gone } from './_gone.js';
+// CLOSED (3 Dec 2026): every method answers 410 before anything else runs. The old handler below is kept as legacyPost and is not a route.
+export const onRequest = gone;
 // POST /api/research  { id }  with the visitor's own sign-in token: the full research for their finished report.
 // Step 3 of "Am I ready to pitch?" (founder, 26 Nov 2026). One request while the page waits; the result is saved on the
 // report (result.research), so it is made once per report and reopens with it. Costs 15 credits (ready_credits_ok before, ready_charge after the slow steps). A run that stops before the charge costs
@@ -20,7 +23,7 @@ import { keepOpen } from './_ready/keep_open.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export async function onRequestPost(ctx) {
+export async function legacyPost(ctx) {
   const env = ctx.env || {};
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);

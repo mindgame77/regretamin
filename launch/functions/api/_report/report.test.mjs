@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { onRequestPost } from '../report.js';
-import { onRequestPost as oldReady } from '../ready.js';
-import { onRequestPost as oldResearch } from '../research.js';
+import { legacyPost as oldReady } from '../ready.js';
+import { legacyPost as oldResearch } from '../research.js';
 import { switchState, mayUse, progress, LINES, POINTS, failScreen, retryable, once, limitResearch, jobOf, draftOf } from './job.js';
 import { CHECKLIST } from '../_ready/checklist.js';
 
