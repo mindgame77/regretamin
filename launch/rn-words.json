@@ -142,7 +142,8 @@
   "copy_btn": "Copy",
   "copied_btn": "Copied",
   "account_label": "Your account",
-  "buy_short": "Buy more"
+  "buy_short": "Buy more",
+  "peer_yours": "Your team has this"
  },
  "todo": [
   "toolbar_title",

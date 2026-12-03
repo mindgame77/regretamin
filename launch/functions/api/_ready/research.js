@@ -148,7 +148,8 @@ export function vetted(model, seen) {
     const name = clip(t && t.name, 60), src = name ? checkSource(t.source, name, seen) : '';
     if (!name || !src || !t.what_happened) return null;
     return { name, years: clip(t.years, 24), outcome: OUTCOMES.find((o) => o.toLowerCase() === String(t.outcome || '').toLowerCase().trim()) || '', happened: clip(t.what_happened, 180),
-      founders: (Array.isArray(t.founders) ? t.founders : []).map((f) => clip(f, 50)).filter(Boolean).slice(0, 3), src };
+      founders: (Array.isArray(t.founders) ? t.founders : []).map((f) => clip(f, 50)).filter(Boolean).slice(0, 3),
+      backers: (Array.isArray(t.backers) ? t.backers : []).map((b) => clip(b, 50)).filter(Boolean).slice(0, 5), src };   // its investors, when a page names them (founder, 3 Dec)
   }).filter(Boolean).slice(0, 4);
   return { competitors, tried };
 }

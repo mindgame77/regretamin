@@ -46,8 +46,8 @@
     const mine = `<a class="rn-cr" id="left" href="/plans/" data-one="${esc(cl[0])}" data-many="${esc(cl[1])}" data-buy="${esc(words.buy_short)}"></a>`
       + `<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="${inv}" title="${inv}" aria-haspopup="true" aria-expanded="false">${GIFT}</button>`
       + `<div class="rn-ivbox" id="invbox" hidden><b>${esc(words.invite_box_title)}</b><p>${esc(words.invite_box_text)}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="${esc(words.invite_link_aria)}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="${esc(words.copied_btn)}">${esc(words.copy_btn)}</button></div></div></span>`
-      + `<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>${esc(words.account)}</span>${CHEV}</button>`
-      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>`
+      + `<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-hav" id="av"></span><span>${esc(words.account)}</span>${CHEV}</button>`
+      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-hav rn-hav2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>`
       + `<span class="rn-mlab">${esc(words.account_label)}</span>` + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
       + `<a href="/plans/" data-open="paywall">${esc(words.buy_more)}</a><div class="rn-sep"></div><a href="#" id="signout">${OUT}${out}</a></div></span>`;
     const acct = o.hooks
@@ -64,7 +64,7 @@
     // The phone menu covers the screen: the page goes to its top (the header is not sticky) and does not scroll under it.
     const set = (on) => { if (on && typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); h.classList.toggle('rn-open', on); doc.documentElement.classList.toggle('rn-lock', on); b.setAttribute('aria-expanded', String(on)); };
     // The letter of the account button is shown again beside the email in the phone menu: one source, copied whenever it changes.
-    { const av = doc.getElementById('av'), av2 = h.querySelector('.rn-av2');
+    { const av = doc.getElementById('av'), av2 = h.querySelector('.rn-hav2');
       if (av && av2) { const copy = () => { av2.textContent = av.textContent; }; copy(); if (typeof MutationObserver !== 'undefined') new MutationObserver(copy).observe(av, { childList: true, characterData: true, subtree: true }); } }
     b.addEventListener('click', () => set(!h.classList.contains('rn-open')));
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });

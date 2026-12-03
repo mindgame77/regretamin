@@ -102,7 +102,8 @@ export function assemble(model, firms) {
       by: /^(proof|achieve)/i.test(String(f.fix_by || '')) ? 'proof' : /^word/i.test(String(f.fix_by || '')) ? 'words' : null };
   }).filter(Boolean).sort((x, y) => y.matters - x.matters || x.n - y.n);
   const reds = flags.filter((f) => f.level === 'red').slice(0, LIMIT), yellows = flags.filter((f) => f.level === 'yellow').slice(0, LIMIT);
-  const lead = m.lead_with && m.lead_with.text ? { text: clip(m.lead_with.text, 220), where: clip(m.lead_with.where || '', 24) } : null;
+  const leadKind = m.lead_with && SPECIAL_BY.get(String(m.lead_with.kind || '').toLowerCase().trim());
+  const lead = m.lead_with && m.lead_with.text ? { text: clip(m.lead_with.text, 220), where: clip(m.lead_with.where || '', 24), kind: leadKind ? leadKind[0] : null } : null;
   const good = (Array.isArray(m.strengths) ? m.strengths : []).map((g) => {
     const n = Number(g && g.n), it = BY_N.get(n);
     if (!it || FROM_OUR_DATA.has(n) || seen.has(n) || !g.what) return null;
@@ -202,11 +203,12 @@ Work in this order:
 2. List the main factual claims and how well each is proven: "proven" (a document, a named customer, a public source shown), "shown" (a screenshot, chart or link), "claimed" (the deck says so, nothing more), "assumed" (a forecast or a guess).
 3. Go through the checklist below. Raise a flag ONLY where the deck gives real evidence that the RED or YELLOW description applies. Skip rows that the deck gives you no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped. Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
 4. List what is good: up to 10 checklist rows where the deck clearly does well, with the evidence on a slide. Be as strict as with the flags. If the deck has fewer real strengths, list fewer; never pad.
-5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths.
+Every report says something about the deck as a whole (founder, 3 Dec): at least one flag or one strength must carry "where": "Whole deck". Judge the deck as a whole honestly: when it is fine as a whole, give that as a strength; never invent a problem.
+5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths. Give it a "kind": the exact name from the SPECIAL list below when one fits (for example "Earlier company" for a founder who built a company before, "University", "Past employer"), otherwise "".
 
 For every flag write, about THIS deck, in plain words:
 - "what": what is wrong, in 12 words or fewer.
-- "where": "Slide N", or "Not in the deck".
+- "where": "Slide N"; or "Whole deck" when it is about the deck as a whole and not one slide (its story, the order of the slides, its length, how it reads or looks, what repeats or contradicts itself across slides); or "Not in the deck".
 - "why": one sentence on why an investor cares.
 - "fix_by": "words" when rewriting or rearranging the deck fixes it; "proof" when no wording can fix it and the founder first needs something real (paying customers, a signed pilot, a co-founder, a working product, a registered company). Be honest: do not call it "words" when the deck would only be hiding the gap.
 - "fix": one concrete instruction the founder can act on today.
@@ -229,7 +231,7 @@ Answer with ONE JSON object and nothing else, in exactly this shape:
 "flags":[{"n":0,"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],
 "strengths":[{"n":0,"what":"","where":"Slide N","why":""}],
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
-"lead_with":{"text":"","where":"Slide N"},
+"lead_with":{"text":"","where":"Slide N","kind":""},
 "competitors_named":[""],
 "competitor_sites":[""],
 "record":""}

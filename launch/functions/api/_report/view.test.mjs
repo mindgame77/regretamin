@@ -316,3 +316,48 @@ test('the header\'s own classes never hide a label of the report (3 Dec: a share
   const head = RN.header(W, { signed: true }); assert.ok(!/class="rn-lab"/.test(head) && head.includes('class="rn-mlab"'));
   assert.ok(html().includes('<span class="rn-lab">'));   // the facts strip draws its labels
 });
+
+// ---- founder's comments on the first real report, 3 Dec (afternoon) ----------------------------------------------------------------------
+import { backerNames, founderHas, BACKERS_MAX } from './view.js';
+import { TRIED_NOTE } from './job.js';
+const withBackers = () => { const r = REPORT();
+  r.research.competitors[0].backers = { ours: false, list: [{ name: 'Sequoia Capital' }, { name: 'Benchmark' }, { name: 'Nobody Real Fund' }, { name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }] };
+  r.research.competitors[1].backers = { ours: true, list: [{ name: 'Fund 1', slug: 'f1' }] };
+  r.research.tried[0].backers = ['Index Ventures', 'Unknown Angels', 'Index Ventures'];
+  return r; };
+test('investors of competitors and of those who tried: at most 5, a firm we hold opens its page in a new window, the rest stay plain', () => {
+  const r = withBackers(), slugs = { 'sequoia capital': 'sequoia', benchmark: 'benchmark', 'index ventures': 'index-ventures', a: 'BAD SLUG' };
+  assert.equal(BACKERS_MAX, 5);
+  assert.deepEqual(backerNames(r).sort(), ['A', 'B', 'Backer', 'Benchmark', 'Index Ventures', 'Nobody Real Fund', 'Sequoia Capital', 'Unknown Angels'].sort());   // only names with no page yet, 5 per company
+  const v = buildView(ID, r, NUMS, null, FIRMS, slugs);
+  assert.deepEqual(v.competitors[0].backers.list, [{ name: 'Sequoia Capital', slug: 'sequoia' }, { name: 'Benchmark', slug: 'benchmark' }, { name: 'Nobody Real Fund', slug: null }, { name: 'A', slug: null }, { name: 'B', slug: null }]);
+  assert.deepEqual(v.competitors[1].backers.list, [{ name: 'Fund 1', slug: 'f1' }]);
+  assert.deepEqual(v.tried[0].backers, [{ name: 'Index Ventures', slug: 'index-ventures' }, { name: 'Unknown Angels', slug: null }]);   // a repeated name is shown once
+  assert.deepEqual(buildView(ID, REPORT(), NUMS, null, FIRMS).tried[0].backers, []);                                                        // none known: blank
+  const h = html(v);
+  assert.ok(h.includes('<a href="/vc/sequoia/" target="_blank" rel="noopener">Sequoia Capital</a>') && h.includes('<a href="/vc/index-ventures/" target="_blank" rel="noopener">Index Ventures</a>'));
+  assert.ok(h.includes('Nobody Real Fund') && !h.includes('/vc/BAD') && !/href="\/vc\/[^"]*"[^>]*>Nobody/.test(h));
+  const plain = html(buildView(ID, REPORT(), NUMS, null, FIRMS)); const row = plain.split('OldCo')[1].split('</div></div></div>')[0];
+  assert.ok(!row.includes('rn-inv'));                                                                                                        // the tried row draws no investors when we know none
+  assert.ok(/"backers"/.test(TRIED_NOTE) && /up to 5/.test(TRIED_NOTE) && /Never guess/.test(TRIED_NOTE));
+});
+test('a green check on a "founders who raised" card only when this deck\'s founders have that thing', () => {
+  assert.deepEqual(founderHas(REPORT({ special: [] })), { uni: null, co: null, built: null });
+  assert.deepEqual(founderHas(REPORT({ special: [{ kind: 'University', what: 'x' }, { kind: 'Past employer', what: 'y' }] })), { uni: true, co: true, built: null });
+  assert.deepEqual(founderHas(REPORT({ special: [], lead: { text: 'Built and sold X', kind: 'Earlier company' } })), { uni: null, co: null, built: true });
+  const found = REPORT({ special: [] }); found.research.founders_before = [{ founder: 'A', company: 'X', outcome: 'Acquired', what: 'Sold.', src: 'https://n.example/x' }];
+  assert.equal(founderHas(found).built, true);
+  const peers = { rounds: 36, months: 24, known: 30, uni: 12, co: 9, built: 6, unis: [], cos: [] };
+  const v = buildView(ID, REPORT({ special: [{ kind: 'University', what: 'x', why: 'y', where: 'Slide 1' }] }), { ...NUMS, peers }, null, FIRMS);
+  assert.deepEqual(v.raise.peers.mine, { uni: true, co: null, built: null });
+  const h = html(v); assert.equal((h.match(/class="rn-has"/g) || []).length, 1); assert.equal((h.match(/rn-peer rn-mine/g) || []).length, 1);
+  assert.ok(h.includes(`aria-label="${W.peer_yours}"`) && !h.includes('>' + W.peer_yours + '<'));   // an icon and a green edge, no words on the card (founder, 3 Dec)
+  assert.equal((html(buildView(ID, REPORT({ special: [] }), { ...NUMS, peers }, null, FIRMS)).match(/class="rn-has"/g) || []).length, 0);   // not known: no check, never a cross
+});
+test('the reader is told to comment on the deck as a whole, and to name the kind of the strongest thing', () => {
+  const rules = fs.readFileSync(new URL('../_ready/rules.js', import.meta.url), 'utf8');
+  assert.ok(rules.includes('at least one flag or one strength must carry "where": "Whole deck"') && rules.includes('never invent a problem'));
+  assert.ok(rules.includes('"lead_with":{"text":"","where":"Slide N","kind":""}'));
+  const v = buildView(ID, REPORT({ good: [{ what: 'Reads as one story', where: 'Whole deck' }] }), NUMS, null, FIRMS);
+  assert.equal(v.deck.tiles[0].key, 'whole'); assert.equal(v.deck.tiles[0].good.length, 1);   // "Whole deck" lands on the first tile
+});
