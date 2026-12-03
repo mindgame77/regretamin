@@ -48,14 +48,14 @@
       + `<div class="rn-ivbox" id="invbox" hidden><b>${esc(words.invite_box_title)}</b><p>${esc(words.invite_box_text)}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="${esc(words.invite_link_aria)}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="${esc(words.copied_btn)}">${esc(words.copy_btn)}</button></div></div></span>`
       + `<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>${esc(words.account)}</span>${CHEV}</button>`
       + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div><div class="rn-ddbal"><span>${esc(words.credits_left_label)}</span><b id="ddleft"></b></div></div>`
-      + `<span class="rn-lab">${esc(words.account_label)}</span>` + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
+      + `<span class="rn-mlab">${esc(words.account_label)}</span>` + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
       + `<a href="/plans/" data-open="paywall">${esc(words.buy_more)}</a><div class="rn-sep"></div><a href="#" id="signout">${OUT}${out}</a></div></span>`;
     const acct = o.hooks
       ? `<a href="${esc(o.signin || '/login/')}" id="signin" class="rn-si" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}</span>`
       : o.signed ? mine : `<a class="rn-si" href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head" data-free="${esc(words.plan_free || '')}"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">${esc(words.brand || 'Regretamin')}</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
       + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg class="rn-bo" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg><svg class="rn-bx" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l14 14M20 6L6 20"/></svg></button>`
-      + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-lab">${esc(words.menu || 'Menu')}</span>${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
+      + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main"><span class="rn-mlab">${esc(words.menu || 'Menu')}</span>${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
   }
   // The header's two buttons: the phone menu (opens and closes the links; Escape and a press on a link close it) and, on the new pages,
   // Sign out. Called by every page once. (The old pages' Sign out is handled by js/app.js.)
