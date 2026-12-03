@@ -167,3 +167,12 @@ def test_signing_in_without_a_deck_is_not_a_lost_file():
     # Founder, 3 Dec: he signed in from the header (no deck) and got "We lost your file". The error is only for a deck that was dropped.
     js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
     assert "if (marked()) { mark(false); return fail('err_gone'); }" in js and "async put(v) { mark(true);" in js
+
+
+def test_the_header_shows_credits_and_the_invite_gift_when_signed_in():
+    # Founder, 3 Dec: "I don't see invite link that's supposed to be at the top. I don't see credits that's supposed to be on top."
+    import sys; sys.path.insert(0, os.path.join(ROOT, 'launch'))
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-parts.js'), encoding='utf-8').read()
+    assert 'id="left" href="/plans/"' in js and 'id="rn-inv" href="/account/invite/"' in js and "rpc('check_balance'" in js
+    page = open(os.path.join(ROOT, 'launch', 'build.py'), encoding='utf-8').read()
+    assert 'id="left" href="/plans/"' in page and 'id="rn-inv" href="/account/invite/"' in page   # the old pages' header is the same one

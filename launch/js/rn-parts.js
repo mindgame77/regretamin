@@ -28,13 +28,18 @@
   // The header: the same on every page. `signed` is true / false / null (not known yet). o.hooks = true is the old pages' form: the page's own
   // script (js/app.js) decides which of the two account parts shows, so both are drawn, the one that does not apply hidden, and they carry the
   // ids that script reads (#signin opens the sign-in box in place, #acct holds Account and Sign out, #signout signs out).
+  const GIFT = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4"></rect><path d="M5 12v9h14v-9"></path><path d="M12 8v13"></path><path d="M12 8c-1.5-3.5-6-3.5-6-1s3 1 6 1c3 0 6 1.5 6-1s-4.5-2.5-6 1"></path></svg>';
   function header(words, o) {
     o = o || {};
     const nav = (words.nav || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('');
     const out = esc(words.sign_out || 'Sign out');
+    // For a signed-in visitor, before Account: the credits left (a link to the plans) and the gift icon (invite friends). Founder, 3 Dec: both
+    // belong at the top of every page. #left is filled by js/app.js on the old pages and by wireHeader on the new ones; empty, it takes no room.
+    const cl = words.credits_left || ['{n} credit left', '{n} credits left'], inv = esc(words.invite || 'Invite friends');
+    const mine = `<a class="rn-cr" id="left" href="/plans/" data-one="${esc(cl[0])}" data-many="${esc(cl[1])}"></a><a class="rn-gift" id="rn-inv" href="/account/invite/" aria-label="${inv}" title="${inv}">${GIFT}<span class="rn-gl">${inv}</span></a>`;
     const acct = o.hooks
-      ? `<a href="${esc(o.signin || '/login/')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden><a href="/account/">${esc(words.account)}</a><a href="#" id="signout">${out}</a></span>`
-      : o.signed ? `<a href="/account/">${esc(words.account)}</a><a href="#" id="rn-so">${out}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
+      ? `<a href="${esc(o.signin || '/login/')}" id="signin" data-open="signup">${esc(words.sign_in)}</a><span id="acct" hidden>${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="signout">${out}</a></span>`
+      : o.signed ? `${mine}<a href="/account/">${esc(words.account)}</a><a href="#" id="rn-so">${out}</a>` : `<a href="${esc(o.signin || '/login/')}">${esc(words.sign_in)}</a>`;
     return `<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span><span class="rn-tag">${esc(words.tagline)}</span></span></a>`
       + `<button type="button" class="rn-burger" id="rn-bg" aria-label="${esc(words.menu || 'Menu')}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>`
       + `<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">${nav}${o.signed === null && !o.hooks ? '' : acct}</div></header>`;
@@ -47,6 +52,15 @@
     b.addEventListener('click', () => set(!h.classList.contains('rn-open')));
     doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
     h.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.rn-nav a')) set(false); });
+    // The credits left, on the pages that have no js/app.js (it fills #left itself on the others, with the same words).
+    const left = doc.getElementById('left');
+    if (left && !doc.getElementById('signin')) {
+      const C = (typeof window !== 'undefined' && window.REGRET) || {}, S = typeof window !== 'undefined' && window.supabase;
+      if (S && C.url && C.key) Promise.resolve().then(() => S.createClient(C.url, C.key).rpc('check_balance', { p_anon: null })).then((r) => {
+        const b = r && r.data; if (!b || !b.signed_in || !Number.isInteger(b.left) || left.textContent) return;
+        left.textContent = (b.left === 1 ? left.dataset.one : left.dataset.many).replace('{n}', b.left.toLocaleString('en-US'));
+      }).catch(() => {});
+    }
     const so = doc.getElementById('rn-so');
     if (so) so.addEventListener('click', async (e) => {
       e.preventDefault();

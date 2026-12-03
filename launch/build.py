@@ -92,7 +92,10 @@ def rn_header():
     """The one shared header, as js/rn-parts.js header(words, {hooks: true}) draws it. The old pages' script (js/app.js) shows Sign in or Account."""
     from html import escape as e
     nav = ''.join(f'<a href="{e(h, quote=True)}">{e(t)}</a>' for t, h in RNW['nav'])
-    acct = (f'<a href="/login/" id="signin" data-open="signup">{e(RNW["sign_in"])}</a><span id="acct" hidden><a href="/account/">{e(RNW["account"])}</a>'
+    cl, inv = RNW['credits_left'], e(RNW['invite'])
+    mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{e(cl[0], quote=True)}" data-many="{e(cl[1], quote=True)}"></a>'
+            f'<a class="rn-gift" id="rn-inv" href="/account/invite/" aria-label="{inv}" title="{inv}">{GIFT}<span class="rn-gl">{inv}</span></a>')
+    acct = (f'<a href="/login/" id="signin" data-open="signup">{e(RNW["sign_in"])}</a><span id="acct" hidden>{mine}<a href="/account/">{e(RNW["account"])}</a>'
             f'<a href="#" id="signout">{e(RNW["sign_out"])}</a></span>')
     return ('<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span>'
             f'<span class="rn-tag">{e(RNW["tagline"])}</span></span></a>'
