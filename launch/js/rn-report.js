@@ -192,7 +192,8 @@
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
     // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
     // and under a card "We found:" with the amount when a page states one and the page's address.
-    out.push({ k: 'h2', t: w.fixed.exceptional });
+    // Nothing found: no heading and no line (rule 0.2, a block with nothing in it is not drawn).
+    if (v.exceptional.cards.length) out.push({ k: 'h2', t: w.fixed.exceptional });
     v.exceptional.cards.forEach((c) => {
       out.push({ k: 'p', t: `${c.kind ? c.kind + ' · ' : ''}12/10: ${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
       if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });
