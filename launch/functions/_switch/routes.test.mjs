@@ -47,7 +47,7 @@ test('the home page script and the server give the same answer', async () => {
   }
 });
 test('the report status reads only the private switch', () => {
-  for (const v of [undefined, '', '0', 'off', ' OFF ']) assert.deepEqual(statusOf({ REPORT_ONE: v }), { open: false }, String(v));
-  for (const v of ['1', 'on', 'ON', 'a@x.io,b@y.io']) assert.deepEqual(statusOf({ REPORT_ONE: v }), { open: true }, v);
-  assert.deepEqual(statusOf({}), { open: false });
+  for (const v of ['0', 'off', ' OFF ']) assert.deepEqual(statusOf({ REPORT_ONE: v }), { open: false }, String(v));
+  for (const v of [undefined, '', '1', 'on', 'ON', 'a@x.io,b@y.io']) assert.deepEqual(statusOf({ REPORT_ONE: v }), { open: true }, v);
+  assert.deepEqual(statusOf({}), { open: true });   // live: open unless the variable says off
 });

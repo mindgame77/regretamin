@@ -53,7 +53,7 @@ test('the endpoint: off, signed out, not allowed, refused link, saved', async ()
   };
   try {
     const env = { SUPABASE_URL: 'https://sb.test', SUPABASE_ANON_KEY: 'k', REPORT_ONE: 'a@x.io' };
-    assert.equal((await onRequestPost(ctx({}, { authorization: 'Bearer good' }, { url: 'https://a.io/deck.pdf' }))).status, 404);
+    assert.equal((await onRequestPost(ctx({ REPORT_ONE: 'off' }, { authorization: 'Bearer good' }, { url: 'https://a.io/deck.pdf' }))).status, 404);
     assert.equal((await onRequestPost(ctx(env, {}, { url: 'https://a.io/deck.pdf' }))).status, 400);
     assert.equal((await onRequestPost(ctx(env, { authorization: 'Bearer bad' }, { url: 'https://a.io/deck.pdf' }))).status, 401);
     assert.equal((await onRequestPost(ctx({ ...env, REPORT_ONE: 'other@x.io' }, { authorization: 'Bearer good' }, { url: 'https://a.io/deck.pdf' }))).status, 404);
