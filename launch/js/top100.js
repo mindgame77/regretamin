@@ -170,6 +170,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset
     try { sessionStorage.setItem(KEEP, JSON.stringify({ k: chart.key, m: mode, s: root && $('#rows') ? Math.round($('#rows').scrollTop) : 0 })); } catch (e) { /* private mode */ }
   }
   function restore() {
+    // A link can name the chart (?chart=active): it then opens on that chart in Skyline, whatever this tab looked at last (founder, 3 Dec: the
+    // home page's "VC firms" tile always opens Most active). Coming back with the browser's Back button still restores the view as it was left.
+    const named = CHARTS.find((x) => x.key === QS.get('chart')), nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    if (named && nav.type !== 'back_forward') { chart = named; mode = 'sky'; return; }
     try {
       const m = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); if (!m) return;
       const c = CHARTS.find((x) => x.key === m.k); if (c) chart = c;

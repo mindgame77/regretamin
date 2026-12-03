@@ -52,7 +52,7 @@
   };
   // Where each tile goes (founder, 3 Dec): Deals -> the Money flow map, VC firms -> Top 100, Startups -> Founders, Legal cases -> the general map
   // (its opening view, Trends). The map lives at /map/ since the switch-on.
-  const MAPS = { deals: '/map/?view=flow', firms: '/map/?view=top', startups: '/map/?view=founders', cases: '/map/' };
+  const MAPS = { deals: '/map/?view=flow', firms: '/map/?view=top&chart=active', startups: '/map/?view=founders', cases: '/map/?view=hot' };   // 'hot' is the Trends view
   function tiles(stats) {
     return ['deals', 'firms', 'startups', 'cases'].map((k) => {
       const s = stats[k], t = TILES[k];
