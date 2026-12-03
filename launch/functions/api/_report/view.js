@@ -32,7 +32,7 @@ export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUS
 // Shown: 1, 2 or 4 cards, never 3, never more than 4. With three found, the first two. Always shown and never the one dropped (they go
 // first): the lead, a company a founder built before, and a top university.
 export function exceptionalOf(report, opt = {}) {
-  const lead = report && report.lead && text(report.lead.text) ? [{ kind: LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true }] : [];
+  const lead = report && report.lead && text(report.lead.text) ? [{ kind: text(report.lead.kind, 60) || LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true }] : [];
   const all = lead.concat(list(report && report.special).filter((s) => s && text(s.what)));
   // What the research found on the web about the founders' earlier companies (research.founders_before, each with its source page).
   // A company a card already names: the finding is added under that card ("We found", with the amount when a page states one).
