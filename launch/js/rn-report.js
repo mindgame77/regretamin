@@ -86,10 +86,11 @@
       + `<div class="rn-sub">${P.subhead('founders', W.peers_title)}${peers(r.peers, W)}</div></div>`;
   }
 
-  // ---- Your deck: every slide's comments are one long line, in slide order, and the window shows a batch of it. The buttons move the
-  // comments (Next on by one batch, Previous back by the same); a slide's tile jumps the comments to that slide. A slide with nothing to
+  // ---- Your deck: every slide's comments are one long line, in slide order, and the window shows as much of it as fits (founder,
+  // 2 Dec: no empty space in the window). The line is drawn from the first comment in view to its end and the window cuts it; the page
+  // counts what fits and moves by that (Next on by one window, Previous back by the same); a slide's tile jumps the comments to that slide. A slide with nothing to
   // fix has one line of its own, so every tile has somewhere to jump to ("Whole deck" with nothing has none: its tile shows the start).
-  const BATCH = 3;   // comments in the window
+  const BATCH = 3;   // the step when the page cannot measure the window (no layout)
   const tileName = (t, W) => (t.n ? String(t.n) : t.key === 'whole' ? W.deck_whole : W.not_in_deck);
   function lineOf(tiles) {
     const out = [];
@@ -104,19 +105,19 @@
   const MARK = { red: ['rn-m-r', '●'], amber: ['rn-m-a', '●'], good: ['rn-m-g', '✓'], empty: ['rn-m-g', '✓'] };
   function deck(v, W, st, pics) {
     const tiles = v.deck.tiles; if (!tiles.length) return '';
-    const line = lineOf(tiles), off = Math.min(Math.max(0, st.off || 0), Math.max(0, line.length - 1)), win = line.slice(off, off + BATCH);
+    const line = lineOf(tiles), off = Math.min(Math.max(0, st.off || 0), Math.max(0, line.length - 1)), win = line.slice(off);
     const worst = (t) => (t.red.length ? 'r' : t.amber.length ? 'a' : t.good.length ? 'g' : 'n');
     const cnt = (cls, n) => (n ? `<i class="${cls}">${n}</i>` : '');
-    const strip = tiles.map((t, k) => `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${win.some((e) => e.tile === k)}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span>${t.n && pics && pics[t.n] ? '' : '<span class="rn-bars"><u></u><u></u></span>'}</span><span class="rn-cnt">${cnt('rn-c-r', t.red.length)}${cnt('rn-c-a', t.amber.length)}${cnt('rn-c-g', t.good.length)}</span></button>`).join('');
+    const strip = tiles.map((t, k) => `<button type="button" class="rn-dtile rn-w-${worst(t)}" data-tile="${k}" aria-pressed="${win.length > 0 && win[0].tile === k}"><span class="rn-shot">${t.n && pics && pics[t.n] ? `<img src="${esc(pics[t.n])}" alt="" loading="lazy">` : ''}<span class="rn-sn">${esc(tileName(t, W))}</span>${t.n && pics && pics[t.n] ? '' : '<span class="rn-bars"><u></u><u></u></span>'}</span><span class="rn-cnt">${cnt('rn-c-r', t.red.length)}${cnt('rn-c-a', t.amber.length)}${cnt('rn-c-g', t.good.length)}</span></button>`).join('');
     const entry = (e) => { const m = MARK[e.empty ? 'empty' : e.kind];
-      if (e.empty) return `<div class="rn-dc"><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(W.deck_empty)}</b></div></div>`;
-      const it = e.it; return `<div class="rn-dc"><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(it.what)}</b></div>${it.fix || it.why ? `<p>${esc(it.fix || '')}${it.why ? ` <span class="rn-grey-t">${esc(it.why)}</span>` : ''}</p>` : ''}</div>`; };
+      if (e.empty) return `<div class="rn-dc" data-e><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(W.deck_empty)}</b></div></div>`;
+      const it = e.it; return `<div class="rn-dc" data-e><div class="rn-dh"><span class="${m[0]}">${m[1]}</span><b>${esc(it.what)}</b></div>${it.fix || it.why ? `<p>${esc(it.fix || '')}${it.why ? ` <span class="rn-grey-t">${esc(it.why)}</span>` : ''}</p>` : ''}</div>`; };
     // the comments of one slide go under one heading; a line between slides
     const groups = []; win.forEach((e) => { const g = groups[groups.length - 1]; if (g && g.tile === e.tile) g.items.push(e); else groups.push({ tile: e.tile, items: [e] }); });
     const body = groups.map((g) => { const t = tiles[g.tile]; return `<div class="rn-dg"><h3>${esc(t.n ? fill(W.slide_pill, { n: t.n }) : tileName(t, W))}</h3>${g.items.map(entry).join('')}</div>`; }).join('');
     return `<div class="rn-block rn-blue"><div class="rn-strip"><div class="rn-win" id="rn-win">${strip}</div></div>`
-      + `<div class="rn-panel" id="rn-panel" data-off="${off}" data-slide="${win.length ? win[0].tile : 0}">${body}<div class="rn-fade"></div>`
-      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: off === 0, chip: '↑', chipLeft: true })}${button(W.deck_next, { id: 'rn-next', kind: 'dark', disabled: off + BATCH >= line.length, chip: '↓' })}</div></div></div>`;
+      + `<div class="rn-panel" id="rn-panel" data-off="${off}" data-len="${line.length}" data-slide="${win.length ? win[0].tile : 0}">${body}<div class="rn-fade"></div>`
+      + `<div class="rn-dnav">${button(W.deck_prev, { id: 'rn-prev', disabled: off === 0, chip: '↑', chipLeft: true })}${button(W.deck_next, { id: 'rn-next', kind: 'dark', disabled: off >= line.length - 1, chip: '↓' })}</div></div></div>`;
   }
 
   // ---- Competitors, who tried (one lilac block with the questions to ask), rows of four columns ------------------------------------
