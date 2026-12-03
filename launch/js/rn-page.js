@@ -87,5 +87,5 @@
     extras = Object.assign(extras, { pics, logos: lg }); paint();
   }
   document.getElementById('rn-ft').innerHTML = RN.footer(W);
-  start();
+  start().then(() => RN.wireHeader(document), () => RN.wireHeader(document));
 })();

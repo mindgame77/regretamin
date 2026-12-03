@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const H = require('./rn-home.js'), RN = require('./rn-parts.js');
+const home = JSON.parse(fs.readFileSync(new URL('../rn-home.json', import.meta.url)));
+const site = JSON.parse(fs.readFileSync(new URL('../rn-words.json', import.meta.url)));
+const W = Object.assign({}, site.words, home.words), S = home.stats;
+const f = (name, size, type = 'application/pdf') => ({ name, size, type });
+
+test('a file: PDF only, not empty, at most 20 MB', () => {
+  assert.equal(H.checkFile(f('deck.pdf', 1000)), null);
+  assert.equal(H.checkFile(f('DECK.PDF', 1000, '')), null);
+  assert.equal(H.checkFile(f('deck.pdf', 1000, 'application/octet-stream')), null);
+  assert.equal(H.checkFile(f('deck.pptx', 1000, 'application/vnd.ms-powerpoint')), 'err_not_pdf');
+  assert.equal(H.checkFile(f('deck.docx', 1000, '')), 'err_not_pdf');
+  assert.equal(H.checkFile(f('deck.pdf.exe', 1000, '')), 'err_not_pdf');
+  assert.equal(H.checkFile(f('deck.pdf', 0)), 'err_empty');
+  assert.equal(H.checkFile(f('deck.pdf', 20 * 1048576)), null);
+  assert.equal(H.checkFile(f('deck.pdf', 20 * 1048576 + 1)), 'err_too_large');
+  assert.equal(H.checkFile(null), 'err_not_pdf');
+});
+test('the first bytes tell a PDF from a renamed file', () => {
+  assert.ok(H.isPdfBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])));
+  assert.ok(!H.isPdfBytes(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14])));
+  assert.ok(!H.isPdfBytes(new Uint8Array(2)));
+});
+test('a link: https and a public host name only', () => {
+  assert.equal(H.checkLink('https://decks.invented.io/a.pdf').url, 'https://decks.invented.io/a.pdf');
+  assert.equal(H.checkLink('decks.invented.io/a.pdf').url, 'https://decks.invented.io/a.pdf');
+  assert.equal(H.checkLink('http://decks.invented.io/a.pdf').error, 'err_link_https');
+  for (const bad of ['', '   ', 'ftp://a.io/x', 'javascript:alert(1)', 'https://127.0.0.1/x', 'https://localhost/x', 'https://u:p@a.io/x', 'https://nodots/x', 'not a link at all'])
+    assert.ok(H.checkLink(bad).error, bad);
+});
+test('words are counted the way the note limit counts them', () => {
+  assert.equal(H.words(''), 0); assert.equal(H.words(' a  b\nc '), 3);
+});
+test('the home page: both tabs, the box, the four tiles, no uploads before sign-in', () => {
+  const a = H.home(W, S, { tab: 'pdf' }), b = H.home(W, S, { tab: 'link' });
+  assert.match(a, /id="rh-drop"/); assert.match(a, /accept="application\/pdf,\.pdf"/); assert.match(a, /id="rh-check"/);
+  assert.match(b, /id="rh-link"/); assert.doesNotMatch(b, /id="rh-drop"/);
+  assert.equal((a.match(/class="rh-tile"/g) || []).length, 4);
+  assert.doesNotMatch(a, /<form[^>]*action=/);                    // nothing is sent by the page itself
+  assert.match(H.home(W, S, { file: { name: 'x<b>.pdf', size: 3e6 } }), /x&lt;b&gt;\.pdf/);   // a file name is text, never markup
+  assert.match(H.home(W, S, { error: 'err_not_pdf' }), /role="alert"/);
+});
+test('sign-in and sign-up: Google or an email, no password, and the other one is one press away', () => {
+  for (const k of ['in', 'up']) {
+    const h = H.auth(W, k, {});
+    assert.match(h, /id="rh-google"/); assert.match(h, /type="email"/); assert.doesNotMatch(h, /type="password"/); assert.match(h, /id="rh-swap"/);
+  }
+  assert.notEqual(H.auth(W, 'in', {}), H.auth(W, 'up', {}));
+  assert.match(H.mail(W, 'a@b.io'), /a@b\.io/); assert.match(H.mail(W, '<i>@b.io'), /&lt;i&gt;/);
+});
+test('the extra information: LinkedIn and a note, both optional', () => {
+  const h = H.extra(W, {});
+  assert.match(h, /id="rh-li"/); assert.match(h, /id="rh-note"/); assert.doesNotMatch(h, /required/);
+});
+test('the reading: seven lines, the first is now when nothing is known, the job decides after', () => {
+  const none = H.reading(W, S, null);
+  assert.equal((none.match(/<li /g) || []).length, 7); assert.equal((none.match(/aria-current="step"/g) || []).length, 1);
+  const job = H.reading(W, S, { lines: [{ id: 'deck', state: 'done' }, { id: 'claims', state: 'now' }, { id: 'bad', state: 'x' }], counts: { points: 41 } });
+  assert.equal((job.match(/rh-done/g) || []).length >= 1, true);
+  assert.match(H.reading(W, S, { lines: [{ id: 'points', state: 'now' }], counts: { points: 41 } }), /41/);
+  assert.doesNotMatch(H.reading(W, S, { lines: [{ id: 'points', state: 'now' }], counts: { points: '<b>' } }), /<b>/);
+});
+test('the header and footer are the report page\'s own, and the header has a menu button', () => {
+  const h = RN.header(W, { signed: false, signin: '/home-new/?signin=1' });
+  assert.match(h, /id="rn-bg"/); assert.match(h, /href="\/home-new\/\?signin=1"/);
+  assert.equal(RN.header(W, { signed: false }), RN.header(W, { signed: false }));
+  assert.match(RN.footer(W), /rn-foot/);
+});
+test('every word the page uses is in the words file; the placeholders are listed', () => {
+  for (const k of ['err_link_pdf', 'err_link_gone', 'err_too_large', 'err_unreadable', 'err_upload', 'err_gone', 'err_credits', 'err_limit', 'err_off', 'err_busy', 'err_not_pdf', 'err_empty', 'err_link', 'err_link_https', 'note_long', 'no_such_account', 'email_bad'])
+    assert.ok(home.words[k], k);
+  assert.ok(Array.isArray(home.todo) && home.todo.length);
+});
