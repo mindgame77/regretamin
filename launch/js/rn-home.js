@@ -114,7 +114,7 @@
     const pts = job && job.counts && Number.isInteger(job.counts.points) ? job.counts.points : null;
     const text = { deck: W.step_deck, claims: W.step_claims, points: pts ? fill(W.step_points, { points: pts }) : W.step_points_plain, deals: real(stats.deals.n) ? fill(W.step_deals, { deals: num(stats.deals.n) }) : W.step_deals_plain, firms: real(stats.firms.n) ? fill(W.step_firms, { firms: num(stats.firms.n) }) : W.step_firms_plain, views: W.step_views, write: W.step_write };
     const mark = { done: '<span class="rh-m rh-done"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#0A6B43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7.5l3.2 3L12 3.5"/></svg></span>', now: '<span class="rh-m rh-now"><i></i></span>', wait: '<span class="rh-m rh-wait"></span>' };
-    return `<section class="rh-center"><div class="rh-panel rh-wide" role="status" aria-live="polite"><h1 class="rh-h">${esc(W.reading_title)}</h1><p class="rh-p">${esc(W.reading_sub)}</p>`
+    return `<section class="rh-center"><div class="rh-panel rh-wide" role="status" aria-live="polite"><h1 class="rh-h">${esc(W.reading_title)}</h1><p class="rh-p">${esc(W.reading_sub)}</p><div class="rh-bar" aria-hidden="true"></div>`
       + `<ol class="rh-steps">${lines.map((l) => `<li class="rh-s rh-${l.state}"${l.state === 'now' ? ' aria-current="step"' : ''}>${mark[l.state]}<span>${esc(text[l.id])}</span></li>`).join('')}</ol></div></section>`;
   }
   // The error screens (board 3): what went wrong in plain words, one button. `key` is a words key (err_not_pdf ...); its title is key + '_title'.

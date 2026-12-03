@@ -208,3 +208,20 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-nav .rn-cr{font:500 14px/1 Geist,system-ui,sans-serif;padding:8px 14px;border:1px solid #DDE6E2;border-radius:99px;white-space:nowrap}.rn-nav .rn-cr:empty{display:none}.rn-nav .rn-cr:hover{border-color:#10201C}
 .rn-nav .rn-gift{display:inline-flex;align-items:center;gap:10px;margin:0 -10px}.rn-nav .rn-gift svg{flex:none}.rn-gl{display:none}
 @media (max-width:640px){.rn-nav .rn-cr{align-self:center;margin:6px 0;font-size:15px}.rn-nav .rn-gift{margin:0}.rn-gl{display:inline}}
+
+/* the reading screen moves, so it never looks stuck (founder, 3 Dec): a sliding bar, a spinning ring and a pulsing dot on the lines being
+   worked on, three dots after their text, and a small pop when a line is done */
+.rh-bar{position:relative;height:4px;border-radius:2px;background:#E4EBE8;overflow:hidden;margin:2px 0 18px}
+.rh-bar::before{content:"";position:absolute;top:0;bottom:0;left:-35%;width:35%;border-radius:2px;background:#F0861E;animation:rh-slide 1.6s cubic-bezier(.45,0,.55,1) infinite}
+.rh-m.rh-now{position:relative}
+.rh-m.rh-now::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2.5px solid transparent;border-top-color:#F0861E;border-right-color:#F0861E;animation:rh-spin .9s linear infinite}
+.rh-m.rh-now i{animation:rh-pulse 1.2s ease-in-out infinite}
+.rh-s.rh-now>span:last-child::after{content:"";display:inline-block;width:1.3em;text-align:left;animation:rh-dots 1.4s steps(1,end) infinite}
+.rh-m.rh-done{animation:rh-pop .4s cubic-bezier(.2,1.4,.4,1)}
+.rh-s{transition:color .3s}
+@keyframes rh-slide{to{left:100%}}
+@keyframes rh-spin{to{transform:rotate(360deg)}}
+@keyframes rh-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.55)}}
+@keyframes rh-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@keyframes rh-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.rh-bar::before{animation:none;left:0;width:100%;opacity:.5}.rh-m.rh-now::after,.rh-m.rh-now i,.rh-m.rh-done{animation:none}.rh-s.rh-now>span:last-child::after{animation:none;content:"..."}}
