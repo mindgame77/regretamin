@@ -203,3 +203,8 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 @media (max-width:520px){.ckbar{left:12px;right:12px;bottom:12px;max-width:none}}
 /* the home page while reports are switched off (/api/report-status): a notice in the box's place */
 .rh-off{align-items:center;text-align:center}.rh-off .rh-go{display:flex;justify-content:center}
+
+/* the header, signed in: credits left and the gift icon (invite friends), on every page (founder, 3 Dec) */
+.rn-nav .rn-cr{font:500 14px/1 Geist,system-ui,sans-serif;padding:8px 14px;border:1px solid #DDE6E2;border-radius:99px;white-space:nowrap}.rn-nav .rn-cr:empty{display:none}.rn-nav .rn-cr:hover{border-color:#10201C}
+.rn-nav .rn-gift{display:inline-flex;align-items:center;gap:10px;margin:0 -10px}.rn-nav .rn-gift svg{flex:none}.rn-gl{display:none}
+@media (max-width:640px){.rn-nav .rn-cr{align-self:center;margin:6px 0;font-size:15px}.rn-nav .rn-gift{margin:0}.rn-gl{display:inline}}

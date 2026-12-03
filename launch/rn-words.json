@@ -101,7 +101,12 @@
    ]
   ],
   "ask_label": "Your ask",
-  "menu": "Menu"
+  "menu": "Menu",
+  "invite": "Invite friends",
+  "credits_left": [
+   "{n} credit left",
+   "{n} credits left"
+  ]
  },
  "todo": [
   "toolbar_title",
