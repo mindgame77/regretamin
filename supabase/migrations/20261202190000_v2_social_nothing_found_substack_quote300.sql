@@ -1,8 +1,13 @@
 -- 1) Social: a "nothing found" marker needs no account_url. A real account still needs platform + account_url.
-ALTER TABLE public.v2_social_accounts ALTER COLUMN account_url DROP NOT NULL;
-ALTER TABLE public.v2_social_accounts
-  ADD CONSTRAINT v2_social_accounts_real_needs_url
-  CHECK (nothing_found OR (platform IS NOT NULL AND account_url IS NOT NULL));
+-- Guarded like the other v2 migrations: the test database has no v2 tables. Already applied on live (2 Dec 2026).
+DO $guard$ BEGIN
+  IF to_regclass('public.v2_social_accounts') IS NULL THEN RAISE NOTICE 'v2 schema missing, skipped'; RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'v2_social_accounts_real_needs_url') THEN RAISE NOTICE 'already applied, skipped'; RETURN; END IF;
+  ALTER TABLE public.v2_social_accounts ALTER COLUMN account_url DROP NOT NULL;
+  ALTER TABLE public.v2_social_accounts
+    ADD CONSTRAINT v2_social_accounts_real_needs_url
+    CHECK (nothing_found OR (platform IS NOT NULL AND account_url IS NOT NULL));
+END $guard$;
 
 -- 2) Domain lock: skip nothing_found rows; Substack may use any http/https domain (custom domains).
 CREATE OR REPLACE FUNCTION public.v2_social_accounts_platform_domain()
@@ -28,21 +33,24 @@ BEGIN
   RETURN NEW;
 END $function$;
 
--- Clear the fake placeholder on existing nothing_found rows that still hold a non-platform address (source_url untouched).
-UPDATE public.v2_social_accounts s SET account_url = NULL
- WHERE s.is_current AND NOT s.archived AND s.nothing_found AND s.account_url IS NOT NULL
-   AND NOT (CASE s.platform
-      WHEN 'LinkedIn'  THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*linkedin\.com(/|$)'
-      WHEN 'X'         THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*(x|twitter)\.com(/|$)'
-      WHEN 'YouTube'   THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*(youtube\.com|youtu\.be)(/|$)'
-      WHEN 'Instagram' THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*instagram\.com(/|$)'
-      WHEN 'Substack'  THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*substack\.com(/|$)'
-      ELSE false END);
+DO $guard$ BEGIN
+  IF to_regclass('public.v2_social_accounts') IS NULL THEN RAISE NOTICE 'v2 schema missing, skipped'; RETURN; END IF;
+  -- Clear the fake placeholder on existing nothing_found rows that still hold a non-platform address (source_url untouched).
+  UPDATE public.v2_social_accounts s SET account_url = NULL
+   WHERE s.is_current AND NOT s.archived AND s.nothing_found AND s.account_url IS NOT NULL
+     AND NOT (CASE s.platform
+        WHEN 'LinkedIn'  THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*linkedin\.com(/|$)'
+        WHEN 'X'         THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*(x|twitter)\.com(/|$)'
+        WHEN 'YouTube'   THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*(youtube\.com|youtu\.be)(/|$)'
+        WHEN 'Instagram' THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*instagram\.com(/|$)'
+        WHEN 'Substack'  THEN s.account_url ~* '^(https?://)?([a-z0-9-]+\.)*substack\.com(/|$)'
+        ELSE false END);
 
--- Archive the one mistagged live row (Facebook page saved as X, TDJ Pitango Ventures).
-UPDATE public.v2_social_accounts SET archived = true, is_current = false,
-       archive_reason = 'Mistagged: a Facebook page was saved as platform X. Facebook is not a supported platform.'
- WHERE row_id = 6639 AND platform = 'X' AND account_url ~* 'facebook\.com' AND NOT archived;
+  -- Archive the one mistagged live row (Facebook page saved as X, TDJ Pitango Ventures).
+  UPDATE public.v2_social_accounts SET archived = true, is_current = false,
+         archive_reason = 'Mistagged: a Facebook page was saved as platform X. Facebook is not a supported platform.'
+   WHERE row_id = 6639 AND platform = 'X' AND account_url ~* 'facebook\.com' AND NOT archived;
+END $guard$;
 
 -- 3) Quote rule (new or edited current rows only): quote required, 300 chars max;
 --    15 words or fewer -> no summary; more than 15 words -> summary required, 7 words max.
