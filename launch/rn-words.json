@@ -54,7 +54,7 @@
   "fit_more": "More investors who fit.",
   "fit_all": "See all {n} firms",
   "fit_all_none": "See the investors page",
-  "ask_title": "Your ask against similar rounds",
+  "ask_title": "Rounds in your sector at your stage",
   "ask_line": "{n} {stage} rounds in {sector} in the last {months} months.",
   "ask_none": "We hold too few rounds like yours to draw this.",
   "peers_title": "What the founders who raised had",

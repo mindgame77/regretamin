@@ -63,10 +63,18 @@ test("what's exceptional: two or four, never three, never more than four; a top 
   assert.deepEqual([0, 1, 2].map((k) => n(k).short), [true, false, false]);   // one found shows one; none found waits for the founder
   // three found with the third a top university: it is kept, the weakest of the others goes
   const three = { special: [card(1), card(2), card(3, 'University')] };
-  const got = exceptionalOf(three).cards; assert.equal(got.length, 2); assert.ok(got.some((c) => c.what === 'Exceptional thing 3' && c.top_university)); assert.equal(got[0].what, 'Exceptional thing 3');
+  const got = exceptionalOf(three, { trust: true }).cards; assert.equal(got.length, 2); assert.ok(got.some((c) => c.what === 'Exceptional thing 3' && c.top_university)); assert.equal(got[0].what, 'Exceptional thing 3');
   // the list of universities works as well as the reading's own mark
   assert.ok(isTopUniversity({ what: 'Studied at Alpha University' }, ['alpha university'], false)); assert.ok(!isTopUniversity({ what: 'Studied at Alpha University', kind: 'Team' }, [], true));
   assert.ok(isTopUniversity({ what: 'x', kind: 'University' }, [], true)); assert.ok(!isTopUniversity({ what: 'x', kind: 'University' }, [], false));
+  // Founder, 3 Dec: the top 25 from our own data. A card must name one of them; the reading's "University" alone is not enough.
+  assert.ok(isTopUniversity({ kind: 'University', what: 'Both founders have a PhD from MIT' }));
+  assert.ok(isTopUniversity({ kind: 'Team', what: 'The CTO studied at Stanford' }));
+  assert.ok(isTopUniversity({ kind: 'Team', what: 'Spun out of the University of Chicago' }));
+  assert.ok(!isTopUniversity({ kind: 'University', what: 'Both founders studied at Alpha University' }));
+  assert.ok(!isTopUniversity({ kind: 'Timing', what: 'Offices in Cambridge and Berkeley; the limit is summit capacity' }));   // places, and no "mit" inside a word
+  assert.ok(!isTopUniversity({ kind: 'Team', what: 'Signed Duke Energy and Columbia Sportswear as customers' }));
+  assert.ok(!isTopUniversity({ kind: 'Team', what: 'Graduated from a school in Chicago' }));   // a place, not the university
 });
 
 test('your raise: five firms of the My investors list, gold and green only, with their want lines; the count is the list\'s gold plus green', () => {

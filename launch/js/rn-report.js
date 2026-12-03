@@ -185,7 +185,7 @@
   function render(v, W, S, x) {   // S is kept for the callers' sake and is not used: the phrases come with the view
     x = x || {}; const st = x.deck || { off: 0 };
     const Ww = Object.assign({}, W.words, { fixed: W.fixed });
-    const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}</span></div>`;
+    const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}${button(Ww.upload, { href: '/', id: 'rn-new' })}</span></div>`;   // "Upload a new version" opens the home page's box: a new report, 25 credits (founder, 3 Dec)
     return `${toolbar}<div class="rn-body">${result(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
       + section(1, 'raise', Ww, raise(v, Ww, x)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics))
       + section(3, 'competitors', Ww, lilac(v, Ww))
