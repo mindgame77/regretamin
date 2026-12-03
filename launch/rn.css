@@ -82,7 +82,9 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-dtile{flex:none;width:128px;background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:8px}
 .rn-shot{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:16/10;border-radius:14px;border:1px solid #DDE6E2;background:#F3F7F5;padding:8px;position:relative;overflow:hidden;width:100%}
 .rn-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.rn-sn{position:relative;font:600 14px 'Geist Mono',monospace;z-index:1}
+/* the slide number: a white badge with a thin border and a soft shadow, so it reads on any slide picture (Designer's option A, 3 Dec) */
+.rn-sn{position:relative;z-index:1;align-self:flex-start;padding:5px 9px;border-radius:9px;background:#fff;border:1px solid #DDE6E2;box-shadow:0 1px 4px rgba(16,32,28,.25);font:600 15px/1 'Geist Mono',monospace;color:#10201C;white-space:nowrap}
+.rn-dtile[aria-pressed=true] .rn-sn{margin:-2px 0 0 -2px}
 .rn-bars{display:flex;flex-direction:column;gap:3px}.rn-bars u{display:block;height:4px;border-radius:2px;background:rgba(16,32,28,.18)}.rn-bars u:first-child{width:70%}.rn-bars u:last-child{width:45%}
 .rn-dtile[aria-pressed=true] .rn-shot{border:3px solid #10201C;padding:6px 8px}
 .rn-w-r .rn-shot{background:#FDECEA}.rn-w-a .rn-shot{background:#FFF0DC}.rn-w-g .rn-shot{background:#E2F6EC}
