@@ -114,6 +114,9 @@
   "ask_off": "{n} bigger rounds, above {cap}, are not drawn.",
   "ask_off_one": "{n} bigger round, above {cap}, is not drawn.",
   "exc_found": "We found:",
+  "ask_hi": "Highest quarterly average",
+  "ask_lo": "Lowest quarterly average",
+  "ask_now": "Latest quarterly average",
   "brand": "Regretamin",
   "account_menu": [
    [

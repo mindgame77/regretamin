@@ -12,9 +12,9 @@ const make = (o) => PH.cards(F.view(o), WORDS, { photo: '/p.jpg' });
 const ids = (l) => l.map((c) => c.id);
 const count = (l, p) => l.filter((c) => c.id.startsWith(p)).length;
 
-test('exceptional is 1, 2 or 4 cards; none found is one card', () => {
+test('exceptional is 1, 2 or 4 cards; none found is no card (rule 0.2)', () => {
   for (const n of [1, 2, 4]) assert.equal(count(make({ exc: n }), 'exc-'), n);
-  assert.equal(count(make({ exc: 0 }), 'exc-'), 1);
+  assert.equal(count(make({ exc: 0 }), 'exc-'), 0);
 });
 test('competitors at most 5, who tried 1 to 3, none gives one card', () => {
   assert.equal(count(make({ comps: 5 }), 'comp'), 5);
@@ -43,7 +43,7 @@ test('the six fixed headers appear in the card or pager', () => {
 test('every exceptional card carries the fixed 12/10 mark; no picture frame without a picture', () => {
   const exc = make().filter((c) => c.id.startsWith('exc-')); assert.ok(exc.length);
   for (const c of exc) assert.ok(/class="rp-twelve"[^>]*>12<small>\/10<\/small>/.test(c.html));
-  assert.ok(!/rp-twelve/.test(make({ exc: 0 }).find((c) => c.id === 'exc-0').html));   // nothing found: no mark
+  assert.ok(!make({ exc: 0 }).some((c) => /rp-twelve/.test(c.html)));   // nothing found: no card, so no mark
   assert.ok(!/<img/.test(make({ nopic: true })[0].html) && /rp-hold/.test(make({ nopic: true })[0].html));   // no picture: the placeholder square
 });
 test('deck: every card is a slide, comments are chunked and none is lost', () => {

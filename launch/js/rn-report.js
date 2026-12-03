@@ -29,11 +29,11 @@
   const TWELVE = '<span class="rn-twelve" aria-label="12 out of 10">12<small>/10</small></span>';
   function exceptional(v, W) {
     const e = v.exceptional;
+    if (!e.cards.length) return '';   // nothing found: the block is not drawn (rule 0.2); the page goes on with the facts
     // What our own search found about this (a founder's earlier company): the sentence, the amount when a page states one, and the page.
     const found = (c, W) => (c.more ? `<p class="rn-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rn-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : '');
     const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow"><span class="rn-pill">${esc(c.kind || '')}</span>${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
-    const none = e.cards.length === 0 ? `<p class="rn-small">${esc(W.exceptional_none)}</p>` : '';
-    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div>${none}</section>`;
+    return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div></section>`;
   }
 
   // ---- facts: always Stage, Country, Sectors, Ask ---------------------------------------------------------------------------
@@ -79,6 +79,16 @@
     const labels = Object.keys(col).map(Number).map((i) => amount(i, i !== loI || hiI === loI)).join('');
     const area = `${line} L${P[last].x.toFixed(1)} ${g.Y0} L${P[0].x.toFixed(1)} ${g.Y0} Z`;
     return grid + dots + xl + `<path d="${area}" fill="${C_LINE}" opacity=".14"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${g.lw * 2}" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${C_LINE}" stroke-width="${g.lw}" stroke-linecap="round"/>` + marks + labels;
+  }
+  // The same three marks askCurve draws, as plain data for Copy for AI and Download PDF: highest, lowest and latest quarterly average.
+  // Same rule as the page: a quarter counts with 5 rounds and 25 days; a line needs 2 quarters; the highest and lowest are marked only when
+  // they are different quarters; the latest is marked once (it takes the highest's or lowest's place when it is one of them).
+  function askMarks(rd) {
+    const P = askQuarters(rd); if (P.length < 2) return [];
+    const last = P.length - 1; let hiI = 0, loI = 0; P.forEach((q, i) => { if (q.m > P[hiI].m) hiI = i; if (q.m < P[loI].m) loI = i; });
+    const out = []; if (hiI !== loI) { out.push({ kind: 'hi', q: P[hiI] }, { kind: 'lo', q: P[loI] }); }
+    out.push({ kind: 'now', q: P[last], also: hiI !== loI && (last === hiI || last === loI) });
+    return out.filter((m) => !(m.kind === 'now' && m.also));
   }
   function askChart(rd, W) {
     const pts = rd && rd.points ? rd.points : [];
@@ -186,22 +196,58 @@
   function blocksOf(v, W) {
     const w = Object.assign({}, W.words, { fixed: W.fixed }), out = [], r = v.result;
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
-    out.push({ k: 'h2', t: w.fixed.exceptional }); v.exceptional.cards.forEach((c) => out.push({ k: 'p', t: `${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` }));
+    // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
+    // and under a card "We found:" with the amount when a page states one and the page's address.
+    // Nothing found: no heading and no line (rule 0.2, a block with nothing in it is not drawn).
+    if (v.exceptional.cards.length) out.push({ k: 'h2', t: w.fixed.exceptional });
+    v.exceptional.cards.forEach((c) => {
+      out.push({ k: 'p', t: `${c.kind ? c.kind + ' · ' : ''}12/10: ${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
+      if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });
+    });
     out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });
     v.raise.firms.rows.forEach((f, i) => out.push({ k: 'p', t: `${i + 1}. ${f.name}${f.want ? ' — ' + f.want.text + (f.want.have ? ' / ' + f.want.have : '') : ''}` }));
+    // The ask chart as words and numbers, in the page's place (after the firms): the caption line, then the highest, lowest and latest
+    // quarterly average with their quarters. Fewer than 5 rounds: the line the page shows instead.
+    const rd = v.raise.rounds, pts = rd && rd.points ? rd.points : [];
+    out.push({ k: 'h3', t: w.ask_title });
+    if (pts.length < 5) out.push({ k: 'p', t: w.ask_none });
+    else {
+      out.push({ k: 'p', t: fill(w.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }) });
+      askMarks(rd).forEach((m) => out.push({ k: 'p', t: `${m.kind === 'hi' ? w.ask_hi : m.kind === 'lo' ? w.ask_lo : w.ask_now}: ${short(m.q.m)} (${m.q.label})` }));
+    }
+    const pe = v.raise.peers;
+    out.push({ k: 'h3', t: w.peers_title });
+    if (!pe) out.push({ k: 'p', t: w.peers_none });
+    else { const m = pe.mine || {}; [[pe.uni, w.peer_uni_t, pe.unis, m.uni], [pe.co, w.peer_co_t, pe.cos, m.co], [pe.built, w.peer_built_t, [], m.built]].forEach(([pct, t, l, has]) =>
+      out.push({ k: 'p', t: `${pct}%: ${t}${(l || []).length ? ' (' + l.join(', ') + ')' : ''}${has === true ? '. ' + w.peer_yours + '.' : ''}` })); }
     out.push({ k: 'h2', t: w.fixed.deck });
     v.deck.tiles.forEach((t) => { const n = tileName(t, w); [['red', w.deck_red], ['amber', w.deck_amber], ['good', w.deck_good]].forEach(([k, lab]) => t[k].forEach((it) => out.push({ k: 'p', t: `${n} · ${lab}: ${it.what}${it.fix ? ' → ' + it.fix : ''}` }))); });
-    out.push({ k: 'h2', t: w.fixed.competitors }); v.competitors.forEach((c) => out.push({ k: 'p', t: `${c.name}${c.line ? ': ' + c.line : ''}` }));
-    out.push({ k: 'h2', t: w.fixed.tried }); v.tried.forEach((t) => out.push({ k: 'p', t: `${t.name}${t.status ? ' (' + t.status + ')' : ''}: ${t.happened}` }));
+    // Competitors and who tried before carry what the page's columns carry (founder, 3 Dec: the PDF follows every change of the page):
+    // They have, In the news with each source, Backed by (at most 5); for those who tried: years, status, what happened, the source,
+    // the founders, and their investors when we know any.
+    const names = (l) => (l || []).slice(0, 5).map((x) => x.name).filter(Boolean).join(', ');
+    out.push({ k: 'h2', t: w.fixed.competitors });
+    v.competitors.forEach((c) => {
+      out.push({ k: 'p', t: `${c.name}${c.line ? ': ' + c.line : ''}` });
+      if ((c.has || []).length) out.push({ k: 'p', t: `${w.comp_has}: ${c.has.join('; ')}` });
+      (c.news || []).forEach((n) => { const t = n && (n.text || n.what); if (t) out.push({ k: 'p', t: `${w.comp_news}: ${t}${n.src ? ' ' + n.src : ''}`, url: n.src || null }); });
+      if (c.backers && names(c.backers.list)) out.push({ k: 'p', t: `${w.comp_backed}: ${names(c.backers.list)}` });
+    });
+    out.push({ k: 'h2', t: w.fixed.tried });
+    v.tried.forEach((t) => {
+      out.push({ k: 'p', t: `${t.name}${t.years ? ', ' + t.years : ''}${t.status ? ' (' + t.status + ')' : ''}: ${t.happened}${t.src ? ' ' + t.src : ''}`, url: t.src || null });
+      const f = (t.founders || []).map((x) => x.name).filter(Boolean).join(', '); if (f) out.push({ k: 'p', t: f });
+      if (names(t.backers)) out.push({ k: 'p', t: `${w.comp_backed}: ${names(t.backers)}` });
+    });
     return out;
   }
-  const aiText = (v, W) => blocksOf(v, W).map((b) => (b.k === 'h1' ? '# ' : b.k === 'h2' ? '\n## ' : '') + b.t).join('\n');
+  const aiText = (v, W) => blocksOf(v, W).map((b) => (b.k === 'h1' ? '# ' : b.k === 'h2' ? '\n## ' : b.k === 'h3' ? '\n### ' : '') + b.t).join('\n');
   function pdfDoc(v, W) {
-    const b = blocksOf(v, W).map((x) => (x.k === 'h1' ? { text: x.t, fontSize: 24, bold: true, margin: [0, 0, 0, 8] } : x.k === 'h2' ? { text: x.t, fontSize: 15, bold: true, margin: [0, 16, 0, 6], headlineLevel: 1 } : { text: x.t, margin: [0, 2, 0, 2] }));
+    const b = blocksOf(v, W).map((x) => (x.k === 'h1' ? { text: x.t, fontSize: 24, bold: true, margin: [0, 0, 0, 8] } : x.k === 'h2' ? { text: x.t, fontSize: 15, bold: true, margin: [0, 16, 0, 6], headlineLevel: 1 } : x.k === 'h3' ? { text: x.t, fontSize: 12, bold: true, margin: [0, 10, 0, 4] } : x.url ? { text: [{ text: x.t.slice(0, x.t.length - x.url.length) }, { text: x.url, link: x.url, color: '#0A6B43', decoration: 'underline' }], margin: [0, 2, 0, 2] } : { text: x.t, margin: [0, 2, 0, 2] }));
     return { pageSize: 'LETTER', pageMargins: [72, 72, 72, 72], info: { title: W.words.toolbar_title, author: 'Regretamin' }, defaultStyle: { font: 'Geist', fontSize: 10.5, lineHeight: 1.25, color: '#10201C' }, content: b,
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);
