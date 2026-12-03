@@ -189,11 +189,12 @@ def test_the_header_keeps_everything_the_old_one_did():
         if '<header class="rn-head"' not in h:
             continue
         head = h.split('<header class="rn-head"', 1)[1].split('</header>')[0]
-        for i in ('acctbtn', 'acctdd', 'av', 'ddem', 'ddplan', 'ddleft', 'signout', 'invw', 'invbtn', 'invbox', 'invlink', 'invcopy', 'left', 'signin'):
+        for i in ('acctbtn', 'acctdd', 'av', 'ddem', 'ddplan', 'signout', 'invw', 'invbtn', 'invbox', 'invlink', 'invcopy', 'left', 'signin'):
             assert head.count(f'id="{i}"') == 1, (rel, i)
         for t, u in words['account_menu']:
             assert f'<a href="{u}">{t}</a>' in head, (rel, t)
         assert '>Buy more credits</a>' in head and '>Sign out</a>' in head and '<span class="rn-name">Regretamin</span>' in head, rel
+        assert 'id="ddleft"' not in head and head.count('id="left"') == 1, rel   # credits are shown once: the pill (founder, 3 Dec)
         assert head.index('id="signout"') > head.index('id="acctdd"'), rel          # Sign out sits inside the account menu, not in the bar
         n += 1
     assert n > 10

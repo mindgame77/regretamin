@@ -47,7 +47,7 @@
       + `<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="${inv}" title="${inv}" aria-haspopup="true" aria-expanded="false">${GIFT}</button>`
       + `<div class="rn-ivbox" id="invbox" hidden><b>${esc(words.invite_box_title)}</b><p>${esc(words.invite_box_text)}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="${esc(words.invite_link_aria)}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="${esc(words.copied_btn)}">${esc(words.copy_btn)}</button></div></div></span>`
       + `<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>${esc(words.account)}</span>${CHEV}</button>`
-      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div><div class="rn-ddbal"><span>${esc(words.credits_left_label)}</span><b id="ddleft"></b></div></div>`
+      + `<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddt"><span class="rn-av rn-av2" aria-hidden="true"></span><div><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div></div></div></div>`
       + `<span class="rn-mlab">${esc(words.account_label)}</span>` + (words.account_menu || []).map(([t, h]) => `<a href="${esc(h)}">${esc(t)}</a>`).join('')
       + `<a href="/plans/" data-open="paywall">${esc(words.buy_more)}</a><div class="rn-sep"></div><a href="#" id="signout">${OUT}${out}</a></div></span>`;
     const acct = o.hooks
@@ -91,10 +91,9 @@
         const c = client(); if (!c) return;
         const ses = await c.auth.getSession(), mail = ses && ses.data && ses.data.session && ses.data.session.user && ses.data.session.user.email;
         if (mail) { $('av').textContent = mail[0].toUpperCase(); $('ddem').textContent = mail; }
-        const [a, b] = await Promise.all([c.rpc('my_account'), c.rpc('check_balance', { p_anon: null })]);
-        const acc = a && a.data, bal = b && b.data, KIND = { preseed: 'Pre-seed', seed: 'Seed', incubator: 'Incubator' };
+        const a = await c.rpc('my_account');
+        const acc = a && a.data, KIND = { preseed: 'Pre-seed', seed: 'Seed', incubator: 'Incubator' };
         if (acc) $('ddplan').textContent = acc.plan_name || KIND[String(acc.plan || '').replace(/_y$/, '')] || h.dataset.free || '';
-        if (bal && Number.isInteger(bal.left)) $('ddleft').textContent = bal.left.toLocaleString('en-US');
       }).catch(() => {});
     }
     if (ib && ibox) {
