@@ -183,7 +183,7 @@ def test_the_header_keeps_everything_the_old_one_did():
     # invite box and the list of reports. Every built page with a header carries them, with the ids js/app.js fills and wires.
     words = json.load(open(os.path.join(ROOT, 'launch', 'rn-words.json'), encoding='utf-8'))['words']
     assert ['Pricing', '/plans/'] in words['nav'] and words['brand'] == 'Regretamin'
-    assert [t for t, _ in words['account_menu']] == ['Account', 'My firms', 'My score', 'Invite friends']
+    assert [t for t, _ in words['account_menu']] == ['Account', 'My firms', 'My decks', 'Invite friends']
     n = 0
     for rel, h in _html():
         if '<header class="rn-head"' not in h:

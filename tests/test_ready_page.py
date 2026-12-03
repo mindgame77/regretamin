@@ -80,7 +80,7 @@ def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     assert "paintMyScore" in app and "from('ready_reports')" in app and "'/report-new/?report='" in app and "&pdf=1" in app   # each row opens the new report
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()
     assert "Page('account/score', my_score.render, nav='account', noindex=True)" in reg   # the list of reports is a real page (put back 3 Dec)
-    assert json.load(open(os.path.join(ROOT, "launch", "copy.json")))["site"]["pages"]["account/score"]["nav_label"] == "My score"
+    assert json.load(open(os.path.join(ROOT, "launch", "copy.json")))["site"]["pages"]["account/score"]["nav_label"] == "My decks"   # founder, 3 Dec: renamed from My score
     assert "get('pdf')" in js and "window.print()" in js   # Download PDF opens the report and the save-as-PDF box
 
 

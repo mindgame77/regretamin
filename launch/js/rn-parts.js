@@ -37,7 +37,7 @@
     // belong at the top of every page. #left is filled by js/app.js on the old pages and by wireHeader on the new ones; empty, it takes no room.
     const cl = words.credits_left || ['{n} credit left', '{n} credits left'], inv = esc(words.invite || 'Invite friends');
     // Then the gift (it opens a small box with the visitor's own invite link and a Copy button) and the account menu: the letter, "Account",
-    // and under it the email, the plan, the credits left, Account, My firms, My score, Invite friends, Buy more credits and Sign out.
+    // and under it the email, the plan, the credits left, Account, My firms, My decks (called My score until 3 Dec), Invite friends, Buy more credits and Sign out.
     // Founder, 3 Dec: both were lost when this header replaced the old one; nothing the old header did may go missing. The ids are the ones
     // js/app.js reads on the old pages (#invbtn #invbox #invlink #invcopy, #acctbtn #acctdd #av #ddem #ddplan #ddleft, #signout); on the pages
     // without that script wireHeader does the same work.
