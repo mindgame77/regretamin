@@ -14,7 +14,7 @@ def test_the_header_has_a_burger_and_a_panel_without_repeated_ids():
     h = (ROOT / 'site-launch' / 'investors' / 'index.html')
     if h.exists():
         html = h.read_text()
-        ids = re.findall(r' id="([^"]+)"', html.split('<header class="rn-head">')[1].split('</header>')[0])
+        ids = re.findall(r' id="([^"]+)"', html.split('<header class="rn-head"', 1)[1].split('</header>')[0])
         assert len(ids) == len(set(ids)) and 'id="burger"' not in html and 'id="mpn"' not in html
 
 

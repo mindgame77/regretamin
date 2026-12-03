@@ -31,7 +31,7 @@ PAGES = (
     Page('ready', ready.render, noindex=True),
     Page('account', account.render, nav='account', noindex=True),
     Page('account/firms', my_firms.render, nav='account', noindex=True),
-    Page('account/score', my_score.render, noindex=True, redirect='/'),
+    Page('account/score', my_score.render, nav='account', noindex=True),
     Page('account/invite', invite.render, nav='account', noindex=True),
     Page('my-checks', my_checks_redirect.render, noindex=True, redirect='../account/firms/'),
     Page('privacy', privacy.render, nav='footer', sitemap=True),

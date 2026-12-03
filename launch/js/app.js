@@ -99,7 +99,7 @@
     root.remove('au-in', 'au-out', 'au-wait');
     root.toggle('is-in', !!signedIn); // the phone menu panel reads this one (au-* only covers the first frame)
   };
-  // The header is the shared one (js/rn-parts.js): it has Account and Sign out, no menu with a letter, plan and credits. These stand-ins keep the lines below harmless.
+  // The header is the shared one (js/rn-parts.js). It carries the account menu and the invite box again (3 Dec), with the ids used below; hd() keeps a page without them harmless.
   const hd = (sel) => $(sel) || {};
   if (window.REGRET_AU && window.REGRET_AU.email) { hd('#av').textContent = window.REGRET_AU.email[0].toUpperCase(); hd('#ddem').textContent = window.REGRET_AU.email; }
   const session = async (ms = 8000) => { // null when signed out or when the auth client stalls past ms
@@ -264,7 +264,7 @@
     const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
     const draw = () => {
       box.hidden = !list.length; $('#msgo').hidden = !!list.length;
-      box.innerHTML = list.map(r => { const u = ROOT + 'ready/?report=' + encodeURIComponent(r.id); return '<div class="rpr" data-id="' + esc(r.id) + '"><a href="' + u + '"><span>' + esc(fmtDate(r.created_at)) + '</span><b>' + esc(r.deck_name || 'Deck') + '</b><span>' + esc(r.verdict || '') + '</span><span class="rps">' + (r.deck ? esc(r.dp ? Number(r.deck).toFixed(1) : r.deck) + '<i>/10</i>' : '') + '</span></a><a class="btn o" target="_blank" rel="noopener" href="' + u + '&pdf=1">Download PDF</a><button type="button" class="del">' + TRASH + 'Delete</button></div>'; }).join('');
+      box.innerHTML = list.map(r => { const u = '/report-new/?report=' + encodeURIComponent(r.id); return '<div class="rpr" data-id="' + esc(r.id) + '"><a href="' + u + '"><span>' + esc(fmtDate(r.created_at)) + '</span><b>' + esc(r.deck_name || 'Deck') + '</b><span>' + esc(r.verdict || '') + '</span><span class="rps">' + (r.deck ? esc(r.dp ? Number(r.deck).toFixed(1) : r.deck) + '<i>/10</i>' : '') + '</span></a><a class="btn o" target="_blank" rel="noopener" href="' + u + '&pdf=1">Download PDF</a><button type="button" class="del">' + TRASH + 'Delete</button></div>'; }).join('');
     };
     draw();
     // Delete a deck and its report (founder, 26 Nov: "Yes, you can add those buttons"): the file in private storage first, then the report row.

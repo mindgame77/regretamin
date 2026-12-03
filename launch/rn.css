@@ -209,8 +209,21 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 
 /* the header, signed in: credits left and the gift icon (invite friends), on every page (founder, 3 Dec) */
 .rn-nav .rn-cr{font:500 14px/1 Geist,system-ui,sans-serif;padding:8px 14px;border:1px solid #DDE6E2;border-radius:99px;white-space:nowrap}.rn-nav .rn-cr:empty{display:none}.rn-nav .rn-cr:hover{border-color:#10201C}
-.rn-nav .rn-gift{display:inline-flex;align-items:center;gap:10px;margin:0 -10px}.rn-nav .rn-gift svg{flex:none}.rn-gl{display:none}
-@media (max-width:640px){.rn-nav .rn-cr{align-self:center;margin:6px 0;font-size:15px}.rn-nav .rn-gift{margin:0}.rn-gl{display:inline}}
+/* the gift (opens the invite box) and the account menu, in the one header (put back 3 Dec) */
+.rn-nav .rn-ivw,.rn-nav .rn-acw{position:relative;display:inline-flex;align-items:center}
+.rn-nav .rn-gift{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 -10px;border:0;border-radius:50%;background:none;cursor:pointer;padding:0}.rn-nav .rn-gift:hover,.rn-nav .rn-gift[aria-expanded=true]{background:#F3F7F5}.rn-nav .rn-gift svg{flex:none}
+.rn-ab{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 5px;border:1px solid #DDE6E2;border-radius:99px;background:#fff;font:500 16px/1 Geist,system-ui,sans-serif;cursor:pointer}.rn-ab:hover,.rn-ab[aria-expanded=true]{border-color:#10201C}
+.rn-av{width:32px;height:32px;border-radius:50%;background:#10201C;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 14px/1 Geist,system-ui,sans-serif}.rn-av:empty{display:none}.rn-av:empty+span{margin-left:9px}
+.rn-dd,.rn-ivbox{position:absolute;right:0;top:54px;z-index:60;background:#fff;border:1px solid #DDE6E2;border-radius:20px;box-shadow:0 18px 44px rgba(16,32,28,.14)}
+.rn-dd{width:300px;padding:8px}.rn-ddh{padding:12px 12px 14px;border-bottom:1px solid #DDE6E2;margin-bottom:6px}.rn-ddem{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}.rn-ddpl{color:#5F6F6A;font-size:14px;margin-top:2px}.rn-ddpl:empty{display:none}
+.rn-ddbal{display:flex;justify-content:space-between;align-items:center;margin-top:12px;background:#F3F7F5;border-radius:12px;padding:10px 12px;font-size:14px;color:#44544F}.rn-ddbal b{color:#10201C;font-size:15px}
+.rn-nav .rn-dd a{display:block;padding:11px 12px;border-radius:10px;font-weight:500;font-size:16px}.rn-nav .rn-dd a:hover{background:#F3F7F5}.rn-sep{border-top:1px solid #DDE6E2;margin:6px 0}.rn-nav .rn-dd a#signout{color:#44544F}
+.rn-ivbox{width:340px;padding:18px}.rn-ivbox b{font:600 17px/1.3 Geist,system-ui,sans-serif}.rn-ivbox p{margin:6px 0 14px;font-size:14.5px;line-height:1.45;color:#44544F}
+.rn-ivl{display:flex;gap:8px}.rn-ivlink{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid #DDE6E2;border-radius:12px;background:#F3F7F5;font:400 14px 'Geist Mono',ui-monospace,monospace;color:#10201C}.rn-ivcopy{height:42px;padding:0 16px;border:0;border-radius:12px;background:#10201C;color:#fff !important;font:600 15px Geist,system-ui,sans-serif;cursor:pointer}
+/* phone: the menu panel lists the account's lines in the open; the gift's box is for a computer (Invite friends is a line of the menu) */
+@media (max-width:640px){.rn-nav .rn-cr{align-self:center;margin:6px 0;font-size:15px}.rn-nav .rn-ivw,.rn-ab{display:none}.rn-nav .rn-acw{display:block;width:100%}
+ .rn-dd,.rn-dd[hidden]{display:block;position:static;width:auto;border:0;border-top:1px solid #DDE6E2;border-radius:0;box-shadow:none;padding:6px 0 0;margin-top:6px}
+ .rn-ddh{padding:10px 0 12px;border:0;margin:0}.rn-nav .rn-dd a{padding:12px 0;font-size:17px;border-radius:0}}
 
 /* the reading screen moves, so it never looks stuck (founder, 3 Dec): a sliding bar, a spinning ring and a pulsing dot on the lines being
    worked on, three dots after their text, and a small pop when a line is done */

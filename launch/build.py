@@ -93,11 +93,17 @@ def rn_header():
     from html import escape as e
     nav = ''.join(f'<a href="{e(h, quote=True)}">{e(t)}</a>' for t, h in RNW['nav'])
     cl, inv = RNW['credits_left'], e(RNW['invite'])
-    mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{e(cl[0], quote=True)}" data-many="{e(cl[1], quote=True)}"></a>'
-            f'<a class="rn-gift" id="rn-inv" href="/account/invite/" aria-label="{inv}" title="{inv}">{GIFT}<span class="rn-gl">{inv}</span></a>')
-    acct = (f'<a href="/login/" id="signin" data-open="signup">{e(RNW["sign_in"])}</a><span id="acct" hidden>{mine}<a href="/account/">{e(RNW["account"])}</a>'
-            f'<a href="#" id="signout">{e(RNW["sign_out"])}</a></span>')
-    return ('<header class="rn-head"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">regretamin</span>'
+    CHEV = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>'
+    q = lambda t: ''.join({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}.get(ch, ch) for ch in str(t))   # the same escaping as js/rn-parts.js esc()
+    mine = (f'<a class="rn-cr" id="left" href="/plans/" data-one="{q(cl[0])}" data-many="{q(cl[1])}"></a>'
+            f'<span class="rn-ivw" id="invw"><button type="button" class="rn-gift" id="invbtn" aria-label="{inv}" title="{inv}" aria-haspopup="true" aria-expanded="false">{GIFT}</button>'
+            f'<div class="rn-ivbox" id="invbox" hidden><b>{q(RNW["invite_box_title"])}</b><p>{q(RNW["invite_box_text"])}</p><div class="rn-ivl"><input class="rn-ivlink" id="invlink" readonly aria-label="{q(RNW["invite_link_aria"])}"><button type="button" class="rn-ivcopy" id="invcopy" data-done="{q(RNW["copied_btn"])}">{q(RNW["copy_btn"])}</button></div></div></span>'
+            f'<span class="rn-acw"><button type="button" class="rn-ab" id="acctbtn" aria-haspopup="true" aria-expanded="false"><span class="rn-av" id="av"></span><span>{q(RNW["account"])}</span>{CHEV}</button>'
+            f'<div class="rn-dd" id="acctdd" hidden><div class="rn-ddh"><div class="rn-ddem" id="ddem"></div><div class="rn-ddpl" id="ddplan"></div><div class="rn-ddbal"><span>{q(RNW["credits_left_label"])}</span><b id="ddleft"></b></div></div>'
+            + ''.join(f'<a href="{q(h)}">{q(t)}</a>' for t, h in RNW['account_menu'])
+            + f'<a href="/plans/" data-open="paywall">{q(RNW["buy_more"])}</a><div class="rn-sep"></div><a href="#" id="signout">{q(RNW["sign_out"])}</a></div></span>')
+    acct = f'<a href="/login/" id="signin" data-open="signup">{q(RNW["sign_in"])}</a><span id="acct" hidden>{mine}</span>'
+    return (f'<header class="rn-head" data-free="{q(RNW["plan_free"])}"><a class="rn-logo" href="/"><img src="/logo.svg" alt="" width="30" height="30"><span class="rn-lg"><span class="rn-name">{q(RNW["brand"])}</span>'
             f'<span class="rn-tag">{e(RNW["tagline"])}</span></span></a>'
             f'<button type="button" class="rn-burger" id="rn-bg" aria-label="{e(RNW["menu"])}" aria-expanded="false" aria-controls="rn-nav"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18"/></svg></button>'
             f'<div class="rn-nav" id="rn-nav" role="navigation" aria-label="Main">{nav}{acct}</div></header>')
