@@ -50,11 +50,14 @@
     startups: { vb: '120 190 480 250', art: '<circle cx="90" cy="110" r="22" fill="#F0861E" fill-opacity=".9"/><circle cx="170" cy="150" r="14" fill="#F0861E" fill-opacity=".9"/><circle cx="250" cy="90" r="9" fill="#F0861E" fill-opacity=".9"/><circle cx="300" cy="140" r="16" fill="#F0861E" fill-opacity=".9"/>' },
     cases: { vb: '560 160 520 260', art: '<path d="M50 150 L140 100 L230 130 L330 70" fill="none" stroke="#10201C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round"/><circle cx="50" cy="150" r="7" fill="#5B93F0"/><circle cx="140" cy="100" r="7" fill="#5B93F0"/><circle cx="230" cy="130" r="7" fill="#5B93F0"/><circle cx="330" cy="70" r="7" fill="#3DDC84"/>' },
   };
+  // Where each tile goes (founder, 3 Dec): Deals -> the Money flow map, VC firms -> Top 100, Startups -> Founders, Legal cases -> the general map
+  // (its opening view, Trends). Every link carries ?view=, so it keeps opening the map after the home page becomes the box (step 6).
+  const MAPS = { deals: '/?view=flow', firms: '/?view=top', startups: '/?view=founders', cases: '/?view=hot' };
   function tiles(stats) {
     return ['deals', 'firms', 'startups', 'cases'].map((k) => {
       const s = stats[k], t = TILES[k];
-      return `<div class="rh-tile"><div class="rh-art">${DOTS('#C9D4D0', t.vb)}<svg viewBox="0 0 380 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">${t.art}</svg></div>`
-        + (real(s.n) ? `<div class="rh-num"><b>${num(s.n)}</b>${real(s.d) ? `<span>${TRI} +${num(s.d)}</span>` : ''}</div>` : '') + `<div class="rh-lab"><span>${esc(s.label)}</span>${ARROW}</div></div>`;
+      return `<a class="rh-tile" href="${MAPS[k]}"><div class="rh-art">${DOTS('#C9D4D0', t.vb)}<svg viewBox="0 0 380 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">${t.art}</svg></div>`
+        + (real(s.n) ? `<div class="rh-num"><b>${num(s.n)}</b>${real(s.d) ? `<span>${TRI} +${num(s.d)}</span>` : ''}</div>` : '') + `<div class="rh-lab"><span>${esc(s.label)}</span>${ARROW}</div></a>`;
     }).join('');
   }
 
@@ -123,6 +126,6 @@
       + `<div class="rh-go">${button(W.err_retry, { kind: 'dark', id: 'rh-retry' })}</div></div></section>`;
   }
 
-  const API = { SCREENS, real, MAX, WORDS, checkFile, checkLink, isPdfBytes, words, home, auth, mail, extra, reading, stopped, tiles, num };
+  const API = { MAPS, SCREENS, real, MAX, WORDS, checkFile, checkLink, isPdfBytes, words, home, auth, mail, extra, reading, stopped, tiles, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNHome = API;
 })(typeof window !== 'undefined' ? window : this);
