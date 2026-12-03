@@ -120,3 +120,9 @@ test('every key the controller fails with has a screen', () => {
   for (const k of keys) assert.ok(H.SCREENS.includes(k) || k === 'err_title' || k === 'err_retry', k);
   for (const e of ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https']) assert.ok(H.SCREENS.includes(e));
 });
+
+test('each tile opens its map (founder, 3 Dec)', () => {
+  assert.deepEqual(H.MAPS, { deals: '/?view=flow', firms: '/?view=top', startups: '/?view=founders', cases: '/?view=hot' });
+  const html = H.tiles({ deals: { label: 'Deals' }, firms: { label: 'VC firms' }, startups: { label: 'Startups' }, cases: { label: 'Legal cases' } });
+  assert.equal((html.match(/<a class="rh-tile" href="\/\?view=(flow|top|founders|hot)"/g) || []).length, 4);
+});
