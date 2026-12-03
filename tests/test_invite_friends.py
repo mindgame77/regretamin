@@ -21,11 +21,11 @@ def built(*p):
     return open(os.path.join(out, *p), encoding='utf-8').read()
 
 
-def test_header_has_no_gift_icon_since_the_switch_on_and_the_invite_page_is_reached_from_the_account_page():
-    # Step 6: one shared header on every page (Investors, How we check, Map, Sign in / Account, Sign out). The gift icon and its small box
-    # left the header with the old account menu; the invite page is linked from the Account page.
+def test_header_has_the_gift_and_its_box_and_the_invite_page_is_reached_from_the_account_page():
+    # Founder, 3 Dec: the gift and its small box (the invite link and Copy) were lost with the old header at the switch-on and are back in
+    # the one shared header, with the ids js/app.js reads.
     html = built('investors', 'index.html')
-    assert 'id="invbtn"' not in html and 'id="invw"' not in html
+    assert all(f'id="{i}"' in html for i in ('invw', 'invbtn', 'invbox', 'invlink', 'invcopy')) and 'Invite a friend' in html
     assert '😀' not in html and '🎁' not in html                                                  # our own drawing, not an emoji
     acct = built('account', 'index.html')
     assert 'id="aninvite" href="invite/">Invite friends</a>' in acct

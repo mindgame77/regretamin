@@ -77,9 +77,9 @@ def test_firm_links_open_in_a_new_page_and_reports_are_listed_in_the_account():
     rep = read('launch', 'js', 'ready-report.js')
     assert rep.count('target="_blank" rel="noopener" href="/vc/') == 3 and 'href="/vc/${' not in rep.replace('rel="noopener" href="/vc/${', '')   # firmLink, the skip list, the outstanding list
     app = open(os.path.join(ROOT, "launch", "js", "app.js")).read()
-    assert "paintMyScore" in app and "from('ready_reports')" in app and "ready/?report=" in app and "&pdf=1" in app
+    assert "paintMyScore" in app and "from('ready_reports')" in app and "'/report-new/?report='" in app and "&pdf=1" in app   # each row opens the new report
     reg = open(os.path.join(ROOT, "launch", "pages", "registry.py")).read()
-    assert "Page('account/score', my_score.render, noindex=True, redirect='/')" in reg   # step 6: the old list of reports leads to the home page
+    assert "Page('account/score', my_score.render, nav='account', noindex=True)" in reg   # the list of reports is a real page (put back 3 Dec)
     assert json.load(open(os.path.join(ROOT, "launch", "copy.json")))["site"]["pages"]["account/score"]["nav_label"] == "My score"
     assert "get('pdf')" in js and "window.print()" in js   # Download PDF opens the report and the save-as-PDF box
 

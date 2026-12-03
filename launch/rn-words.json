@@ -19,6 +19,10 @@
     "/how-we-check/"
    ],
    [
+    "Pricing",
+    "/plans/"
+   ],
+   [
     "Map",
     "/map/"
    ]
@@ -109,7 +113,36 @@
   ],
   "ask_off": "{n} bigger rounds, above {cap}, are not drawn.",
   "ask_off_one": "{n} bigger round, above {cap}, is not drawn.",
-  "exc_found": "We found:"
+  "exc_found": "We found:",
+  "brand": "Regretamin",
+  "account_menu": [
+   [
+    "Account",
+    "/account/"
+   ],
+   [
+    "My firms",
+    "/account/firms/"
+   ],
+   [
+    "My score",
+    "/account/score/"
+   ],
+   [
+    "Invite friends",
+    "/account/invite/"
+   ]
+  ],
+  "buy_more": "Buy more credits",
+  "credits_left_label": "Credits left",
+  "plan_free": "Free",
+  "invite_box_title": "Invite a friend",
+  "invite_box_text": "Know a founder who's raising? Send them a dose. You both get 50 credits.",
+  "invite_link_aria": "Your invite link",
+  "copy_btn": "Copy",
+  "copied_btn": "Copied",
+  "account_label": "Your account",
+  "buy_short": "Buy more"
  },
  "todo": [
   "toolbar_title",
