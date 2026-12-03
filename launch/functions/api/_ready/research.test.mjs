@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markLastText, researchPrompt, researchAsk, normUrl, domainOf, pagesSeen, checkSource, answerText, vetted, buildResearch, askLine, investorTips, tooOld, peersOf } from './research.js';
-import { onRequestPost } from '../research.js';
+import { legacyPost as onRequestPost } from '../research.js';
 import { competitorsToCheck } from './recheck.js';
 
 const CONTENT = [
