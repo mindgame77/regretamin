@@ -44,36 +44,47 @@
   }
 
   // ---- Your raise -----------------------------------------------------------------------------------------------------------
-  // The ask chart: each similar round is a ring dot (date along the bottom, amount up the side); the founder's ask is a band across the
-  // chart with a bracket on the right. The deck holds one ask, so the band is as thin as the ask; a range (ask_lo, ask_hi) draws as a band.
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const day = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
-  const niceStep = (max) => { const raw = max / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+  // The ask chart (founder, 3 Dec): every similar round is a small ring dot on a 10x scale (so a $480M round and a $1M round both fit),
+  // and one smooth line runs through the average of each quarter. Three quarters carry their amount: the highest average (green), the
+  // lowest (red) and the latest (dark). A quarter needs 5 rounds and 25 days inside the window to count. No band for the ask: the founder
+  // took it off the chart. askCurve draws the inside of the picture for a given size, so the desktop and the phone share one drawing.
+  const DAY = 864e5, C_HI = '#0A6B43', C_LO = '#B5382A', C_NOW = '#10201C', C_LINE = '#F0861E';
+  const short = (a) => { const t = (n) => (Math.round(n * 10) / 10).toString(); return a >= 1e9 ? '$' + t(a / 1e9) + 'B' : a >= 1e6 ? '$' + t(a / 1e6) + 'M' : '$' + Math.round(a / 1e3) + 'K'; };
+  function askQuarters(rd) {
+    const pts = rd && rd.points ? rd.points : []; if (!pts.length) return [];
+    const ds = pts.map((p) => day(p[0])), t0 = Math.min(...ds), t1 = Math.max(...ds);
+    return (rd.quarters || []).map((q) => { const s = day(q[0]), d = new Date(s), e = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1);
+      return { a: Math.max(s, t0), b: Math.min(e, t1), n: q[1], m: q[2], label: `Q${Math.floor(d.getUTCMonth() / 3) + 1}’${String(d.getUTCFullYear()).slice(2)}` }; })
+      .filter((q) => q.n >= 5 && q.m > 0 && q.b - q.a >= 25 * DAY).sort((u, v) => u.a - v.a);
+  }
+  function askCurve(rd, g) {
+    const pts = rd.points, ds = pts.map((p) => day(p[0])), t0 = Math.min(...ds), t1 = Math.max(...ds), amts = pts.map((p) => p[1]);
+    const lo = Math.floor(Math.log10(Math.min(...amts))), hi = Math.max(lo + 1, Math.ceil(Math.log10(Math.max(...amts)))), l0 = lo - 0.5;
+    const x = (t) => g.X0 + (g.X1 - g.X0) * (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)), y = (a) => g.Y0 - (g.Y0 - g.Y1) * ((Math.log10(Math.max(a, Math.pow(10, l0))) - l0) / (hi - l0));
+    let grid = ''; for (let d = lo; d <= hi; d++) { const yy = y(Math.pow(10, d)).toFixed(1); grid += `<line x1="${g.X0}" x2="${g.X1}" y1="${yy}" y2="${yy}" stroke="#DDE6E2"/><text x="${g.lx}" y="${(+yy + g.fx * 0.35).toFixed(1)}" text-anchor="end" class="${g.cx}">${esc(short(Math.pow(10, d)))}</text>`; }
+    const dots = pts.map((p) => `<circle cx="${x(day(p[0])).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${g.r}" fill="#fff" stroke="#C9D2CF" stroke-width="${g.sw}"/>`).join('');
+    const P = askQuarters(rd).map((q) => ({ x: x((q.a + q.b) / 2), y: y(q.m), m: q.m, label: q.label }));
+    const every = P.length > g.max ? 2 : 1;
+    const xl = P.map((q, i) => ((P.length - 1 - i) % every ? '' : `<text x="${q.x.toFixed(1)}" y="${g.ly}" text-anchor="middle" class="${g.cx}">${esc(q.label)}</text>`)).join('');
+    if (P.length < 2) return grid + dots + xl;
+    let line = `M${P[0].x.toFixed(1)} ${P[0].y.toFixed(1)}`;
+    for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[Math.min(i + 2, P.length - 1)];
+      line += ` C${(b.x + (c.x - a.x) / 6).toFixed(1)} ${(b.y + (c.y - a.y) / 6).toFixed(1)} ${(c.x - (d.x - b.x) / 6).toFixed(1)} ${(c.y - (d.y - b.y) / 6).toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`; }
+    const last = P.length - 1; let hiI = 0, loI = 0; P.forEach((q, i) => { if (q.m > P[hiI].m) hiI = i; if (q.m < P[loI].m) loI = i; });
+    const col = { [last]: C_NOW }; if (hiI !== loI) { col[hiI] = C_HI; col[loI] = C_LO; }
+    const marks = P.map((q, i) => (col[i] ? `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${g.big}" fill="${col[i]}" stroke="#fff" stroke-width="${g.big * 0.38}"/>`
+      : `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${g.small}" fill="#fff" stroke="${C_LINE}" stroke-width="${g.small * 0.5}"/>`)).join('');
+    const amount = (i, up) => `<text x="${P[i].x.toFixed(1)}" y="${(P[i].y + (up ? -g.big * 2 : g.big * 2 + g.fs * 0.72)).toFixed(1)}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}" class="rn-cq" style="font-size:${g.fs}px;fill:${col[i]};stroke-width:${g.fs * 0.32}px">${esc(short(P[i].m))}</text>`;
+    const labels = Object.keys(col).map(Number).map((i) => amount(i, i !== loI || hiI === loI)).join('');
+    const area = `${line} L${P[last].x.toFixed(1)} ${g.Y0} L${P[0].x.toFixed(1)} ${g.Y0} Z`;
+    return grid + dots + xl + `<path d="${area}" fill="${C_LINE}" opacity=".14"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${g.lw * 2}" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${C_LINE}" stroke-width="${g.lw}" stroke-linecap="round"/>` + marks + labels;
+  }
   function askChart(rd, W) {
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rn-small">${esc(W.ask_none)}</p>`;
-    const lo = rd.ask_lo != null ? rd.ask_lo : rd.ask, hi = rd.ask_hi != null ? rd.ask_hi : rd.ask;
-    // The scale covers 95 in 100 rounds (and the ask). A few giant rounds would otherwise press every other dot onto the bottom line
-    // (first real report, 3 Dec: two rounds of $300M and $480M among 460). Those above the scale are counted under the chart, not drawn.
-    const sorted = pts.map((p) => p[1]).sort((u, v) => u - v), p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
-    const top = Math.max(p95, hi == null ? 0 : hi * 1.25), step = niceStep(top), ymax = Math.ceil(top / step) * step || step;
-    const shown = pts.filter((p) => p[1] <= ymax), off = pts.length - shown.length, rad = shown.length > 150 ? 0.55 : shown.length > 60 ? 0.75 : 1;
-    const X0 = 52, X1 = 872, Y0 = 300, Y1 = 20, y = (a) => Y0 - (Y0 - Y1) * (a / ymax);
-    const t0 = day(pts.reduce((m, p) => (p[0] < m ? p[0] : m), pts[0][0])), t1 = day(pts.reduce((m, p) => (p[0] > m ? p[0] : m), pts[0][0]));
-    const x = (iso) => X0 + (X1 - X0) * (t1 === t0 ? 0.5 : (day(iso) - t0) / (t1 - t0));
-    const axisY = []; for (let a = 0; a <= ymax + 1e-6; a += step) axisY.push(a);
-    const money = (a) => (a === 0 ? '$0M' : a >= 1e6 ? '$' + (Math.round(a / 1e5) / 10).toString().replace(/\.0$/, '') + 'M' : '$' + Math.round(a / 1e3) + 'K');
-    const grid = axisY.map((a) => `<line x1="${X0}" x2="${X1}" y1="${y(a).toFixed(1)}" y2="${y(a).toFixed(1)}" stroke="#DDE6E2"/><text x="42" y="${(y(a) + 5).toFixed(1)}" text-anchor="end" class="rn-cx">${esc(money(a))}</text>`).join('');
-    const d0 = new Date(t0), ticks = []; for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)); m.getTime() <= t1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 3, 1))) ticks.push(m);
-    const xl = ticks.map((m) => { const tx = Math.max(X0, X0 + (X1 - X0) * ((m.getTime() - t0) / ((t1 - t0) || 1))); return `<text x="${tx.toFixed(1)}" y="328" text-anchor="middle" class="rn-cx">${MON[m.getUTCMonth()]} ’${String(m.getUTCFullYear()).slice(2)}</text>`; }).join('');
-    const dots = shown.map((p) => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${(9 * rad).toFixed(1)}" class="rn-cd"${rad < 1 ? ' style="stroke-width:1.8"' : ''}/>`).join('');
-    let band = '';
-    if (lo != null && hi != null) {
-      const yh = y(hi), yl = y(lo), bh = Math.max(yl - yh, 16), yt = yh - (bh - (yl - yh)) / 2;
-      band = `<line x1="${X0}" x2="${X1}" y1="${yh.toFixed(1)}" y2="${yh.toFixed(1)}" class="rn-ca"/>` + (yl - yh > 1 ? `<line x1="${X0}" x2="${X1}" y1="${yl.toFixed(1)}" y2="${yl.toFixed(1)}" class="rn-ca"/>` : '')
-        + `<path d="M882 ${yt.toFixed(1)} h8 v${bh.toFixed(1)} h-8" class="rn-cbr"/>${String(W.ask_label || '').split(/\s+/, 2).map((w, i) => `<text x="898" y="${(yt + bh / 2 - 2 + i * 18).toFixed(1)}" class="rn-ct">${esc(w)}</text>`).join('')}`;
-    }
-    return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${grid}${xl}${band}${dots}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}${off ? ' ' + esc(fill(off === 1 ? W.ask_off_one : W.ask_off, { n: off, cap: money(ymax) })) : ''}</p></div>`;
+    const inside = askCurve(rd, { X0: 64, X1: 904, Y0: 296, Y1: 18, lx: 54, ly: 326, cx: 'rn-cx', fx: 14, r: 4.2, sw: 1.5, lw: 4.5, big: 9.5, small: 5, fs: 20, max: 12 });
+    return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${inside}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
   }
   function peers(p, W) {
     if (!p) return `<p class="rn-small">${esc(W.peers_none)}</p>`;
@@ -185,6 +196,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

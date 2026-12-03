@@ -80,3 +80,10 @@ test('a slide with nothing to say gets no card, and Next names the part it opens
   assert.ok(new RegExp(`id="rp-next"[^>]*>\\s*${WORDS.fixed.competitors}`).test(PH.frame(list, lastDeck, WORDS)));
   assert.ok(new RegExp(`id="rp-next"[^>]*>\\s*${WORDS.words.deck_next}`).test(PH.frame(list, 0, WORDS)));
 });
+test('the ask card draws the same line of quarterly averages as the desktop: three amounts, no ask band', () => {
+  const v = F.view(); const points = []; for (let d = Date.UTC(2025, 0, 2), i = 0; d <= Date.UTC(2025, 11, 20); d += 3 * 864e5, i++) points.push([new Date(d).toISOString().slice(0, 10), [9e5, 4e6, 2e7][i % 3]]);
+  v.raise.rounds = { n: points.length, points, quarters: [['2025-01-01', 30, 5e6], ['2025-04-01', 30, 9e6], ['2025-07-01', 30, 4e6], ['2025-10-01', 27, 6e6]], months: 24, ask: 2e6, stage: 'Seed', sector: 'Consumer' };
+  const a = PH.cards(v, WORDS, {}).find((c) => c.id === 'ask').html;
+  assert.equal((a.match(/class="rn-cq"/g) || []).length, 3); assert.ok(a.includes('$9M') && a.includes('$4M') && a.includes('$6M'));
+  assert.ok(!a.includes('class="rp-ca"') && a.includes('class="rp-chart"'));
+});
