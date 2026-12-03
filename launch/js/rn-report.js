@@ -214,10 +214,30 @@
       out.push({ k: 'p', t: fill(w.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }) });
       askMarks(rd).forEach((m) => out.push({ k: 'p', t: `${m.kind === 'hi' ? w.ask_hi : m.kind === 'lo' ? w.ask_lo : w.ask_now}: ${short(m.q.m)} (${m.q.label})` }));
     }
+    const pe = v.raise.peers;
+    out.push({ k: 'h3', t: w.peers_title });
+    if (!pe) out.push({ k: 'p', t: w.peers_none });
+    else { const m = pe.mine || {}; [[pe.uni, w.peer_uni_t, pe.unis, m.uni], [pe.co, w.peer_co_t, pe.cos, m.co], [pe.built, w.peer_built_t, [], m.built]].forEach(([pct, t, l, has]) =>
+      out.push({ k: 'p', t: `${has === true ? '\u2713 ' : ''}${pct}%: ${t}${(l || []).length ? ' (' + l.join(', ') + ')' : ''}${has === true ? '. ' + w.peer_yours + '.' : ''}` })); }
     out.push({ k: 'h2', t: w.fixed.deck });
     v.deck.tiles.forEach((t) => { const n = tileName(t, w); [['red', w.deck_red], ['amber', w.deck_amber], ['good', w.deck_good]].forEach(([k, lab]) => t[k].forEach((it) => out.push({ k: 'p', t: `${n} · ${lab}: ${it.what}${it.fix ? ' → ' + it.fix : ''}` }))); });
-    out.push({ k: 'h2', t: w.fixed.competitors }); v.competitors.forEach((c) => out.push({ k: 'p', t: `${c.name}${c.line ? ': ' + c.line : ''}` }));
-    out.push({ k: 'h2', t: w.fixed.tried }); v.tried.forEach((t) => out.push({ k: 'p', t: `${t.name}${t.status ? ' (' + t.status + ')' : ''}: ${t.happened}` }));
+    // Competitors and who tried before carry what the page's columns carry (founder, 3 Dec: the PDF follows every change of the page):
+    // They have, In the news with each source, Backed by (at most 5); for those who tried: years, status, what happened, the source,
+    // the founders, and their investors when we know any.
+    const names = (l) => (l || []).slice(0, 5).map((x) => x.name).filter(Boolean).join(', ');
+    out.push({ k: 'h2', t: w.fixed.competitors });
+    v.competitors.forEach((c) => {
+      out.push({ k: 'p', t: `${c.name}${c.line ? ': ' + c.line : ''}` });
+      if ((c.has || []).length) out.push({ k: 'p', t: `${w.comp_has}: ${c.has.join('; ')}` });
+      (c.news || []).forEach((n) => { const t = n && (n.text || n.what); if (t) out.push({ k: 'p', t: `${w.comp_news}: ${t}${n.src ? ' ' + n.src : ''}`, url: n.src || null }); });
+      if (c.backers && names(c.backers.list)) out.push({ k: 'p', t: `${w.comp_backed}: ${names(c.backers.list)}` });
+    });
+    out.push({ k: 'h2', t: w.fixed.tried });
+    v.tried.forEach((t) => {
+      out.push({ k: 'p', t: `${t.name}${t.years ? ', ' + t.years : ''}${t.status ? ' (' + t.status + ')' : ''}: ${t.happened}${t.src ? ' ' + t.src : ''}`, url: t.src || null });
+      const f = (t.founders || []).map((x) => x.name).filter(Boolean).join(', '); if (f) out.push({ k: 'p', t: f });
+      if (names(t.backers)) out.push({ k: 'p', t: `${w.comp_backed}: ${names(t.backers)}` });
+    });
     return out;
   }
   const aiText = (v, W) => blocksOf(v, W).map((b) => (b.k === 'h1' ? '# ' : b.k === 'h2' ? '\n## ' : b.k === 'h3' ? '\n### ' : '') + b.t).join('\n');

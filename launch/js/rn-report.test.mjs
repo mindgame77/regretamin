@@ -48,7 +48,7 @@ test('the "We found" line: amount when there is one, the sentence and the source
   assert.ok(!/We found: undefined|We found: null/.test(c));
   assert.ok(pg.includes('href="https://news.example/invented-works"') && pg.includes('$12M'), 'the page says the same');
   const links = d.content.filter((b) => Array.isArray(b.text)).map((b) => b.text.find((x) => x.link).link);
-  assert.deepEqual(links, ['https://news.example/invented-works', 'https://news.example/lunch']);
+  for (const l of ['https://news.example/invented-works', 'https://news.example/lunch']) assert.ok(links.includes(l), l);   // other blocks (news, who tried) carry their own links too
   assert.equal((c.match(/We found:/g) || []).length, 2, 'only on cards that have one');
 });
 
@@ -95,4 +95,20 @@ test('fewer than 5 rounds: the page says we hold too few, so do the copy and the
 test('the order of the page is kept: exceptional, facts, firms, the ask chart, the deck', () => {
   const c = copy(view()), at = (s) => c.indexOf('\n## ' + s) >= 0 ? c.indexOf('\n## ' + s) : c.indexOf('\n### ' + s);
   assert.ok(at(W.fixed.exceptional) < at(W.fixed.raise) && at(W.fixed.raise) < at(W.words.ask_title) && at(W.words.ask_title) < at(W.fixed.deck));
+});
+
+test('the PDF and the copied text follow the page: founders who raised with the check, competitors\' columns, investors of those who tried (founder, 3 Dec)', () => {
+  const v = view();
+  v.raise.peers = { rounds: 36, months: 24, known: 30, uni: 40, co: 30, built: 20, unis: ['Alpha University'], cos: ['Beta Corp'], mine: { uni: null, co: true, built: null } };
+  v.competitors = [{ name: 'Comp 0', line: 'Makes things', has: ['$10M Series A', '900 customers'], news: [{ text: '2026: an invented item.', src: 'https://n.example/x' }],
+    backers: { ours: false, list: [{ name: 'Fund A', slug: 'fund-a' }, { name: 'Fund B', slug: null }, { name: 'C' }, { name: 'D' }, { name: 'E' }, { name: 'F' }] } }];
+  v.tried = [{ name: 'OldCo', years: '2016 to 2020', status: 'Shut down', happened: 'Ran out of money.', src: 'https://b.example/x', founders: [{ name: 'A. Person', url: 'https://l.example/a' }], backers: [{ name: 'Index Ventures', slug: 'index-ventures' }] },
+    { name: 'OtherCo', years: null, status: 'Acquired', happened: 'Sold.', src: 'https://b.example/y', founders: [], backers: [] }];
+  const c = copy(v), d = JSON.stringify(R.pdfDoc(v, W));
+  for (const t of ['What the founders who raised had', '40%: Had a founder from a top university (Alpha University)', '\u2713 30%: Had a founder from a known company (Beta Corp). Your team has this.',
+    'They have: $10M Series A; 900 customers', 'In the news: 2026: an invented item. https://n.example/x', 'Backed by: Fund A, Fund B, C, D, E',
+    'OldCo, 2016 to 2020 (Shut down): Ran out of money. https://b.example/x', 'A. Person', 'Backed by: Index Ventures']) { assert.ok(c.includes(t), 'copied text: ' + t); }
+  assert.ok(!c.includes('E, F') && (c.match(/Backed by:/g) || []).length === 2);       // at most 5 investors; no line for a company with none
+  assert.ok(!/\u2713 40%|\u2713 20%/.test(c));                                         // a check only where the founders have it
+  assert.ok(d.includes('Backed by: Index Ventures') && d.includes('Had a founder from a known company'));
 });
