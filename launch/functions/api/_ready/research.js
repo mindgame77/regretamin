@@ -301,11 +301,12 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
   const investors = investorTips(report && report.firms, tips, co.sector, signals);
   const nf = Array.isArray(report && report.firms) ? report.firms.length : 0;
   const deck = report && report.scores ? report.scores.deck : null;
-  const ready = deck == null || deck >= 8;   // the same line as READY_SCORE in rules.js: no "go now" while the deck is not ready
+  const sc5 = report && report.scores && report.scores.rules === 5 ? report.scores : null, bar = sc5 ? 7 : 8;   // the five-part rules: ready at 7 with no red flag left
+  const ready = sc5 && typeof sc5.ready === 'boolean' ? sc5.ready : deck == null || deck >= 8;   // the same line as READY_SCORE in rules.js: no "go now" while the deck is not ready
   // One thing to do per part (founder, 26 Nov: "make it useful for someone who's reading and actionable"). Fixed wording, by rule.
   const todo = {
     competitors: competitors.length ? 'Put these on your competition slide. Have your answer ready for each one.' : '',
-    firms: !ready && nf ? ((report.reds || []).length ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : 'Polish the yellow items to reach 8. Then pitch.') : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
+    firms: !ready && nf ? ((report.reds || []).length ? `Fix the red flags in step ${redStep(report)} first. Then press Pitch.` : `Polish the yellow items to reach ${bar}. Then pitch.`) : investors.some((f) => f.apply) ? `Press Pitch on the first one today.${skip.length ? ' Leave out the firms that hold a competitor.' : ''}` : nf ? 'Write to the first one today, with the line under its name.' : skip.length ? 'Take the firms that hold a competitor off your target list.' : '',
     tried: rows.tried.length ? 'Message one of these founders this week. Ask the three questions.' : '',
     ask: r ? (ask ? 'Be ready to defend your number against these rounds.' : 'Add your ask to the deck: the amount and what it pays for.') : '',
   };

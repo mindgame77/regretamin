@@ -61,15 +61,18 @@ export const INVESTORS_PATH = '/investors/';
 
 // The result block's phrases and pictures are in phrases.js and phrase_pics.js.
 
-// The five area scores of the strip under the result block, and how much each counts in the total (founder, 4 Dec 2026;
-// project doc claude/report-scores.md). One place: the page's "How we score" card reads the weights from here through the view.
+// The five parts of the deck score, and how much each counts at each stage (founder, 4 Dec 2026; docs/deck-research/03_scoring.md).
+// Pre-seed: the team matters most. Seed: traction and defensibility, and the team still matters. One place: the scoring
+// (_ready/score5.js) and the page's "How we score" card both read the weights from here.
 export const SCORE_AREAS = [
-  { id: 'team', weight: 2 },
-  { id: 'idea', weight: 1 },
-  { id: 'moat', weight: 2 },
-  { id: 'competition', weight: 1 },
-  { id: 'traction', weight: 1.5 },
+  { id: 'team', pre: 2, seed: 1.5 },
+  { id: 'idea', pre: 1, seed: 1 },
+  { id: 'moat', pre: 1, seed: 2 },
+  { id: 'competition', pre: 1, seed: 1 },
+  { id: 'traction', pre: 1, seed: 2 },
 ];
+// A deck later than seed is scored with the seed weights until the later-stage rules are written.
+export const weightsFor = (stage) => Object.fromEntries(SCORE_AREAS.map((a) => [a.id, /^pre/i.test(String(stage || '')) ? a.pre : a.seed]));
 // The summary in the result block: one short paragraph of at most 160 characters (docs/deck-research/06_output_format.md), shown on
 // at most 3 lines, never more (founder, 4 Dec).
 export const SUMMARY_LINES = 3;

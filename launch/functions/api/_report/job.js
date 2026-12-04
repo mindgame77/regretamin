@@ -15,6 +15,16 @@ export function switchState(env) {
   if (!v || v === '1' || v === 'on') return { on: true, everyone: true };
   return { on: true, emails: v.split(/[\s,;]+/).filter(Boolean) };
 }
+// Which scoring a new report gets. SCORE_RULES (a Cloudflare variable): not set, empty, "old" or "off" = the scoring as it was.
+// "new" or "on" = the five-part rules of 4 Dec 2026 for every new report. Anything else is a comma-separated list of e-mail addresses
+// whose new reports get the five-part rules (so the founder can try it on his own account first). Old reports are never recalculated.
+export function scoreRules(env, user) {
+  const v = String((env && env.SCORE_RULES) || '').trim().toLowerCase();
+  if (!v || v === 'old' || v === 'off' || v === '0') return 0;
+  if (v === 'new' || v === 'on' || v === '1' || v === '5') return 5;
+  const mail = String((user && user.email) || '').toLowerCase();
+  return mail && v.split(/[\s,;]+/).filter(Boolean).includes(mail) ? 5 : 0;
+}
 export function mayUse(sw, user) {
   if (!sw.on) return false;
   if (sw.everyone) return true;

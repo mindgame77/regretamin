@@ -10,7 +10,7 @@
 //      saves nothing the founder can read and charges nothing.
 // The reading screen polls its own row: result.job holds the progress (stage, lines, counts), never any of the report.
 // Nothing the founder has not paid for is ever written where they can read it: the work lives in memory until the charge.
-import { parseModelJson, assemble, pickArgs, withPicks } from './_ready/rules.js';
+import { parseModelJson, assemble, pickArgs, withPicks, systemPrompt } from './_ready/rules.js';
 import { FREE_FIRMS, forPage } from './_ready/pick.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
@@ -19,7 +19,7 @@ import { researchAsk, pagesSeen, answerText, vetted, checkSource, buildResearch,
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { matchCall } from './_ready/match_call.js';
 import { askClaude, askGemini, searchWeb } from './_report/model.js';
-import { PRICE, switchState, mayUse, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
+import { PRICE, switchState, mayUse, scoreRules, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const creditWords = (e) => /credit balance|quota|billing/i.test(String(e || '').split('; then ').pop());
@@ -94,14 +94,16 @@ export async function onRequestPost(ctx) {
     const ask = `${note}\n\nReview this deck. Answer with the JSON object only.`;
     const secAsk = `${note}\n\nWhich narrow sectors is this startup in? Answer with the JSON object only.`;
     const both = !!(env.GEMINI_API_KEY && env.ANTHROPIC_API_KEY);
+    const how = { rules: scoreRules(env, user) };   // the scoring this report gets (SCORE_RULES); the reading is asked for the signals only then
+    const readPrompt = systemPrompt(how);
     const [first_, spare_] = env.ANTHROPIC_API_KEY ? [askClaude, askGemini] : [askGemini, askClaude];
     // The reading, as /api/ready does it (Claude first, the spare when both keys are set); a failed reading is tried once more.
     const readDeck = async () => {
       let sectorCall = first_(env, deckUrl, secAsk, sectorPrompt(), 2000);   // its own call, next to the main reading
-      let got = await first_(env, deckUrl, ask);
+      let got = await first_(env, deckUrl, ask, readPrompt);
       if (both && (got.error || !parseModelJson(got.text))) {
         const first = got.error || 'model_answer_unreadable';
-        got = await spare_(env, deckUrl, ask);
+        got = await spare_(env, deckUrl, ask, readPrompt);
         if (got.error) got.error = `${first}; then ${got.error}`;
         else sectorCall = spare_(env, deckUrl, secAsk, sectorPrompt(), 2000);
       }
@@ -139,9 +141,9 @@ export async function onRequestPost(ctx) {
       candidates = Array.isArray(g.answer.firms) ? g.answer.firms.length : null;   // a count the picker really returned
       return { ...withPicks(rep, g.answer, sc), picker: { used: 'new', tries: g.tries, ...(g.misses.length ? { misses: g.misses } : {}) } };
     };
-    const base0 = { ...assemble(answers, null), sectors_read: sectorsRead };
+    const base0 = { ...assemble(answers, null, how), sectors_read: sectorsRead };
     report = await pickV3(base0, deckCountry);
-    if (!report) report = { ...assemble(answers, await pick(answers.company || {}, deckCountry)), sectors_read: sectorsRead, picker: { used: 'old', tries: pickerTries, reason: pickerMiss || 'new picker not asked' } };
+    if (!report) report = { ...assemble(answers, await pick(answers.company || {}, deckCountry), how), sectors_read: sectorsRead, picker: { used: 'old', tries: pickerTries, reason: pickerMiss || 'new picker not asked' } };
 
     // ---- 2. research --------------------------------------------------------------------------------------------------------------
     await stage('research', { firms: candidates });

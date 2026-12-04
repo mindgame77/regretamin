@@ -380,9 +380,12 @@ test('the five area scores and the summary: only when the report holds them, nev
   const old = buildView('id', base, null, null, null, null).result;
   assert.equal(old.areas, null); assert.equal(old.summary, null);
   const r = buildView('id', { ...base, scores: { deck: 6.3, areas: { team: 7.4, idea: 6, moat: 9, competition: null, traction: '4' } }, summary: 'x'.repeat(200), }, null, null, null, null).result;
-  assert.deepEqual(r.areas.map((a) => [a.id, a.score, a.weight]), [['team', 7.4, 2], ['idea', 6, 1], ['moat', 9, 2], ['competition', null, 1], ['traction', 4, 1.5]]);
+  assert.deepEqual(r.areas.map((a) => [a.id, a.score, a.weight]), [['team', 7.4, 1.5], ['idea', 6, 1], ['moat', 9, 2], ['competition', null, 1], ['traction', 4, 2]]);   // a seed deck: the seed weights
   assert.ok(r.summary.length <= 160);
   const st = buildView('id', { ...base, scores: { deck: 6, areas: { team: 7 }, weights: { team: 1.5, traction: 2, moat: 99 } }, summary: ['One.', 'Two.'] }, null, null, null, null).result;
-  assert.deepEqual(st.areas.map((a) => a.weight), [1.5, 1, 2, 1, 2]); assert.equal(st.summary, 'One. Two.');   // this deck's stage weights; a bad weight falls back
+  assert.deepEqual(st.areas.map((a) => a.weight), [1.5, 1, 2, 1, 2]); assert.equal(st.summary, 'One. Two.');
+  const pre = buildView('id', { ...base, company: { name: 'Acme', stage: 'Pre-seed', ask_usd: 10e6 }, scores: { deck: 6, areas: { team: 7 } }, summary_parts: { case: 'traction', fix: 'Fix the revenue numbers that disagree' } }, { rounds: { n: 12, p50: 4e6 } }, null, null, null).result;
+  assert.deepEqual(pre.areas.map((a) => a.weight), [2, 1, 1, 1, 1]);   // pre-seed: the team counts double
+  assert.equal(pre.summary, 'Your numbers carry this raise. Your $10M ask is far above the usual $4M. Fix the revenue numbers that disagree.');   // put together on the page's side, the median from the database   // this deck's stage weights; a bad weight falls back
   assert.equal(buildView('id', { ...base, scores: { deck: 6, areas: { team: 'x', idea: 11 } } }, null, null, null, null).result.areas, null);   // nothing usable: no strip
 });
