@@ -70,6 +70,10 @@ test('research is part of the score: the founder lookup and the traction check a
   assert.equal(floorFor(m), 9.5);
   assert.equal(mergeSignals(sig(), { traction_found: { registered_users: 250000, what: 'x', src: '' } }).traction.users, null);   // no page: it does not count
   assert.deepEqual(mergeSignals(null, {}).founder, []);
+  // booming industry: only from the research, with its page; it cancels one red flag and gives the summary its niche line
+  const boom = mergeSignals(sig(), { industry_booming: { what: 'Funding in this field tripled this year.', src: 'https://news.example/boom' } });
+  assert.ok(boom.booming); assert.deepEqual(greensOf(boom).map((g) => g.flag), ['Booming industry right now']);
+  assert.equal(mergeSignals(sig(), { industry_booming: { what: 'It is hot.', src: '' } }).booming, '');
 });
 
 test('verdict bands: Ready 7.0 or more with no red flag left; Almost ready 5.0 to 6.9; Not ready yet below 5.0', () => {
@@ -125,4 +129,15 @@ test('who gets the new rules: nobody unless SCORE_RULES says so', () => {
   assert.equal(scoreRules({}, { email: 'a@b.co' }), 0); assert.equal(scoreRules({ SCORE_RULES: 'off' }, { email: 'a@b.co' }), 0);
   assert.equal(scoreRules({ SCORE_RULES: 'new' }, { email: 'a@b.co' }), 5);
   assert.equal(scoreRules({ SCORE_RULES: 'A@b.co, c@d.co' }, { email: 'a@B.co' }), 5); assert.equal(scoreRules({ SCORE_RULES: 'c@d.co' }, { email: 'a@b.co' }), 0);
+});
+
+test('the research check: founder facts, registered users and a booming field count only with a page the search returned', async () => {
+  const { founderFacts } = await import('../_report/job.js');
+  const seen = (src) => (/^https:\/\/ok\.example\//.test(String(src || '')) ? src : '');
+  const got = founderFacts({ founder_facts: [{ founder: 'Ann Lee', kind: 'top_company', what: 'Six years at Google', source: 'https://ok.example/ann' }, { founder: 'Bo Chen', kind: 'niche', what: 'x', source: 'https://made-up.example/bo' }, { founder: 'Bo Chen', kind: 'wizard', what: 'x', source: 'https://ok.example/b' }],
+    traction_found: { registered_users: 250000, what: '250,000 sign-ups', source: 'https://ok.example/users' },
+    industry_booming: { yes: true, what: 'Funding in this field tripled this year.', source: 'https://ok.example/boom' } }, null, seen);
+  assert.deepEqual(got.facts.map((f) => f.founder + ':' + f.kind), ['Ann Lee:top_company']); assert.equal(got.traction.registered_users, 250000); assert.equal(got.booming.src, 'https://ok.example/boom');
+  assert.equal(founderFacts({ industry_booming: { yes: true, what: 'Hot.', source: 'https://made-up.example/x' } }, null, seen).booming, null);
+  assert.equal(founderFacts({ industry_booming: { yes: false, what: 'Flat.', source: 'https://ok.example/x' } }, null, seen).booming, null);
 });
