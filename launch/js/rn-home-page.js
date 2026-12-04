@@ -147,7 +147,10 @@
       const sr = source();
       const r = await sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: BACK, data: { src: sr.src || '', code: sr.code || invite() || '' } } });   // an email we do not know yet gets its account, as on the live sign-in: no dead end on either screen
       b.disabled = false;
-      if (r.error) return err(kind === 'in' && /signups? not allowed|not found/i.test(r.error.message || '') ? 'no_such_account' : 'err_upload');
+      // Asked twice within a minute: the sign-in service refuses the second e-mail ("you can only request this after N seconds"). A link
+      // was just sent, so the page says so (founder, 4 Dec: it said "The upload did not go through. Check your connection", which was wrong).
+      const tooSoon = r.error && (r.error.status === 429 || r.error.code === 'over_email_send_rate_limit' || /only request this after|rate limit/i.test(r.error.message || ''));
+      if (r.error && !tooSoon) return err(kind === 'in' && /signups? not allowed|not found/i.test(r.error.message || '') ? 'no_such_account' : 'err_upload');
       say(H.mail(W, mail));
       $('#rh-other').addEventListener('click', () => showAuth(kind));
     });
