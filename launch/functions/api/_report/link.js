@@ -136,6 +136,15 @@ export function pdfOfJpegs(pics) {
 }
 // The whole deck: the page, then every slide picture at the best size the first slide has. Errors as for a PDF link:
 // 'not_pdf' when the page shows no deck we can read, 'too_large' when it has more slides or bytes than we take.
+// SlideShare's own public address for embedding a deck: it answers with where the slide pictures are and how many there are.
+export function embedPics(text) {
+  let j; try { j = JSON.parse(String(text || '')); } catch (e) { return []; }
+  const m = String(j && j.slide_image_baseurl || '').match(/^(?:https:)?\/\/image\.slidesharecdn\.com\/([A-Za-z0-9_-]{3,120})\/\d{1,3}\/([A-Za-z0-9_-]{1,200})-$/);
+  const total = Number(j && j.total_slides);
+  if (!m || !Number.isInteger(total) || total < 1 || total > 500) return [];
+  return Array.from({ length: total }, (_, i) => ({ key: m[1], name: m[2], n: i + 1 }));
+}
+
 export async function fetchSlideshare(u, doFetch = fetch, stop = AbortSignal.timeout(TIME_MS)) {
   const get = (url, accept) => doFetch(url, { redirect: 'manual', signal: stop, headers: { accept, 'user-agent': 'Mozilla/5.0 (compatible; Regretamin deck reader)' } });
   let page = null;
@@ -151,9 +160,16 @@ export async function fetchSlideshare(u, doFetch = fetch, stop = AbortSignal.tim
     if (got.error) return { error: 'not_pdf', why: 'page_too_long' };
     page = new TextDecoder().decode(got.bytes); break;
   }
-  const list = slidePics(page);
+  let list = slidePics(page), ask = '';
+  if (!list.length) {                                            // the page did not list the slides (our server is often given a short page): ask the embed address
+    try {
+      const res = await get(`https://www.slideshare.net/api/oembed/2?url=${encodeURIComponent(u.toString())}&format=json`, 'application/json');
+      ask = `_e${res.status}`;
+      if (res.ok) { const got = await readLimited(res, 65536); if (!got.error) list = embedPics(new TextDecoder().decode(got.bytes)); }
+    } catch (e) { ask = '_efail'; }
+  }
   // why: how long the page was and whether it looked like a deck page or a robot check; never its content
-  if (!list.length) return { error: 'not_pdf', why: `no_slides_${page == null ? 'nopage' : page.length}_${/Just a moment|cf-chall|captcha/i.test(page || '') ? 'check' : /slidesharecdn/.test(page || '') ? 'cdn' : 'plain'}` };
+  if (!list.length) return { error: 'not_pdf', why: `no_slides_${page == null ? 'nopage' : page.length}_${/Just a moment|cf-chall|captcha/i.test(page || '') ? 'check' : /slidesharecdn/.test(page || '') ? 'cdn' : 'plain'}${ask}` };
   if (list.length > SLIDES_MAX) return { error: 'too_large', why: `slides_${list.length}` };
   const one = async (p, size) => {
     const res = await get(picUrl(p, size), 'image/jpeg');

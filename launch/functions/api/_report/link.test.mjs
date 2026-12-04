@@ -68,7 +68,7 @@ test('the endpoint: off, signed out, not allowed, refused link, saved', async ()
 });
 
 // ---- SlideShare (4 Dec 2026) ---------------------------------------------------------------------------------------------------
-import { isSlideshare, slidePics, picUrl, jpegSize, pdfOfJpegs, fetchSlideshare, fetchPdf as fetchAny, isPdf as isPdfBytes2, SLIDES_MAX } from './link.js';
+import { isSlideshare, slidePics, picUrl, jpegSize, pdfOfJpegs, fetchSlideshare, embedPics, fetchPdf as fetchAny, isPdf as isPdfBytes2, SLIDES_MAX } from './link.js';
 // the smallest thing jpegSize accepts: start marker, a frame header saying w x h with 3 components, end marker
 const ssJpeg = (w, h) => new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
 const ssPage = (n, key = 'deckkey-161004152759') => Array.from({ length: n }, (_, i) => `<img src="https://image.slidesharecdn.com/${key}/85/Invented-Deck-${i + 1}-320.jpg">`).join('') + '<img src="https://image.slidesharecdn.com/otherdeck-1/85/Related-1-320.jpg">';
@@ -123,7 +123,26 @@ test('SlideShare: the data block names every slide even when the markup shows on
 
 test('SlideShare: a failure carries a short reason code and never page content', async () => {
   const a = await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(200, '<title>Just a moment...</title>'));
-  assert.equal(a.error, 'not_pdf'); assert.match(a.why, /^no_slides_\d+_check$/);
+  assert.equal(a.error, 'not_pdf'); assert.match(a.why, /^no_slides_\d+_check_e200$/);
   const b = await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(403, 'no'));
   assert.equal(b.error, 'unreachable'); assert.equal(b.why, 'page_403');
+});
+
+test('SlideShare: when the page lists no slides, the embed address is asked', async () => {
+  const embed = JSON.stringify({ total_slides: 3, slide_image_baseurl: 'https://image.slidesharecdn.com/deckkey-161004152759/85/slide-', slide_image_baseurl_suffix: '-638.jpg' });
+  assert.equal(embedPics(embed).length, 3);
+  assert.equal(picUrl(embedPics(embed)[2], 638), 'https://image.slidesharecdn.com/deckkey-161004152759/85/slide-3-638.jpg');
+  assert.equal(embedPics('{"total_slides":3,"slide_image_baseurl":"https://evil.example/x/85/slide-"}').length, 0);
+  assert.equal(embedPics('not json').length, 0);
+  const asked = [];
+  const net = async (url) => {
+    const u = new URL(url); asked.push(u.hostname + u.pathname);
+    if (u.pathname === '/api/oembed/2') return ssRes(200, embed);
+    if (u.hostname === 'www.slideshare.net') return ssRes(200, '<p>short page</p>');
+    if (u.hostname === 'image.slidesharecdn.com' && /-2048\.jpg$/.test(u.pathname)) return ssRes(200, ssJpeg(2048, 1536));
+    return ssRes(500, '');
+  };
+  const got = await fetchAny('https://www.slideshare.net/someone/invented-deck', net);
+  assert.ok(!got.error, got.error + ' ' + got.why); assert.ok(isPdfBytes2(got.bytes));
+  assert.ok(asked.includes('image.slidesharecdn.com/deckkey-161004152759/75/slide-3-2048.jpg'));
 });
