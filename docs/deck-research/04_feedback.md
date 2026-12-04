@@ -45,38 +45,40 @@ Score floors in [03_scoring.md](03_scoring.md) can lift the final score after th
 
 ## Summary
 
-**Approved 10:17 AM PT; three-line shape approved 10:28 AM PT, America/Los_Angeles. Not yet in code.** The summary is at most three plain lines that tell the founder what is obvious to an investor but not to the founder. Write the lines below, in this order. Do not add a fourth line. Do not add advice about where to put things in the deck (never "put it on slide 2"). Do not add a "missing must-have" line.
+**Approved 10:17 AM PT; shape updated 10:32 AM PT, America/Los_Angeles. Not yet in code.** The summary is one short paragraph that tells the founder what is obvious to an investor but not to the founder. It is not written line by line. Put the most important information in this order: the founder-and-traction case, then the raise (or the niche) when one applies, then the single biggest fix. Do not add advice about where to put things in the deck (never "put it on slide 2"). Do not add a "missing must-have" line.
+
+The paragraph must fit the summary area on the result page (about three lines in the design mock). The mock text is 133 characters: "Strong team and moat, but thin on traction. Fix the 7 red flags before investors see it. Investors read five slides. Make them count." The maximum is **160 characters**, including spaces and punctuation — a little room over the mock, without running past the area. If the paragraph would go over 160 characters, the most important point wins: keep the founder-and-traction case first, then the biggest fix, and shorten or drop the raise or niche point as needed so the paragraph fits. Never go over 160.
 
 **Strong founder** means the written super-impressive-founder list in [03_scoring.md](03_scoring.md): an exit; a top university (the eight Ivy League schools plus the current QS World University Rankings top 25); a top company (for example Google); or a senior role building a known product. Hired leadership shown on the team slide who ran or built a known product at a top company also counts.
 
 **Strong traction** uses the existing traction rule in [03_scoring.md](03_scoring.md): sales, users, downloads, and a waitlist always count; any other metric counts only if it is the core metric of that business; strong traction is judged case by case. "Little traction" means the deck does not meet that strong-traction test.
 
-### Line 1 — Founder and traction (exactly one sentence)
+### Founder and traction (exactly one case)
 
-Use exactly one of these four sentences:
+Start the paragraph with exactly one of these four sentences (shorten if needed so the whole paragraph fits):
 
-- Neither a strong founder nor strong traction: "Investors at this stage bet on the team or the numbers, and with no top university, top company role, or exit yet, you need real users or sales first."
+- Neither a strong founder nor strong traction: "Investors at this stage bet on the team or the numbers, so get real users or sales first."
 - Strong founder, little traction: "Your background is what carries this raise, and early users would make it much easier."
 - Strong traction, regular team (not a strong founder): "Your numbers carry this raise."
 - Both a strong founder and strong traction: "You have what investors look for, so fix the reds and send it."
 
-### Line 2 — Niche or raise (only when one applies)
+### Raise or niche (only when one applies)
 
-This line is used only when the niche line, the raise line, or both would apply. If neither applies, skip the line.
+Add the raise or the niche next, only when one applies. If neither applies, skip this point.
 
-The **niche line** is used only when the booming-industry super-green is granted — the same signal as in [03_scoring.md](03_scoring.md) and [02_research.md](02_research.md). Example: "Your space is growing fast right now and investors are actively looking here."
+**Approved 10:32 AM PT, America/Los_Angeles.** If both would apply, use the raise, not the niche. The raise point only appears when the ask is already well off, so that is the point that should go in.
 
-The **raise line** compares the deck's ask with the average round size for the same niche and stage, from Regretamin's own deals data. Never make up a number. Say whether the ask is much higher or much lower than usual, and show that average. Skip it when the deck has no ask, or when there are not enough deals for a fair average. It is information only and does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
+The **raise** compares the deck's ask with the average round size for the same niche and stage, from Regretamin's own deals data. Never make up a number. Say whether the ask is much higher or much lower than usual, and show that average, in a short phrase. Skip it when the deck has no ask, or when there are not enough deals for a fair average. It is information only and does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
 
-**Approved 10:21 AM PT, America/Los_Angeles.** A fair average needs at least **8** deals in the same niche and stage. Mention the ask only when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the raise line when either bar is not met.
+**Approved 10:21 AM PT, America/Los_Angeles.** A fair average needs at least **8** deals in the same niche and stage. Mention the ask only when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the raise point when either bar is not met.
 
-**Proposed, not decided:** if both the niche line and the raise line apply, use the raise line, because that line only appears when the ask is already well off.
+The **niche** point is used only when the booming-industry super-green is granted — the same signal as in [03_scoring.md](03_scoring.md) and [02_research.md](02_research.md) — and only when the raise point is not used. Example: "Your space is growing fast right now and investors are actively looking here."
 
-### Line 3 — The single biggest fix
+### The single biggest fix
 
-End with one plain sentence that names the single biggest thing to fix. If there are remaining reds, pick the most serious red. If there are no reds, pick the most important yellow or gap. If there is nothing material to fix, skip the line. Do not say where to put the fix in the deck.
+End with one plain sentence that names the single biggest thing to fix. If there are remaining reds, pick the most serious red. If there are no reds, pick the most important yellow or gap. If there is nothing material to fix, skip this point. Do not say where to put the fix in the deck.
 
-*Why the summary is better:* a founder can miss what an investor sees first — the team, the numbers, a hot space, an unusual ask, and the one fix that matters most — and the report should say that in at most three lines.
+*Why the summary is better:* a founder can miss what an investor sees first, and the report should say that in one short paragraph that fits the design.
 
 ## What's exceptional about you
 

@@ -128,7 +128,7 @@ Alex’s result-page design includes these outputs. Exact placement on the page 
 
 - **Five part pills:** Team, Idea, Moat, Competition, Traction. These are the five scored parts in [03_scoring.md](03_scoring.md).
 - **The final score**, with no explanation line under it about a cap or a floor (approved 10:29 AM PT). Caps and floors still work as in [03_scoring.md](03_scoring.md); the page just shows the final score.
-- **A summary of at most three lines.** The wording, which lines appear, and in what order are in [04_feedback.md](04_feedback.md).
+- **A short summary paragraph** (not line by line) that must fit the summary area, at most **160 characters** including spaces and punctuation. The wording, the order of points, and what to do if it does not fit are in [04_feedback.md](04_feedback.md).
 - **What's exceptional about you.** Super-green flags show as badges with no number (no 12/10). Details are in [04_feedback.md](04_feedback.md).
 
 ## What is saved (current code)
