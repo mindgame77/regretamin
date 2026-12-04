@@ -2,7 +2,8 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT } from './pick.js';
+import { signalsOf, mergeSignals, score5, softer, caseOf, readParts } from './score5.js';
+import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT, readyOf, barOf } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
@@ -86,7 +87,9 @@ export function parseModelJson(text) {
 }
 
 // Model answers + matched firms -> the report the page draws.
-export function assemble(model, firms) {
+// o.rules === 5: the five-part scoring of 4 Dec 2026 (score5.js; docs/deck-research/03_scoring.md). Without it: the scoring as it was.
+export function assemble(model, firms, o) {
+  const five = !!(o && Number(o.rules) === 5);
   const m = model && typeof model === 'object' ? model : {};
   const co = m.company && typeof m.company === 'object' ? m.company : {};
   const stage = normStage(co.stage);
@@ -96,6 +99,10 @@ export function assemble(model, firms) {
     if (!it || !level || FROM_OUR_DATA.has(n) || seen.has(n)) return null;
     if (it.stage !== 'Both' && it.stage !== stage) return null;
     seen.add(n);
+    // the five-part rules: a missing thing and a long deck are improvements, never red flags
+    if (five && softer({ n, level, where: f.where })) return { n, level: 'yellow', area: it.area, what: clip(f.what || it.yellow || it.red, 110), where: clip(f.where || '', 24),
+      why: clip(f.why || '', 150), fix: clip(f.fix || it.fix, 170), matters: importance(n, 'yellow', stage), score: score(n, 'yellow', stage),
+      by: /^(proof|achieve)/i.test(String(f.fix_by || '')) ? 'proof' : /^word/i.test(String(f.fix_by || '')) ? 'words' : null };
     return { n, level, area: it.area, what: clip(f.what || (level === 'red' ? it.red : it.yellow), 110), where: clip(f.where || '', 24),
       why: clip(f.why || '', 150), fix: clip(f.fix || it.fix, 170), matters: importance(n, level, stage), score: score(n, level, stage),
       // Can better wording fix it, or does the founder need something real first? (founder, 26 Nov: "sometimes pitch deck is not to change words, it also achievements")
@@ -124,8 +131,17 @@ export function assemble(model, firms) {
   const avg = overall(judged, stage, false);
   const fAvg = overall(judged, stage, true);
   // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
-  const scores = { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
-  const ready = scores.deck == null || scores.deck >= READY_SCORE;
+  const sig = five ? signalsOf(m.signals) : null;
+  // Five parts, each scored as a whole by the reading (not an average of the comments). This first score is from the deck alone;
+  // rescore() finishes it once the research is in (the founder lookup and the traction check feed the super-green flags and the floors).
+  const read = five ? readParts(m.signals && m.signals.parts) : null;
+  const s5 = five ? score5(read, reds.length, stage, sig) : null;
+  const scores = s5 ? { ...s5, read, researched: false, founders: fAvg == null ? null : oneDecimal(fAvg), verdict: undefined }
+    : { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
+  if (s5) delete scores.verdict;
+  const ready = readyOf(scores);
+  // the summary's two saved pieces; the page adds the raise line from the database (never a made-up number)
+  const summaryParts = s5 ? { case: caseOf(sig), niche: !!(sig && sig.booming), fix: (sig && sig.biggest_fix) || (reds[0] || yellows[0] || {}).what || '' } : null;
   return {
     v: 2,
     company: { name: clip(co.name, 60), one_line: clip(co.one_line, 140), stage, stage_stated: !!co.stage && !/unknown/i.test(String(co.stage)),
@@ -133,9 +149,10 @@ export function assemble(model, firms) {
       story: clip(co.story, 260), blurb: blurbOf(co.blurb), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
     // no red flags but under 8 (founder, 29 Nov 15:24): "Almost ready." The page sets it by the same rule for older reports.
-    verdict: reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
+    verdict: s5 ? s5.verdict : reds.length ? `Fix ${reds.length} thing${reds.length === 1 ? '' : 's'} first.` : scores.deck != null && scores.deck < READY_SCORE ? 'Almost ready.' : 'Ready to send.',
     reds, yellows, lead, good, special,
     scores,
+    ...(s5 ? { signals: sig, summary_parts: summaryParts } : {}),
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
     // the deck's full record (28 Nov 20:50): deck content, kept on the report for the research; never shown, never on the admin page
     record: typeof m.record === 'string' ? m.record.trim().slice(0, 200000) : (m.record && typeof m.record === 'object' ? JSON.stringify(m.record).slice(0, 200000) : ''),
@@ -148,6 +165,22 @@ export function assemble(model, firms) {
   };
 }
 
+// The score finished with the research (founder, 4 Dec 12:47: "Research is part of the score. A score without research is not a real
+// result"). The founder lookup and the traction check are merged into the signals; the score, the verdict, the next step and the
+// pieces of the summary are worked out again. The firms keep the order they were picked in. Reports on the old scoring: untouched.
+export function rescore(report) {
+  const r = report && typeof report === 'object' ? report : {};
+  if (!r.scores || r.scores.rules !== 5) return r;
+  const co = r.company || {}, sig = mergeSignals(r.signals, r.research), nReds = (r.reds || []).length;
+  const s5 = score5(r.scores.read, nReds, co.stage || 'Seed', sig);
+  const { verdict, ...rest } = s5;
+  const scores = { ...rest, read: r.scores.read, researched: true, founders: r.scores.founders == null ? null : r.scores.founders };
+  const out = { ...r, scores, verdict, signals: sig,
+    summary_parts: { case: caseOf(sig), niche: !!sig.booming, fix: sig.biggest_fix || ((r.reds || [])[0] || (r.yellows || [])[0] || {}).what || '' } };
+  if (r.next && r.read) out.next = nextStep(scores.deck, stageCheck(co.stage, co.traction), r.checks && r.checks.ask, scores.reds_left, barOf(scores));
+  return out;
+}
+
 // The firms as the report keeps them: each with its line of advice and its marks.
 const firmsOf = (f, stage, sector, ready) => (f && Array.isArray(f.firms) ? f.firms : []).map((x) => ({ ...x, say: sayTo(x, stage, sector, ready), marks: marksOf(x) }));
 
@@ -157,7 +190,7 @@ export function reFirm(report, f, country) {
   const r = report && typeof report === 'object' ? report : {};
   const co = r.company || {}, deck = r.scores ? r.scores.deck : null;
   return { ...r, company: { ...co, country, country_from: 'founder' },
-    firms: firmsOf(f, co.stage || 'Seed', co.sector, deck == null || deck >= READY_SCORE), then: f && Array.isArray(f.then) ? f.then : [] };
+    firms: firmsOf(f, co.stage || 'Seed', co.sector, readyOf(r.scores)), then: f && Array.isArray(f.then) ? f.then : [] };
 }
 
 // What is great about a firm for this founder, as short marks beside its name (founder, 26 Nov: "mark super great
@@ -177,6 +210,9 @@ export const LIMIT = 10;
 // A deck scoring under this is not ready to send (founder, 26 Nov: "we cannot say go now if the pitch deck is not ready ...
 // pitch deck has to be at least 8"). Under it, nothing in the report or the research says "go now".
 export const READY_SCORE = 8;
+export { readyOf, barOf };
+// The red flags that still count: under the five-part rules the super-green flags cancel some (they are all still shown).
+export const redsLeft = (r) => (r && r.scores && r.scores.rules === 5 && Number.isFinite(Number(r.scores.reds_left)) ? Number(r.scores.reds_left) : ((r && r.reds) || []).length);
 export const NOT_YET = 'Fix your red flags first, then go.';
 export function sayTo(x, stage, sector, ready = true) {
   const out = [];
@@ -189,8 +225,23 @@ export function sayTo(x, stage, sector, ready = true) {
   return out.slice(0, 2).join(' ');
 }
 
+// What the reading is also asked under the five-part rules of 4 Dec 2026 (o.rules === 5). Every other report gets the prompt as it was.
+const SIGNALS_ASK = `8. Report "signals": facts an investor weighs first, each ONLY with its evidence from the deck or the founder's note, in the deck's own words. Never guess; leave out anything the deck does not show. These are checked against fixed lists afterwards.
+   - "founder": a list, one entry per thing that is true of a founder (or of hired leadership shown on the team slide), each {"kind","evidence","where"}. Kinds: "exit" (built a company that was acquired or went public); "top_university" (name the university exactly as written); "top_company" (worked at a company every investor knows, for example Google; name it); "known_product" (held a senior role building a product people know; name it); "repeat_raise" (founded a company before that raised outside money); "niche" (years of deep, specific experience in this exact field).
+   - "traction": {"level","evidence","registered_users"}. "level" is "strong" when the deck shows real demand that would impress an investor at this stage: sales, users, downloads or a waitlist always count; any other number (views, impressions, transactions, events) counts ONLY when it is the core metric of this business (transactions for a payments company, views for a media company). "super" only for demand far beyond what this stage normally shows. Otherwise "none". "registered_users" is the number of registered or signed-up users (accounts or email subscribers) when the deck states it, else null; never visitors or page views.
+   - "moat": {"usp","kinds","evidence","super"}. "usp": the one sentence that says why buyers pick them over the alternatives, only if the deck actually makes that clear, else "". "kinds": only the moats the deck really shows, from: "technology" (technology, IP or patents), "network effects", "own data", "switching costs", "exclusive contracts", "brand or community", "regulation" (regulation or licences). "evidence": where the deck shows it. "super": true only for a moat that is exceptional on its own.
+   - "angels": named angel investors already in this round who are known in this field, as written, else "".
+   - "later_stage": true when this is a Series A or later raise, or not a raise deck at all (an investor update, a media kit); else false.
+   - "parts": {"team","idea","competition","traction"}. Score each part 1 to 10 AS A WHOLE, one decimal allowed, the way an investor at this stage would after reading the deck: "team" (the founders and the team for this exact company); "idea" (the problem, the idea and the market together); "competition" (how well they know their competitors and their risks); "traction" (traction so far and how they will grow, together). 8 to 10 is strong, 5 to 7 is ordinary, 1 to 4 is weak. Judge what the deck shows. Things that are simply missing do not pull a part down one by one. Use null only when the deck says nothing at all about a part. Do not score the moat: report it under "moat".
+   - "biggest_fix": the single biggest thing this founder must fix, one plain sentence of at most 60 characters, without saying where in the deck to put it. "" when nothing material needs fixing.
+Conflicting numbers (two figures in the deck that cannot both be true) are ALWAYS a red flag. A comparison grid that marks the startup better at everything is a yellow flag, never red: nothing in it is specific. A deck that is too long is a yellow flag with a tip to shorten, never red. Something that is simply missing from the deck is a yellow flag unless an investor cannot judge the raise at all without it.
+
+`;
+const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N"}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"parts":{"team":null,"idea":null,"competition":null,"traction":null},"biggest_fix":""},
+`;
 // What the model is told. The checklist rows for the other stage and the "our data" rows are left out.
-export function systemPrompt() {
+export function systemPrompt(o) {
+  const five = !!(o && Number(o.rules) === 5);
   const rows = CHECKLIST.filter((r) => !FROM_OUR_DATA.has(r[0])).map((r) => `${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} | RED: ${r[4] || '-'} | YELLOW: ${r[5] || '-'}`).join('\n');
   return `You review an early-stage startup pitch deck the way an experienced pre-seed and seed investor reads it. You are careful and literal: you report only what the deck (and the founder's note) actually shows.
 
@@ -219,7 +270,7 @@ For every strength write "what" (what is good, 12 words or fewer), "where" and "
 
 7. Write "record": a complete written record of the deck, so that later steps (the web research) can work from it without seeing the deck again. Plain structured text with these headings, each on its own line in capitals, and short lines under them: SLIDES (every slide in order: "Slide N:" and what it says, every claim and every number exactly as written); PRODUCT (what it is and who it is for); CUSTOMERS AND PARTNERS (every one named); TRACTION (every figure, with its slide); TEAM (each person and their background as written); MARKET (as the deck describes it, with its numbers); COMPETITORS (each one named and what the deck says about it); THE ASK (amount, terms, use of funds); UNUSUAL (anything else that stands out). Describe charts and pictures in words. Write only what the deck shows; do not judge, shorten or leave anything out to save space.
 
-Proof has a shelf life: a customer, a number, an award or a press mention that is more than four years old does not prove the point today (row 217). Technology is the exception: a patent, published research or a working system keeps its weight.
+${five ? SIGNALS_ASK : ''}Proof has a shelf life: a customer, a number, an award or a press mention that is more than four years old does not prove the point today (row 217). Technology is the exception: a patent, published research or a working system keeps its weight.
 Row 217 judges only proof the deck actually shows: when there is no proof at all, it says nothing (other rows cover missing traction). Proof must also come from a source an investor would trust: a named customer, a signed contract, a bank or payment record, an audited number, a respected publication. A number with no source, an unknown blog, "sources say" or the company's own claim alone does not count. Flag proof that is too old or too weak as "proof" (the founder has to earn better proof, wording cannot fix it).
 
 Never say the company will or will not raise money. Never tell the founder to drop the idea. Do not flatter.
@@ -232,7 +283,7 @@ Answer with ONE JSON object and nothing else, in exactly this shape:
 "strengths":[{"n":0,"what":"","where":"Slide N","why":""}],
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
 "lead_with":{"text":"","where":"Slide N","kind":""},
-"competitors_named":[""],
+${five ? SIGNALS_SHAPE : ''}"competitors_named":[""],
 "competitor_sites":[""],
 "record":""}
 "competitor_sites" gives, in the same order as "competitors_named", each competitor's website domain (for example "stripe.com") when the deck shows it or you are sure of it, otherwise null; never guess.
@@ -260,11 +311,11 @@ export function pickArgs(report, country, id) {
 // Reports made before this keep what they have; only new reports carry v: 3.
 export function withPicks(report, answer, sc) {
   const r = report && typeof report === 'object' ? report : {};
-  const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE;
+  const co = r.company || {}, deck = r.scores ? r.scores.deck : null, ready = readyOf(r.scores);
   const stage = pickStage(sc);
   const ask = askCheck(co.ask_usd, answer && answer.ask_rounds);
   const { firms, wider } = arrange(answer, { ready, groups: deck == null || deck >= GROUPS_AT, stage, ask: co.ask_usd });
-  const next = nextStep(deck, sc, ask, (r.reds || []).length);
+  const next = nextStep(deck, sc, ask, redsLeft(r), barOf(r.scores));
   const out = { ...r, v: 3,
     read: { story: co.story || co.one_line || '', blurb: co.blurb || '', stage_claimed: sc.claimed, stage_stated: !!co.stage_stated, stage_read: sc.reads, country: co.country || null,
       country_from: co.country_from || null, sectors: co.sectors && co.sectors.length ? co.sectors : [], ask_usd: co.ask_usd || null },

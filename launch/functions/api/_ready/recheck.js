@@ -3,7 +3,7 @@
 // Now the picker runs again with the competitors the research found (names and websites) plus the ones the deck named, and the
 // research opens that list. The 2 firms the report already showed stay visible; one that turns out to hold a same-market
 // competitor is not removed silently: it is marked "Holds a competitor: <name>" and moved below the others.
-import { withPicks, READY_SCORE } from './rules.js';
+import { withPicks, readyOf } from './rules.js';
 import { PICK, GROUPS_AT } from './pick.js';
 
 // The competitors to check: the research's first (they come with a website and a source), then the deck's, without repeats.
@@ -20,7 +20,7 @@ export function competitorsToCheck(researchRows, report, max = 20) {
 // shown: the firms the report already showed (2); answer: the picker's new answer; report: the report; sc: its stage check.
 export function recheckFirms(shown, answer, report, sc) {
   const r = report || {};
-  const deck = r.scores ? r.scores.deck : null, ready = deck == null || deck >= READY_SCORE, groups = deck == null || deck >= GROUPS_AT;
+  const deck = r.scores ? r.scores.deck : null, ready = readyOf(r.scores), groups = deck == null || deck >= GROUPS_AT;
   const full = withPicks({ ...r, firms: [] }, answer, sc);
   const conflicts = (answer && answer.conflicts && typeof answer.conflicts === 'object') ? answer.conflicts : {};
   const shownSlugs = new Set((shown || []).map((f) => f.slug));

@@ -18,6 +18,9 @@ export const PICK = {
   OUTSTANDING: 9,      // deck score for "Outstanding" (with real traction or a well-known employer or university)
 };
 export const READY_AT = 8;   // = READY_SCORE in rules.js; kept here so this file has no import cycle
+// The ready bar of a report: 7 and no red flags left under the five-part rules of 4 Dec 2026 (the report saves both), 8 before.
+export const barOf = (scores) => (scores && scores.rules === 5 ? 7 : READY_AT);
+export const readyOf = (scores) => { const s = scores || {}; return s.rules === 5 && typeof s.ready === 'boolean' ? s.ready : s.deck == null || Number(s.deck) >= READY_AT; };
 // From this deck score the firms come in their groups (best match, strong targets, also a fit) with "What to say"; under it, one
 // plain list "to aim at once this is fixed" (founder, 29 Nov 15:04: was 8). "Ready to pitch" and the Pitch button stay at READY_AT.
 export const GROUPS_AT = 7;
@@ -85,10 +88,13 @@ export const NEXT = {
   polish: 'Polish the yellow items to reach 8. Then pitch.',
   not_vc: 'Next step: a VC is not your next step yet. Build the product or win first users, then come back.',
 };
-export function nextStep(deck, sc, ask, nReds) {
+// bar: 8 as before; 7 under the five-part rules, where a deck is also not ready while a red flag still counts, and "polish" is for
+// 5.0 to 6.9 with no red flags left (docs/deck-research/04_feedback.md).
+export function nextStep(deck, sc, ask, nReds, bar = READY_AT) {
   if (sc && sc.reads === 'Idea') return { kind: 'not_vc', text: NEXT.not_vc };
-  const ready = deck == null || Number(deck) >= READY_AT;
-  if (!ready && nReds === 0) return { kind: 'fix', text: NEXT.polish };
+  const five = bar !== READY_AT;
+  const ready = deck == null || (Number(deck) >= bar && !(five && nReds > 0));
+  if (!ready && nReds === 0 && !(five && Number(deck) < 5)) return { kind: 'fix', text: five ? NEXT.polish.replace('reach 8', 'reach ' + bar) : NEXT.polish };
   if (!ready || (ask && ask.verdict !== 'ok') || (sc && sc.differs)) return { kind: 'fix', text: NEXT.fix };
   return { kind: 'pitch', text: NEXT.pitch };
 }

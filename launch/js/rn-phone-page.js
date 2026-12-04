@@ -40,6 +40,7 @@
   }
 
   function wire() {
+    R.wireStrip(root);
     const on = (sel, fn) => { const el = root.querySelector(sel); if (el) el.addEventListener('click', fn); };
     on('#rp-prev', () => show(at - 1, true)); on('#rp-next', () => show(at + 1, true));
     on('#rn-pdf', (e) => savePdf(e.currentTarget));

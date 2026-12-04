@@ -28,7 +28,7 @@ const pdfText = (d) => d.content.map((b) => (Array.isArray(b.text) ? b.text.map(
 const page = (v) => R.render(v, W, null, {});
 const copy = (v) => R.aiText(v, W), pdf = (v) => pdfText(R.pdfDoc(v, W));
 
-test('every exceptional card: the strongest first, 12/10, kind, text, slide, in the page, the PDF and the copy', () => {
+test('every exceptional card: the strongest first, kind, text, slide, and no number (no 12/10), in the page, the PDF and the copy', () => {
   const v = view(), p = strip(page(v)).join('\n');
   for (const [name, txt] of [['page', p], ['copy', copy(v)], ['pdf', pdf(v)]]) {
     const at = (s) => { const i = txt.indexOf(s); assert.ok(i >= 0, `${name}: ${s}`); return i; };
@@ -36,9 +36,8 @@ test('every exceptional card: the strongest first, 12/10, kind, text, slide, in 
     assert.ok(at('The rule changes in March.') < at('Ann Lee built Lunch Co'), name + ': order of the page');
     for (const s of ['Lead with this', 'Buyers must switch by then.', 'Slide 9', 'Slide 3']) at(s);
   }
-  assert.equal((copy(v).match(/12\/10/g) || []).length, 3, 'the fixed mark on every card');
-  assert.equal((pdf(v).match(/12\/10/g) || []).length, 3);
-  assert.equal((p.match(/12\n\/10/g) || []).length, 3, 'and on the page');
+  // Founder, 4 Dec: badges with no number.
+  assert.ok(!copy(v).includes('12/10') && !pdf(v).includes('12/10') && !/12\n?\/10/.test(p) && !page(v).includes('rn-twelve'));
 });
 
 test('the "We found" line: amount when there is one, the sentence and the source link', () => {
@@ -145,4 +144,15 @@ test('nothing found: Download PDF and Copy for AI leave the block out too', () =
     assert.ok(txt.includes(site.fixed.raise), 'the next block is there');
   }
   assert.ok(copy(view()).includes(site.fixed.exceptional), 'with cards the heading is there');
+});
+
+test('the scores strip: five areas, colours by number, a dash for a silent area, nothing without area scores', () => {
+  const W = { areas: { team: 'Team', idea: 'Idea', moat: 'Moat', competition: 'Competition', traction: 'Traction' }, areas_long: { idea: 'Problem and idea' }, how_title: 'How we score', how_sub: 'Sub', how_counts: 'counts {n}×', areas_aria: 'Scores by area' };
+  const areas = [{ id: 'team', weight: 2, score: 7 }, { id: 'idea', weight: 1, score: 6 }, { id: 'moat', weight: 2, score: 9 }, { id: 'competition', weight: 1, score: 3 }, { id: 'traction', weight: 1.5, score: null }];
+  const h = R.strip({ result: { areas } }, W);
+  assert.equal((h.match(/class="rn-ssc"/g) || []).length, 5);
+  assert.ok(/rn-ss-g">7</.test(h) && /rn-ss-y">6</.test(h) && /rn-ss-r">3</.test(h) && /rn-ss-n">–</.test(h));
+  assert.ok(h.includes('counts 1.5×') && h.includes('counts 2×') && h.includes('Problem and idea') && h.includes('hidden'));
+  assert.ok(!R.strip({ result: { areas } }, W, { short: true }).includes('rn-ssl'));   // the phone: icons and numbers only
+  assert.equal(R.strip({ result: {} }, W), ''); assert.equal(R.strip({ result: { areas: [] } }, W), '');
 });

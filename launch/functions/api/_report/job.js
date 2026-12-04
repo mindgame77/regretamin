@@ -15,6 +15,16 @@ export function switchState(env) {
   if (!v || v === '1' || v === 'on') return { on: true, everyone: true };
   return { on: true, emails: v.split(/[\s,;]+/).filter(Boolean) };
 }
+// Which scoring a new report gets. SCORE_RULES (a Cloudflare variable): not set, empty, "old" or "off" = the scoring as it was.
+// "new" or "on" = the five-part rules of 4 Dec 2026 for every new report. Anything else is a comma-separated list of e-mail addresses
+// whose new reports get the five-part rules (so the founder can try it on his own account first). Old reports are never recalculated.
+export function scoreRules(env, user) {
+  const v = String((env && env.SCORE_RULES) || '').trim().toLowerCase();
+  if (!v || v === 'old' || v === 'off' || v === '0') return 0;
+  if (v === 'new' || v === 'on' || v === '1' || v === '5') return 5;
+  const mail = String((user && user.email) || '').toLowerCase();
+  return mail && v.split(/[\s,;]+/).filter(Boolean).includes(mail) ? 5 : 0;
+}
 export function mayUse(sw, user) {
   if (!sw.on) return false;
   if (sw.everyone) return true;
@@ -101,6 +111,26 @@ export function founderNote(linkedin) {
     + ` "amount" (the price or the amount exactly as the page states it, for example "$100M"; "" when the page states none; never estimate, never use a figure from the deck);`
     + ` "source" (the address of that page, copied exactly from your search results).`
     + ` Leave a row out when you are not sure the page is about the same person. [] when you found nothing. The rule "facts about companies only, no opinions about people" still holds.`;
+}
+// The five-part rules (4 Dec 2026): the research also checks what lifts a score: where the founders studied and worked, and how many
+// registered users the company has. Asked only for a report on the new rules. Every row needs a page the search returned.
+export const FOUNDER_FACT_KINDS = ['top_university', 'top_company', 'known_product', 'niche'];
+export const SCORE_NOTE = ` Also add "founder_facts", 6 rows at most, only what a page from your search results reports about a founder named in the record:`
+  + ` "founder" (the name); "kind" (exactly one of: "top_university" for a degree, with the university named exactly; "top_company" for a job at a company every investor knows, for example Google, with the company named;`
+  + ` "known_product" for a senior role building a product people know, with the product named; "niche" for many years of specific experience in this exact field);`
+  + ` "what" (one sentence, 20 words or fewer, only what the page reports); "source" (the address of that page, copied exactly from your search results). Leave a row out when you are not sure it is the same person.`
+  + ` And add "traction_found": {"registered_users": the number of registered or signed-up users a page reports for this company (never visitors or page views), or null; "what": one sentence; "source": the page}, or null when no page reports it.`;
+export function founderFacts(answer, seen, check) {
+  const rows = answer && Array.isArray(answer.founder_facts) ? answer.founder_facts : [];
+  const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+  const facts = rows.map((f) => {
+    const founder = cut(f && f.founder, 60), kind = cut(f && f.kind, 30).toLowerCase(), what = cut(f && f.what, 200);
+    const src = founder ? check(f.source, founder, seen) : '';
+    return founder && what && src && FOUNDER_FACT_KINDS.includes(kind) ? { founder, kind, what, src } : null;
+  }).filter(Boolean).slice(0, 6);
+  const t = answer && answer.traction_found && typeof answer.traction_found === 'object' ? answer.traction_found : null;
+  const users = t && Number(t.registered_users) > 0 ? Math.round(Number(t.registered_users)) : null, tsrc = t && users ? check(t.source, cut(t.what, 60) || 'traction', seen) : '';
+  return { facts, traction: users && tsrc ? { registered_users: users, what: cut(t.what, 200), src: tsrc } : null };
 }
 // What survives: a named founder and company, one of the fixed outcomes, a sentence, and a source the search really returned.
 // `check` is research.js checkSource(src, name, seen).
