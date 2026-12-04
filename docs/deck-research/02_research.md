@@ -71,6 +71,7 @@ Use this as a guide, not a hard bar:
 - Thousands of users counts as strong traction.
 - Above pre-seed, more than $30,000 in sales counts as strong traction.
 - Big audience numbers (for example 300 million impressions, followers, or views) can count as strong traction.
+- Transaction volume counts as traction evidence (approved 9:00 AM PT, America/Los_Angeles). For example, $65,000 of volume is good, and can support strong traction.
 
 You may also count a clearly strong waitlist or sign-up rate when the evidence is sourced and unusual for this field, but do not stretch a thin number to grant the flag. Write a short factual line and the sources when you grant it. If it is not clearly strong, do not grant it.
 

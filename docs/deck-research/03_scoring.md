@@ -132,7 +132,7 @@ Exact point numbers (1 to 10) for this part are not specified beyond that rule.
 2. Super-green flags cancel reds **before** the cap is applied, including a conflicting-numbers red.
 3. The reds that remain set a cap: 1 red → 7.5, 2 → 6.5, 3 to 4 → 5.5, 5 or more → 4.5 (proposed levels, approved as the working cap).
 4. Final score = the lower of the base score and the cap.
-5. "Ready to send" still needs 8.0 and no reds.
+5. Verdict bands (approved 9:04 AM PT, America/Los_Angeles; this updates the earlier 8.0 bar): **Ready to send** = 7.0 or more, and no reds. **Almost ready** = 5.0 to 6.9, and no reds. **Not ready yet** = below 5.0. A deck with remaining reds is not Ready (the founder still sees "Fix N thing(s) first").
 
 Cancelled reds are still shown as things to fix. They just do not count toward the cap.
 
@@ -145,7 +145,7 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 | Flag | Reds it cancels |
 |---|---|
 | Founder exit | 2 |
-| Strong traction now (sales, sign-ups, waitlist, or a big audience) | 2 |
+| Strong traction now (sales, sign-ups, waitlist, a big audience, or transaction volume) | 2 |
 | Top university / top company | 1 |
 | Repeat founder with a past raise | 1 |
 | Deep niche experience | 1 |
@@ -154,11 +154,23 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 
 **Booming industry right now** is granted only when research finds sourced, recent evidence that this field — not a vague wider trend — is booming (how to judge that is in [02_research.md](02_research.md)). If the evidence is thin, do not grant it.
 
-**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Big audience numbers** (for example 300 million impressions, followers, or views) are a green and **can** count as strong traction.
+**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Big audience numbers** (for example 300 million impressions, followers, or views) are a green and **can** count as strong traction. **Transaction volume** also counts as traction evidence (approved 9:00 AM PT, America/Los_Angeles; for example Coinbase’s $65k of volume is good, and can support strong traction).
 
 ### Valuation check: not part of the score
 
 Comparing the asked valuation or raise with similar startups (same stage, sector, region, recent rounds) is **information only**. It may say "more expensive than usual", "in range", or "cheap". It does not change the base score, the cap, or "Ready to send". How to find comparables and how to apply those three labels is in [02_research.md](02_research.md).
+
+### Verdict bands
+
+**Approved, not yet in code (9:04 AM PT, America/Los_Angeles).** This updates the earlier rule that Ready needed 8.0 and no reds.
+
+- **Ready to send:** score of **7.0 or more**, and no reds.
+- **Almost ready:** score of **5.0 to 6.9**, and no reds.
+- **Not ready yet:** score **below 5.0**.
+
+A deck with remaining reds is not Ready. The founder still sees "Fix N thing(s) first." Cancelled reds are still shown as things to fix. *Why it is better:* 7 is already a sendable deck, and founders get honest middle and low labels.
+
+The next-step wording that uses this bar is in [04_feedback.md](04_feedback.md). A deck under 7 is not told to "go now".
 
 ### Proposed, not decided
 

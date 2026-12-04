@@ -21,6 +21,25 @@ The next-step line is exactly one of:
 
 A deck scoring under 8 is never told to "go now". The firm-advice line below uses "Fix your red flags first, then go." in that case.
 
+## The verdict and the next step (approved, not yet in code)
+
+**Approved 9:04 AM PT, America/Los_Angeles.** The live report still uses the current-code lines above. Under the approved scoring, the verdict bands are:
+
+- **Ready to send:** score of **7.0 or more**, and no reds (this was 8.0 and no reds).
+- **Almost ready:** score of **5.0 to 6.9**, and no reds.
+- **Not ready yet:** score **below 5.0**.
+
+A deck with remaining reds is not Ready; the founder still sees "Fix N thing(s) first." *Why it is better:* 7 is already a sendable deck, and founders get honest middle and low labels.
+
+The next-step line under these rules is the same shape as today, with the ready bar at 7:
+
+- "Next step: pitch now. Start with the first firm below." — the deck is Ready (score 7.0 or more, no reds, or no score yet), the ask is in range or was not checked, and the stage reading matches.
+- "Next step: fix these first. Then pitch the firms below." — not Ready, or the ask is high or low, or the stage reading differs from what the deck claims.
+- "Polish the yellow items to reach 7. Then pitch." — no red flags, and the score is 5.0 to 6.9 (Almost ready).
+- "Next step: a VC is not your next step yet. Build the product or win first users, then come back." — investors will read the deck as Idea (see [01_deck_reading.md](01_deck_reading.md)).
+
+A deck scoring under 7 is never told to "go now". A deck below 5.0 is labeled "Not ready yet."
+
 ## One line of advice per firm, and marks beside its name (current code)
 
 From the firm's own numbers only, at most two sentences, and at most three short marks.
