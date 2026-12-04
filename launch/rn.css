@@ -260,6 +260,21 @@ html.rn-lock{overflow:hidden}
 @keyframes rh-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 /* opening a report: a ring beside the words and the sliding bar under them */
 .rn-wait{max-width:1040px;margin:80px auto;padding:0 24px}.rn-wait .rn-state,.rn-wait .rp-state{max-width:none;margin:0;padding:0}.rn-wait .rh-bar{max-width:320px;margin:16px 0 0}.rn-ring{display:inline-block;width:18px;height:18px;margin-right:12px;vertical-align:-3px;border-radius:50%;border:2.5px solid #DDE6E2;border-top-color:#F0861E;animation:rh-spin .8s linear infinite}
+/* The summary in the result block: at most three lines, each kept on one line (founder, 4 Dec) */
+.rn-rsum{margin:16px 0 8px}.rn-rsum p{margin:0;font:500 clamp(17px,2.2vw,28px)/1.4 Geist,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The scores strip (board "Report: the scores strip"): five areas on one white strip that stays on top while the page scrolls; "?" opens "How we score" */
+.rn-ss{position:sticky;top:12px;z-index:30;margin:-2px 0}.rn-ssrow{background:#fff;border:1px solid #DDE6E2;border-radius:28px;padding:12px 8px;display:flex;align-items:center;box-shadow:0 10px 28px rgba(16,32,28,.14)}
+.rn-ssc{flex:1;min-width:0;display:flex;gap:10px;align-items:center;justify-content:center}.rn-ssc+.rn-ssc{border-left:1px solid #DDE6E2}
+.rn-ssi{width:32px;height:32px;border-radius:16px;background:#F3F7F5;color:#10201C;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.rn-ssl{font:500 15px Geist,sans-serif;color:#44544F;white-space:nowrap}.rn-ssc b{font:600 22px/1 Geist,sans-serif}
+.rn-ss-g{color:#0A6B43}.rn-ss-y{color:#E08A00}.rn-ss-r{color:#B42318}.rn-ss-n{color:#7C8C86}
+.rn-ssq{position:absolute;top:-9px;right:-9px;width:26px;height:26px;border-radius:99px;border:1.5px solid #7C8C86;background:#fff;font:600 15px Geist,sans-serif;color:#44544F;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.rn-ssq:hover,.rn-ssq[aria-expanded="true"]{border-color:#10201C;color:#10201C}.rn-ssq:focus-visible{outline:2px solid #10201C;outline-offset:2px}
+.rn-how{position:absolute;right:0;top:calc(100% + 10px);width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:16px 18px 8px;box-shadow:0 14px 36px rgba(16,32,28,.18);z-index:5}
+.rn-how[hidden]{display:none}.rn-how h3{margin:0 0 6px;font:600 18px Geist,sans-serif}.rn-how p{margin:0 0 6px;font:400 14px Geist,sans-serif;color:#44544F}
+.rn-howr{display:flex;align-items:center;gap:12px;padding:9px 0}.rn-howr+.rn-howr{border-top:1px solid #DDE6E2}.rn-howr .rn-ssi{width:30px;height:30px}.rn-howr span:not(.rn-ssi){flex:1;font:500 16px Geist,sans-serif;color:#10201C}.rn-howr i{font:500 14px 'Geist Mono',monospace;font-style:normal;color:#44544F}
+.rn-ss-short .rn-ssrow{padding:8px 4px;border-radius:24px}.rn-ss-short .rn-ssc{gap:6px}.rn-ss-short .rn-ssi{width:28px;height:28px}.rn-ss-short .rn-ssc b{font-size:20px}
+@media (max-width:820px){.rn-ssl{display:none}}
 /* A window between a phone and a full computer screen (641 to about 1100px wide; founder, 4 Dec: the top block squeezed the phrase into a
    thin column and the competitors' columns ran off the card). The page's side margins and the type shrink with the window; nothing is removed. */
 .rn-phrase{font-size:clamp(38px,5.6vw,64px)}.rn-rline{font-size:clamp(19px,2.6vw,28px)}

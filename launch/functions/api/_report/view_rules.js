@@ -54,3 +54,16 @@ export const RAISE_FIRMS = 5;
 export const INVESTORS_PATH = '/investors/';
 
 // The result block's phrases and pictures are in phrases.js and phrase_pics.js.
+
+// The five area scores of the strip under the result block, and how much each counts in the total (founder, 4 Dec 2026;
+// project doc claude/report-scores.md). One place: the page's "How we score" card reads the weights from here through the view.
+export const SCORE_AREAS = [
+  { id: 'team', weight: 2 },
+  { id: 'idea', weight: 1 },
+  { id: 'moat', weight: 2 },
+  { id: 'competition', weight: 1 },
+  { id: 'traction', weight: 1.5 },
+];
+// The summary in the result block: at most 3 lines, never more (founder, 4 Dec), each short enough to stay on one line.
+export const SUMMARY_LINES = 3;
+export const SUMMARY_LINE_MAX = 48;   // a phone 375 wide shows about 46 characters on a line; the board's lines are 43 to 44

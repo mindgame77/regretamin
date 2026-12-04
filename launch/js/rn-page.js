@@ -18,7 +18,7 @@
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
   // While the report is being fetched the screen moves (founder, 3 Dec: "we need some animation here"): a ring beside the words, a sliding bar under them.
   const wait = (text) => { root.innerHTML = `<div class="rn-wait" role="status" aria-live="polite"><p class="rn-state"><i class="rn-ring" aria-hidden="true"></i>${RN.esc(text)}</p><div class="rh-bar" aria-hidden="true"></div></div>`; };
-  const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); };
+  const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); R.wireStrip(root); };
 
   // Signed addresses for the slide pictures, as the live report makes them (private bucket, the owner only).
   async function slidePics(rid, uid) {

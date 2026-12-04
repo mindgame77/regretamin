@@ -22,7 +22,7 @@
     const pic = ph && ph.pic ? `<img class="rp-pic" src="${esc(ph.pic)}" alt="" width="210" height="210">` : `<div class="rp-pic rp-hold" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="7"/><circle cx="17" cy="19" r="3.5"/><path d="M6 34l10-9 8 7 6-5 12 10"/></svg></div>`;
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const t = (cls, n, label, unit) => `<div class="rp-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
-    return { id: 'result', tone: 'cream', section: null, scroll: true, html: `<div class="rp-label">${esc(W.toolbar_title)}</div><div class="rp-hero">${pic}<h1 class="rp-phrase${size}">${esc(phrase)}</h1></div>${line ? `<p class="rp-line">${line}</p>` : ''}`
+    return { id: 'result', tone: 'cream', section: null, scroll: true, after: R.strip(v, W, { short: true }), html: `<div class="rp-label">${esc(W.toolbar_title)}</div><div class="rp-hero">${pic}<h1 class="rp-phrase${size}">${esc(phrase)}</h1></div>${Array.isArray(r.summary) && r.summary.length ? `<div class="rp-sum">${r.summary.slice(0, 3).map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : (line ? `<p class="rp-line">${line}</p>` : '')}`
       + `<div class="rp-tiles">${t('rp-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? '/10' : '')}${t('rp-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${t('rp-t-red', String(r.red), W.tile_red)}</div>`
       + `<div class="rp-acts">${button(W.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(W.ai, { id: 'rn-ai' })}${W.upload ? button(W.upload, { href: '/', id: 'rn-new' }) : ''}</div>` };
   }
@@ -142,7 +142,7 @@
     const label = c.section ? `${String(c.section).padStart(2, '0')} ${name}` : W.report_label;
     return `<div class="rp"><div class="rp-top"><span>${esc(label)}</span><span class="rp-pos">${esc(fill(W.of_n, { n: k + 1, m: n }))}</span></div>`
       + `<div class="rp-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${k + 1}"><i style="width:${(100 * (k + 1) / n).toFixed(1)}%"></i></div>`
-      + `<section class="rp-card rp-${c.tone} rp-scroll" id="rp-card" aria-live="polite">${c.html}</section>`
+      + `<section class="rp-card rp-${c.tone} rp-scroll" id="rp-card" aria-live="polite">${c.html}</section>${c.after ? `<div class="rp-after">${c.after}</div>` : ''}`
       + `<nav class="rp-nav" aria-label="${esc(W.report_label)}">${button(W.deck_prev, { id: 'rp-prev', disabled: k === 0 })}${button(next, { id: 'rp-next', kind: 'dark', disabled: k === n - 1 })}</nav></div>`;
   }
 

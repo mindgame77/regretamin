@@ -146,3 +146,14 @@ test('nothing found: Download PDF and Copy for AI leave the block out too', () =
   }
   assert.ok(copy(view()).includes(site.fixed.exceptional), 'with cards the heading is there');
 });
+
+test('the scores strip: five areas, colours by number, a dash for a silent area, nothing without area scores', () => {
+  const W = { areas: { team: 'Team', idea: 'Idea', moat: 'Moat', competition: 'Competition', traction: 'Traction' }, areas_long: { idea: 'Problem and idea' }, how_title: 'How we score', how_sub: 'Sub', how_counts: 'counts {n}×', areas_aria: 'Scores by area' };
+  const areas = [{ id: 'team', weight: 2, score: 7 }, { id: 'idea', weight: 1, score: 6 }, { id: 'moat', weight: 2, score: 9 }, { id: 'competition', weight: 1, score: 3 }, { id: 'traction', weight: 1.5, score: null }];
+  const h = R.strip({ result: { areas } }, W);
+  assert.equal((h.match(/class="rn-ssc"/g) || []).length, 5);
+  assert.ok(/rn-ss-g">7</.test(h) && /rn-ss-y">6</.test(h) && /rn-ss-r">3</.test(h) && /rn-ss-n">–</.test(h));
+  assert.ok(h.includes('counts 1.5×') && h.includes('counts 2×') && h.includes('Problem and idea') && h.includes('hidden'));
+  assert.ok(!R.strip({ result: { areas } }, W, { short: true }).includes('rn-ssl'));   // the phone: icons and numbers only
+  assert.equal(R.strip({ result: {} }, W), ''); assert.equal(R.strip({ result: { areas: [] } }, W), '');
+});

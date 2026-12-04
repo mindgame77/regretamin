@@ -369,3 +369,14 @@ test('the reader is told to comment on the deck as a whole, and to name the kind
   const v = buildView(ID, REPORT({ good: [{ what: 'Reads as one story', where: 'Whole deck' }] }), NUMS, null, FIRMS);
   assert.equal(v.deck.tiles[0].key, 'whole'); assert.equal(v.deck.tiles[0].good.length, 1);   // "Whole deck" lands on the first tile
 });
+
+test('the five area scores and the summary: only when the report holds them, never more than three lines, a silent area is a dash not a zero', async () => {
+  const { buildView } = await import('./view.js');
+  const base = { company: { name: 'Acme', stage: 'Seed' }, reds: [], yellows: [], good: [], scores: { deck: 6.3 } };
+  const old = buildView('id', base, null, null, null, null).result;
+  assert.equal(old.areas, null); assert.equal(old.summary, null);
+  const r = buildView('id', { ...base, scores: { deck: 6.3, areas: { team: 7.4, idea: 6, moat: 9, competition: null, traction: '4' } }, summary: ['One.', 'Two.', 'Three.', 'Four.', ''] }, null, null, null, null).result;
+  assert.deepEqual(r.areas.map((a) => [a.id, a.score, a.weight]), [['team', 7, 2], ['idea', 6, 1], ['moat', 9, 2], ['competition', null, 1], ['traction', 4, 1.5]]);
+  assert.deepEqual(r.summary, ['One.', 'Two.', 'Three.']);
+  assert.equal(buildView('id', { ...base, scores: { deck: 6, areas: { team: 'x', idea: 11 } } }, null, null, null, null).result.areas, null);   // nothing usable: no strip
+});

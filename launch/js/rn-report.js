@@ -20,7 +20,9 @@
     const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : `<div class="rn-rpic rn-rhold" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="7"/><circle cx="17" cy="19" r="3.5"/><path d="M6 34l10-9 8 7 6-5 12 10"/></svg></div>`;
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const tile = (cls, n, label, unit) => `<div class="rn-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
-    return `<section class="rn-result" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${line ? `<p class="rn-rline">${line}</p>` : ''}</div>`
+    // The summary (at most 3 lines, each kept on one line) stands where the "N VC funds" line stood (founder, 4 Dec). A report with no summary keeps that line.
+    const sum = Array.isArray(r.summary) && r.summary.length ? `<div class="rn-rsum">${r.summary.slice(0, 3).map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : (line ? `<p class="rn-rline">${line}</p>` : '');
+    return `<section class="rn-result" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${sum}</div>`
       + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? ' /10' : '')}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
   }
 
@@ -186,16 +188,52 @@
     x = x || {}; const st = x.deck || { off: 0 };
     const Ww = Object.assign({}, W.words, { fixed: W.fixed });
     const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}${button(Ww.upload, { href: '/', id: 'rn-new' })}</span></div>`;   // "Upload a new version" opens the home page's box: a new report, 25 credits (founder, 3 Dec)
-    return `${toolbar}<div class="rn-body">${result(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
+    return `${toolbar}<div class="rn-body">${result(v, Ww)}${strip(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
       + section(1, 'raise', Ww, raise(v, Ww, x)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics))
       + section(3, 'competitors', Ww, lilac(v, Ww))
       + section(4, 'feedback', Ww, feedback(Ww, x)) + '</div>';
+  }
+
+  // ---- the scores strip -------------------------------------------------------------------------------------------------------
+  // Five area scores on one white strip under the result block, and a "?" that opens "How we score" (board "Report: the scores strip").
+  // One part for the computer and the phone (the phone passes short: icons and numbers only). The total is not repeated here.
+  // Colours: 7 to 10 green, 4 to 6 yellow, 1 to 3 red. An area with no number shows a dash. No strip when the report has no area scores.
+  const AREA_ICON = {
+    team: '<circle cx="7" cy="6.5" r="2.5"/><path d="M2 15c0-2.8 2.2-4.3 5-4.3s5 1.5 5 4.3M12.5 4.3a2.3 2.3 0 010 4.4M13.5 10.9c1.6.4 2.6 1.6 2.6 4.1"/>',
+    idea: '<path d="M6.5 13h5M7.3 15.5h3.4M9 2.5a4.5 4.5 0 00-2.5 8.2c.5.4.8 1 .8 1.8h3.4c0-.8.3-1.4.8-1.8A4.5 4.5 0 009 2.5z"/>',
+    moat: '<path d="M9 2l6 2.2v4.6c0 3.3-2.4 5.7-6 7-3.6-1.3-6-3.7-6-7V4.2z"/><path d="M6.5 9l1.8 1.8L11.5 7.5"/>',
+    competition: '<path d="M4 16V3M4 3.5h8l-1.6 3 1.6 3H4"/>',
+    traction: '<path d="M2.5 13.5l4.5-4.5 3 3 5.5-6M11.5 6h4v4"/>',
+  };
+  const areaIcon = (id) => `<span class="rn-ssi" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${AREA_ICON[id] || ''}</svg></span>`;
+  const areaTone = (n) => (n == null ? 'rn-ss-n' : n >= 7 ? 'rn-ss-g' : n >= 4 ? 'rn-ss-y' : 'rn-ss-r');
+  const weightText = (n) => String(n).replace(/\.0$/, '');
+  function strip(v, W, o) {
+    const areas = v && v.result && v.result.areas; if (!Array.isArray(areas) || !areas.length) return '';
+    const short = !!(o && o.short), names = W.areas || {}, long = W.areas_long || names;
+    const cell = (a) => `<span class="rn-ssc" role="listitem" aria-label="${esc(long[a.id] || a.id)}: ${a.score == null ? '–' : a.score}">${areaIcon(a.id)}${short ? '' : `<span class="rn-ssl">${esc(names[a.id] || a.id)}</span>`}<b class="${areaTone(a.score)}">${a.score == null ? '–' : esc(a.score)}</b></span>`;
+    const row = (a) => `<div class="rn-howr">${areaIcon(a.id)}<span>${esc(long[a.id] || a.id)}</span><i>${esc(fill(W.how_counts, { n: weightText(a.weight) }))}</i></div>`;
+    return `<div class="rn-ss${short ? ' rn-ss-short' : ''}"><div class="rn-ssrow" role="list" aria-label="${esc(W.areas_aria)}">${areas.map(cell).join('')}</div>`
+      + `<button type="button" class="rn-ssq" id="rn-ssq" aria-expanded="false" aria-controls="rn-how" aria-label="${esc(W.how_title)}">?</button>`
+      + `<div class="rn-how" id="rn-how" role="dialog" aria-label="${esc(W.how_title)}" hidden><h3>${esc(W.how_title)}</h3><p>${esc(W.how_sub)}</p>${areas.map(row).join('')}</div></div>`;
+  }
+  // The "?" opens and closes the card; a press anywhere else, or Escape, closes it. Called by both pages after they draw.
+  function wireStrip(root, doc) {
+    const q = root.querySelector('#rn-ssq'), card = root.querySelector('#rn-how'); if (!q || !card) return;
+    const set = (open) => { card.hidden = !open; q.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+    q.addEventListener('click', (e) => { e.stopPropagation(); set(card.hidden); });
+    card.addEventListener('click', (e) => e.stopPropagation());
+    const d = doc || (typeof document !== 'undefined' ? document : null); if (!d || root.__ssWired) return; root.__ssWired = true;
+    d.addEventListener('click', () => { const c = root.querySelector('#rn-how'), b = root.querySelector('#rn-ssq'); if (c && !c.hidden) { c.hidden = true; if (b) b.setAttribute('aria-expanded', 'false'); } });
+    d.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const c = root.querySelector('#rn-how'), b = root.querySelector('#rn-ssq'); if (c && !c.hidden) { c.hidden = true; if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } } });
   }
 
   // ---- Copy for AI and Download PDF: both built from the view's blocks, nothing else --------------------------------------------
   function blocksOf(v, W) {
     const w = Object.assign({}, W.words, { fixed: W.fixed }), out = [], r = v.result;
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
+    if (Array.isArray(r.summary)) r.summary.slice(0, 3).forEach((t) => out.push({ k: 'p', t }));
+    if (Array.isArray(r.areas) && r.areas.length) out.push({ k: 'p', t: r.areas.map((a) => `${(w.areas_long || {})[a.id] || a.id}: ${a.score == null ? '–' : a.score}`).join(' · ') });
     // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
     // and under a card "We found:" with the amount when a page states one and the page's address.
     // Nothing found: no heading and no line (rule 0.2, a block with nothing in it is not drawn).
@@ -248,6 +286,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

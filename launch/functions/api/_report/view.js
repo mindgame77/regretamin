@@ -1,7 +1,7 @@
 // What the new report page is given (POST /api/report-view): exactly the blocks of the page, in the page's own shape.
 // A pure function of the saved report and the numbers the database added. It copies out only what a block shows, so anything a
 // block does not show (the deck record, the firm groups the page hides, a draft, a heartbeat) cannot reach the page.
-import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH, LEAD_KIND } from './view_rules.js';
+import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH, LEAD_KIND, SCORE_AREAS, SUMMARY_LINES, SUMMARY_LINE_MAX } from './view_rules.js';
 
 const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
 const text = (x, n) => String(x == null ? '' : x).trim().slice(0, n || 400);
@@ -162,9 +162,16 @@ export function buildView(id, report, numbers, phrase, firms, slugs) {
     quarters: list(nr.quarters).filter((q) => Array.isArray(q) && /^\d{4}-\d{2}-\d{2}/.test(String(q[0])) && num(q[1]) != null && num(q[2]) != null).map((q) => [String(q[0]).slice(0, 10), num(q[1]), num(q[2])]).slice(0, 24),
     ask: num(co.ask_usd), stage: text(nb.stage, 20), sector: text(nb.sector || co.sector, 60) || null } : null;
   const ask = num(co.ask_usd);
+  // The five area scores (saved as scores.areas: { team, idea, moat, competition, traction }, each 0 to 10) and the summary (saved as
+  // summary: up to three short sentences). A report made before these existed has neither: the strip is not drawn and the old line stays.
+  // An area the deck says nothing about has no number and shows a dash; it is never a zero.
+  const ar = r.scores && r.scores.areas && typeof r.scores.areas === 'object' ? r.scores.areas : null;
+  const areas0 = ar ? SCORE_AREAS.map((a) => { const n = ar[a.id] == null || ar[a.id] === '' ? NaN : Number(ar[a.id]); return { id: a.id, weight: a.weight, score: n >= 0 && n <= 10 ? Math.round(n) : null }; }) : null;
+  const areas = areas0 && areas0.some((a) => a.score != null) ? areas0 : null;
+  const summary = list(r.summary).map((x) => text(x, SUMMARY_LINE_MAX)).filter(Boolean).slice(0, SUMMARY_LINES);
   return {
     v: 1, id,
-    result: { score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
+    result: { areas, summary: summary.length ? summary : null, score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
     exceptional: exceptionalOf(r),
     facts: { stage: text(rs.stage || co.stage, 30) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },

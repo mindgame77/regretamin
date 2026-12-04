@@ -62,3 +62,10 @@
 
 .rp-found{margin-top:8px}.rp-found b{color:#10201C;font-weight:600}.rp-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}
 .rp-box.rp-mine{position:relative;border-color:#0A6B43;box-shadow:inset 0 0 0 1px #0A6B43;overflow:visible}.rp-has{position:absolute;top:-10px;right:-8px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#0A6B43;border:3px solid #fff;color:#fff}.rp-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rp-lab2{margin:12px 0 4px;font:500 11px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#44544F}
+
+/* card 1: the summary (at most three lines, each on one line) and, between the card and the buttons, the scores strip */
+.rp-sum{flex:none}.rp-sum p{margin:0;font:400 clamp(12.5px,3.85vw,16px)/1.4 Geist,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-after{flex:none;margin:12px 20px 0;position:relative}.rp-after .rn-ss{position:relative;top:auto;margin:0}.rp-after .rn-how{top:auto;bottom:calc(100% + 10px)}
+/* with the strip under it, card 1 has less height: on a short screen the picture is smaller and the tiles lose their spare line */
+@media (max-height:800px){.rp-card:has(+.rp-after){margin-top:10px}.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:84px;height:84px}.rp-card:has(+.rp-after) .rp-tile span{min-height:0}.rp-card:has(+.rp-after) .rp-acts .rn-btn{height:40px}.rp-after{margin-top:10px}.rp-after+.rp-nav{padding-top:10px}}
+@media (max-height:620px){.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:60px;height:60px}.rp-card:has(+.rp-after){gap:8px;padding-top:12px;padding-bottom:12px}}
