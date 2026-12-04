@@ -2,10 +2,13 @@
 
 These files are the shared rulebook for how a Regretamin pitch-deck report is made. The API path and any research bot should follow the same rules, so a founder gets the same quality of feedback whoever does the work.
 
+**Scope (approved 9:39 AM PT, America/Los_Angeles, not yet in code).** The scoring rules in this folder are **pre-seed and seed** rules. Series A and later — including later-stage raises, IR decks, media kits, and other not-a-raise files — still get feedback and a score, but with their own later-stage rules. Those rules are not written yet (see [03_scoring.md](03_scoring.md): *To do: later-stage rules, not yet defined*). *Why it is better:* our founders are mostly pre-seed and seed, and seed rules misjudge later-stage decks. Testing of these rules focuses on pre-seed and seed decks for now (the raise the deck was built for, not the site label).
+
 This folder describes:
 
 - **Current code** (what the live report does today, as of 4 Dec 2026, main @ 5e8d5b79).
 - **Approved, not yet in code** (Alex's decisions of 4 Dec 2026). These are the target rules. They do not change the live report until he says to build them.
+- **To do: later-stage rules, not yet defined** (Series A and later still get feedback and a score; the rules for those decks will be written later).
 - **Proposed, not decided** (ideas only, in [05_investor_list.md](05_investor_list.md)).
 
 Each rule lives in exactly one file. Other files may point to it; they do not repeat it.

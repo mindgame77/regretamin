@@ -4,6 +4,8 @@ One entry per change. Date and time are America/Los_Angeles (PT). Each entry sta
 
 ## 2026-12-04
 
+**9:39 AM PT — Scoring rules in this folder are pre-seed and seed.** Approved, not yet in code. The current weights, caps, floors, and verdict bands are pre-seed and seed rules. Series A and later — including later-stage raises, IR decks, media kits, and other not-a-raise files — still get feedback and a score, but with their own later-stage rules, which are not yet defined (*To do: later-stage rules, not yet defined*). Testing of these rules focuses on pre-seed and seed decks for now, using the raise the deck was built for, not the site label. *Why it is better:* our founders are mostly pre-seed and seed, and seed rules misjudge later-stage decks.
+
 **9:33 AM PT — Hired leadership on the team slide can set the founder floor.** Approved, not yet in code. A hired CEO or other leadership shown on the team slide who ran or built a known product at a top company can set the 8.5 founder floor and count as “strong founders” for the 9.5 stack. *Why it is better:* later-stage decks are judged on the team actually running the company.
 
 **9:27 AM PT — The 9.0 floor stays users-only; score the raise the deck was built for.** Approved, not yet in code. The 9.0 massive-traction floor is users-only (hundreds of thousands of users). Core-metric volume (views, events, or transactions) counts as strong traction and can stack to 9.5 with strong founders, but it does not trigger 9.0. *Why it is better:* users and volume are different proofs, and the written bar stays crisp. Practice, also written here: score the raise the deck was built for, and flag when the site label (stage, year, or amount) differs.

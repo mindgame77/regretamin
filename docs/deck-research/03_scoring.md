@@ -101,7 +101,9 @@ Flags about the deck itself, the raise, or the product can still appear as feedb
 
 At pre-seed, team matters most (weight 2; every other part 1). At seed, investors judge mostly on traction and defensibility, and team still matters: Traction ×2, Competitive advantage (USP and moat) ×2, Team ×1.5, all other parts ×1.
 
-**Which raise to score (practice, written 9:27 AM PT, America/Los_Angeles).** Score the raise the deck was built for, and flag when the site label (stage, year, or amount) differs. Later-stage and “not a raise” files still use the seed-weight stand-in (or pre-seed if the file was built for a pre-seed raise) until a later-stage path is approved.
+**Which raise to score (practice, written 9:27 AM PT, America/Los_Angeles).** Score the raise the deck was built for, and flag when the site label (stage, year, or amount) differs.
+
+**Scope (approved 9:39 AM PT, America/Los_Angeles).** The weights, caps, floors, and verdict bands in this file are **pre-seed and seed** rules. Series A and later — including later-stage raises, IR decks, media kits, and other not-a-raise files — still get feedback and a score, but with their own later-stage rules. Those rules are not written yet. Mark those decks *To do: later-stage rules, not yet defined*. Do not treat a seed-weight stand-in as the later-stage rule set. *Why it is better:* our founders are mostly pre-seed and seed, and seed rules misjudge later-stage decks. Testing of these rules focuses on pre-seed and seed decks for now.
 
 ### Team part score cap
 
@@ -168,7 +170,7 @@ Comparing the asked valuation or raise with similar startups (same stage, sector
 **Approved, not yet in code (9:05 AM PT, America/Los_Angeles; stacked 9.5 floor added 9:14 AM PT).** A floor lifts the final score after the red cap. Formula: **final = max(floor, min(base, cap))**. Reds are still shown as things to fix, including when the 9.5 stacked floor applies (reds do not block the floor). If more than one floor applies, use the higher one.
 
 1. **Stacked floor (floor 9.5).** Strong founders and strong traction together mean the final score is at least **9.5**, even if red flags remain. Reds are still shown as things to fix. “Strong founders” uses the written super-impressive-founder list below. “Strong traction” uses the test in this file (sales, users, downloads, a waitlist, or a core-metric volume for that business). *Why it is better:* decks that are strong on both are what investors compete for, so they should beat single-signal decks.
-2. **Massive traction (floor 9.0).** At pre-seed or seed, hundreds of thousands of **users** or more (for example 5 million users) means the final score is at least **9.0**. This also applies when a later-stage deck is being scored with the seed-weight stand-in and has that many users (users win; missing revenue in the file does not block the floor). The 9.0 floor is **users-only** (approved 9:27 AM PT, America/Los_Angeles). Core-metric volume (views, events, or transactions) counts as strong traction and can stack to 9.5 with strong founders, but it does not trigger the 9.0 floor. *Why it is better:* users and volume are different proofs, and the written 9.0 bar stays crisp.
+2. **Massive traction (floor 9.0).** At pre-seed or seed, hundreds of thousands of **users** or more (for example 5 million users) means the final score is at least **9.0**. Users win; missing revenue in the file does not block the floor. The 9.0 floor is **users-only** (approved 9:27 AM PT, America/Los_Angeles). Core-metric volume (views, events, or transactions) counts as strong traction and can stack to 9.5 with strong founders, but it does not trigger the 9.0 floor. *Why it is better:* users and volume are different proofs, and the written 9.0 bar stays crisp. How this floor should work at Series A and later is part of the later-stage rules, not yet defined.
 3. **A super-impressive signal (floor 8.5).** Any one of these means the final score is at least **8.5**: a super-impressive founder (list below); super-impressive traction; a super-impressive moat; or another equally exceptional signal.
 
 **Super-impressive founder (written list, approved 9:18 AM PT; hired-leadership addition approved 9:33 AM PT).** A founder counts if at least one of these is true: an exit; a top university; a top company (for example Google); or a senior role building a known product. A hired CEO or other leadership **shown on the team slide** who ran or built a known product at a top company also counts, and counts as “strong founders” for the 9.5 stacked floor. *Why the hired-leadership addition is better:* later-stage decks are judged on the team actually running the company. This floor still applies when the company has no customers; missing customers stays a yellow. *Why the written list is better:* two researchers can’t disagree on who gets the floor.
@@ -187,9 +189,14 @@ A deck with remaining reds is not Ready. The founder still sees "Fix N thing(s) 
 
 The next-step wording that uses this bar is in [04_feedback.md](04_feedback.md). A deck under 7 is not told to "go now".
 
+### To do: later-stage rules, not yet defined
+
+**Approved as scope, 9:39 AM PT, America/Los_Angeles. The rules themselves are not written yet.**
+
+Series A and later — including later-stage raises, IR decks, media kits, and other not-a-raise files — still get feedback and a score. They are not scored with the pre-seed and seed rules in this file as if those were the later-stage set. Until the later-stage rules are written, mark those decks *To do: later-stage rules, not yet defined*. Prior test notes may be kept for reference. *Why this scope is better:* our founders are mostly pre-seed and seed, and seed rules misjudge later-stage decks.
+
 ### Proposed, not decided
 
 These came up in the 4 Dec 2026 Pitch Deck Hunt test. They are **not approved**. Do not treat them as rules.
 
 - **Claims and deals.** Letters of intent (LOIs) count as positive evidence. Ambitious future plans and projections are normal in a pitch deck (no flag). A deal stated as already done, with no proof, is a yellow "show proof". It is red only if research shows the claim is false or contradicted.
-- **Later-stage** or **"not a raise"** decks (for example a post-IPO investor presentation with no ask). Scoring stays pre-seed and seed for now. A later-stage path is only proposed.
