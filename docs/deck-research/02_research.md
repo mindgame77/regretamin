@@ -73,6 +73,8 @@ Use this as a guide, not a hard bar:
 
 You may also count a clearly strong waitlist or sign-up rate when the evidence is sourced and unusual for this field, but do not stretch a thin number to grant the flag. Write a short factual line and the sources when you grant it. If it is not clearly strong, do not grant it.
 
+**Vanity numbers never count as strong traction.** Do not grant the flag for impressions, "offers", "expected sell-out", follower counts, page views, or downloads used in place of users or sales. **Approved, not yet in code.** What this flag does to the score, and that it cannot cancel an honesty / uncheckable-claims red, is in [03_scoring.md](03_scoring.md).
+
 ## 7. Valuation and raise compared with similar startups
 
 **Approved, not yet in code.** This is information for the founder. It is not part of the score (see [03_scoring.md](03_scoring.md)).

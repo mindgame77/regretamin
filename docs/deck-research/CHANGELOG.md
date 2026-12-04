@@ -4,6 +4,17 @@ One entry per change. Date and time are America/Los_Angeles (PT). Each entry sta
 
 ## 2026-12-04
 
+**8:40 AM PT — Three scoring rules from the Pitch Deck Hunt test.** Approved, not yet in code.
+
+**Too many slides is never red; it is a yellow with a tip to shorten, at any stage.** Today's code still treats a long deck as a red flag (more than 12 slides at pre-seed, more than 20 at seed). *Why it is better:* famous good decks (Airbnb's 14-slide pre-seed deck) should not start with "fix this first" just for length.
+
+**Uncheckable or unbacked claims are an honesty red that no super-green can cancel.** Examples: a land deal with nothing to check, or "100% sold out" with no tickets-sold figure. This is a separate red from conflicting numbers. Super-greens can still cancel a conflicting-numbers red (the 8:27–8:29 AM PT rule stands), but they cannot cancel this honesty red. *Why it is better:* a dishonest deck cannot buy its way out with hype.
+
+**Vanity numbers never count as strong traction.** Impressions, "offers", "expected sell-out", and follower counts do not grant the flag. *Why it is better:* this stops vanity metrics cancelling honesty reds.
+
+Still open, not decided: how to score a missing team slide when research finds a strong team; later-stage or "not a raise" decks. Scoring stays pre-seed and seed for now; a later-stage path is only proposed.
+
+
 **8:27–8:29 AM PT — The three open scoring questions are decided.** Approved, not yet in code.
 
 **Super greens can cancel the conflicting-numbers red in the score, but the red is still shown as a fix.** Conflicting numbers stay a red flag the founder must fix; they can drop out of the cap when a super-green flag is granted. *Why it is better:* strong founders or strong traction are not crushed by one inconsistency, yet the founder still sees that it must be fixed.
