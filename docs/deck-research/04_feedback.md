@@ -72,7 +72,7 @@ Compare the deck's ask with the average round size for the same niche and stage,
 
 This line is information only. It does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
 
-**Proposed, not decided:** a fair average needs **8** deals in the same niche and stage. An ask is well off when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the line when either bar is not met.
+**Approved 10:21 AM PT, America/Los_Angeles.** A fair average needs at least **8** deals in the same niche and stage. Mention the ask only when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the line when either bar is not met.
 
 ### 4. The single biggest fix
 
