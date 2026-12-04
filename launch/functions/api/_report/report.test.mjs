@@ -6,7 +6,7 @@ import { legacyPost as oldReady } from '../ready.js';
 import { legacyPost as oldResearch } from '../research.js';
 import { switchState, mayUse, progress, LINES, POINTS, failScreen, retryable, once, limitResearch, jobOf, draftOf } from './job.js';
 import { CHECKLIST } from '../_ready/checklist.js';
-import { botFor, signBody } from './bot.js';
+import { botOn, signBody } from './bot.js';
 import { systemPrompt } from '../_ready/rules.js';
 import { sectorPrompt } from '../_ready/sectors.js';
 
@@ -293,9 +293,9 @@ test('the founders lookup: the question names the LinkedIn; only sourced rows wi
   assert.deepEqual(foundersBefore({}, seen, check), []);
 });
 
-// ---- the research bot path (DECK_ENGINE_BOT, _report/bot.js) ----------------------------------------------------------------
+// ---- the research bot path (DECK_ENGINE=bot, _report/bot.js) ----------------------------------------------------------------
 // The research bot gives the same answers the model calls give; the rest of the run is the same code.
-const BOT_ENV = { DECK_ENGINE_BOT: 'founder@invented.test' };
+const BOT_ENV = { DECK_ENGINE: 'bot' };
 const RECORD_ANSWERS = () => ({
   reading: { ...MAIN, record: 'Slide 1: Invented Co makes widgets for cows.' },
   sectors: { sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }] },
@@ -319,15 +319,11 @@ function botWorld(o = {}) {
   return w;
 }
 
-test('the switch: only e-mails listed in DECK_ENGINE_BOT go to the bot; empty or unset = the API for everyone', () => {
-  const me = { email: 'Founder@Invented.test' };
-  assert.equal(botFor({}, me), false);
-  assert.equal(botFor({ DECK_ENGINE_BOT: '' }, me), false);
-  assert.equal(botFor({ DECK_ENGINE_BOT: 'on' }, me), false);
-  assert.equal(botFor({ DECK_ENGINE_BOT: 'all' }, me), false);
-  assert.equal(botFor({ DECK_ENGINE_BOT: 'pm@invented.test' }, me), false);
-  assert.equal(botFor({ DECK_ENGINE_BOT: 'pm@invented.test, founder@invented.test' }, me), true);
-  assert.equal(botFor({ DECK_ENGINE_BOT: 'founder@invented.test' }, {}), false);
+test('the switch: DECK_ENGINE = bot sends reports to the bot; unset, empty, api or anything else = the API', () => {
+  assert.equal(botOn({ DECK_ENGINE: 'bot' }), true);
+  assert.equal(botOn({ DECK_ENGINE: ' Bot ' }), true);
+  for (const v of [undefined, '', 'api', 'on', 'all', 'true']) assert.equal(botOn({ DECK_ENGINE: v }), false);
+  assert.equal(botOn({}), false);
 });
 
 test('bot path, first press: a job is queued with the exact questions, the webhook is pinged (signed), nothing is charged, no model is called', async () => {
@@ -398,8 +394,8 @@ test('bot path, fallback (the bot failed or took over 15 minutes): the API makes
   assert.equal(r2.running, true); assert.ok(!busy.calls.some((c) => c.includes('anthropic')));
 });
 
-test('accounts not in DECK_ENGINE_BOT: exactly the API path, the bot functions are never called', async () => {
-  for (const env of [{}, { DECK_ENGINE_BOT: '' }, { DECK_ENGINE_BOT: 'malytskyyo@gmail.com' }]) {
+test('DECK_ENGINE unset or api: exactly the API path, the bot functions are never called', async () => {
+  for (const env of [{}, { DECK_ENGINE: '' }, { DECK_ENGINE: 'api' }]) {
     const w = world({ env });
     const r = await withFetch(w, async () => (await w.ask()).json());
     assert.ok(r.report);

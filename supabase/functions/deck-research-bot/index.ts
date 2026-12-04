@@ -1,4 +1,4 @@
-// deck-research-bot: the research bot's door for deck research jobs (accounts listed in the site's DECK_ENGINE_BOT variable).
+// deck-research-bot: the research bot's door for deck research jobs (the whole site when DECK_ENGINE=bot).
 // Auth: header x-ingest-key (the bot's own ingest key, checked by ingest_auth like research-ingest-v2), and the key's bot_id must be
 // listed in app_settings deck_bot_ids. verify_jwt = false. Founders never call this; it never returns another founder's data except
 // the deck, note and LinkedIn line of the job the bot is doing. How a bot does one deck: RUNBOOK.md (the bot's box).

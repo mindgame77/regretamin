@@ -20,7 +20,7 @@ import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { matchCall } from './_ready/match_call.js';
 import { askClaude, askGemini, searchWeb } from './_report/model.js';
 import { PRICE, switchState, mayUse, scoreRules, SCORE_NOTE, founderFacts, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
-import { botFor, botEngine, pingBot } from './_report/bot.js';
+import { botOn, botEngine, pingBot } from './_report/bot.js';
 import { researchPrompt } from './_ready/research.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -73,13 +73,13 @@ export async function onRequestPost(ctx) {
   const readPrompt = systemPrompt(how);
   const researchNote = TRIED_NOTE + founderNote(row.linkedin) + (how.rules === 5 ? SCORE_NOTE : '');
 
-  // Who does the research (_report/bot.js): the API, unless this account is listed in DECK_ENGINE_BOT. On the bot path the first
+  // Who does the research (_report/bot.js): the API, unless DECK_ENGINE is 'bot'. On the bot path the first
   // press only queues a job for the bot (deck_research_jobs) and answers "running"; the page keeps reading the progress. When the bot
   // has written its answers the page presses again and the run below goes on with the bot's answers in place of the model calls;
   // everything else (picker, charge, draft, score, "You have", save) is the same code. A bot that fails, or has not answered within
   // 15 minutes, hands the same report to the API path (report_bot_queue says 'fallback'): a founder is never left waiting.
   let bot = null;
-  if (!draft && botFor(env, user)) {
+  if (!draft && botOn(env)) {
     const prompts = { reading_system: readPrompt, reading_ask: ask, sector_system: sectorPrompt(), sector_ask: secAsk,
       research_system: researchPrompt(), research_note: researchNote, score_rules: how.rules };
     const q = await rpc('report_bot_queue', { p_report: id, p_job: progress('reading'), p_prompts: prompts });

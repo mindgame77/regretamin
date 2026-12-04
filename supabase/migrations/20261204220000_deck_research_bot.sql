@@ -1,6 +1,6 @@
 -- Deck research by the owner's research bot instead of the model API, per account (founder, 4 Dec 2026).
 -- ADDITIVE ONLY. Nothing that exists is changed: report_claim, report_progress, report_charge and the rest work as they do. The site
--- calls the functions below only for an account listed in the Cloudflare variable DECK_ENGINE_BOT (empty = nobody, the default).
+-- calls the functions below only when the Cloudflare variable DECK_ENGINE is "bot" (unset or "api" = never, the default).
 --
 --   app_settings deck_bot_ids       which bots may take deck jobs: comma-separated bots.ingest_keys.bot_id values.
 --   deck_research_jobs              one row per queued research: queued -> working -> done (the bot's answers in result) | failed.
@@ -42,7 +42,7 @@ create index if not exists deck_research_jobs_report on public.deck_research_job
 create index if not exists deck_research_jobs_open on public.deck_research_jobs(created_at) where status in ('queued', 'working');
 alter table public.deck_research_jobs enable row level security;
 revoke all on public.deck_research_jobs from public, anon, authenticated;
-comment on table public.deck_research_jobs is 'Deck research done by the owner''s bot (accounts in DECK_ENGINE_BOT). result = the answers (RUNBOOK). Service role only. A job open longer than 15 minutes is expired and the API makes the report.';
+comment on table public.deck_research_jobs is 'Deck research done by the owner''s bot (when DECK_ENGINE is bot). result = the answers (RUNBOOK). Service role only. A job open longer than 15 minutes is expired and the API makes the report.';
 
 -- A job still open after 15 minutes is expired (failed, 'timeout'): the founder's page then gets the report from the API.
 create or replace function public.deck_bot_expire() returns integer

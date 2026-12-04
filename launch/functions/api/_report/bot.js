@@ -2,9 +2,8 @@
 // research bot instead of the model API (founder, 4 Dec 2026). The rest of the run (picker, charge, draft, the five-part score,
 // the "You have" call, the save) is the same code as the API path, so the report page reads the same report.
 //
-// The switch is per account: DECK_ENGINE_BOT (a Cloudflare variable) is a comma-separated list of e-mail addresses whose new
-// reports go to the bot. Not set or empty = the API for everyone (the default). "on"/"all" is not accepted on purpose: only listed
-// accounts ever take this path.
+// The switch is one global setting: DECK_ENGINE (a Cloudflare variable) = 'bot' sends every new report to the bot; anything else
+// (unset, empty, 'api') is the model API, which is the default.
 //
 // The bot writes the SAME answers the model calls would give (RUNBOOK: /home/box/agent-data/regretamin-deck-bot/RUNBOOK.md):
 //   reading    = the deck reading's JSON object (the shape the job's prompts.reading_system asks for)
@@ -19,13 +18,7 @@ import { sectorPrompt } from '../_ready/sectors.js';
 export const BOT_MODEL = 'grok-bot';
 export const BOT_WAIT_MINUTES = 15;   // the bot has this long; then the same report is made by the API (report_bot_queue says 'fallback')
 
-// Does this signed-in visitor's new report go to the bot? Only when their e-mail is listed in DECK_ENGINE_BOT.
-export function botFor(env, user) {
-  const v = String((env && env.DECK_ENGINE_BOT) || '').trim().toLowerCase();
-  if (!v) return false;
-  const mail = String((user && user.email) || '').trim().toLowerCase();
-  return !!mail && v.split(/[\s,;]+/).filter((x) => x.includes('@')).includes(mail);
-}
+export const botOn = (env) => String((env && env.DECK_ENGINE) || '').trim().toLowerCase() === 'bot';
 
 const text = (o) => (o && typeof o === 'object' ? JSON.stringify(o) : typeof o === 'string' ? o : '');
 
