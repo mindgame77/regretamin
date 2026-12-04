@@ -313,7 +313,7 @@ function botWorld(o = {}) {
     if (u.includes('/rpc/report_bot_queue')) { w.calls.push('/rest/v1/rpc/report_bot_queue'); w.st.queued = body; return ok(w.st.queue); }
     if (u.includes('/rpc/report_bot_claim')) { w.calls.push('/rest/v1/rpc/report_bot_claim'); w.st.row.status = 'working'; w.st.row.result = { ...(w.st.row.result || {}), job: { v: 1, kind: 'full', bot: 'finishing' } }; return ok(o.botClaim !== false); }
     if (u.includes('/rpc/report_bot_fallback')) { w.calls.push('/rest/v1/rpc/report_bot_fallback'); w.st.row.status = 'working'; return ok(o.fallbackClaim !== false); }
-    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['x-regretamin-signature'] || null }); return ok({}); }
+    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['X-Hub-Signature-256'] || null }); return ok({}); }
     return inner(url, opt);
   };
   return w;
