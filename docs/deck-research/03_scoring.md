@@ -131,8 +131,9 @@ Exact point numbers (1 to 10) for this part are not specified beyond that rule.
 1. Base score = sum(part score × weight) / sum(weights).
 2. Super-green flags cancel reds **before** the cap is applied, including a conflicting-numbers red.
 3. The reds that remain set a cap: 1 red → 7.5, 2 → 6.5, 3 to 4 → 5.5, 5 or more → 4.5 (proposed levels, approved as the working cap).
-4. Final score = the lower of the base score and the cap.
-5. Verdict bands (approved 9:04 AM PT, America/Los_Angeles; this updates the earlier 8.0 bar): **Ready to send** = 7.0 or more, and no reds. **Almost ready** = 5.0 to 6.9, and no reds. **Not ready yet** = below 5.0. A deck with remaining reds is not Ready (the founder still sees "Fix N thing(s) first").
+4. Take the lower of the base score and the cap: min(base, cap).
+5. Then apply any score floor (below): final score = **max(floor, min(base, cap))**. If no floor applies, the floor is 0 and this is just min(base, cap).
+6. Verdict bands (approved 9:04 AM PT, America/Los_Angeles; this updates the earlier 8.0 bar): **Ready to send** = 7.0 or more, and no reds. **Almost ready** = 5.0 to 6.9, and no reds. **Not ready yet** = below 5.0. A deck with remaining reds is not Ready (the founder still sees "Fix N thing(s) first").
 
 Cancelled reds are still shown as things to fix. They just do not count toward the cap.
 
@@ -159,6 +160,15 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 ### Valuation check: not part of the score
 
 Comparing the asked valuation or raise with similar startups (same stage, sector, region, recent rounds) is **information only**. It may say "more expensive than usual", "in range", or "cheap". It does not change the base score, the cap, or "Ready to send". How to find comparables and how to apply those three labels is in [02_research.md](02_research.md).
+
+### Score floors
+
+**Approved, not yet in code (9:05 AM PT, America/Los_Angeles).** A floor lifts the final score after the red cap. Formula: **final = max(floor, min(base, cap))**. Reds are still shown as things to fix. If more than one floor applies, use the higher one.
+
+1. **Massive traction (floor 9.0).** At pre-seed or seed, hundreds of thousands of users or more (for example 5 million users) means the final score is at least **9.0**. This also applies when a later-stage deck is being scored with the seed-weight stand-in and has that many users (users win; missing revenue in the file does not block the floor).
+2. **A super-impressive signal (floor 8.5).** Any one of these means the final score is at least **8.5**: a super-impressive founder (for example an exit, or a top university or top company plus a strong niche record); super-impressive traction; a super-impressive moat; or another equally exceptional signal.
+
+*Why it is better:* one exceptional signal is what investors actually act on, so it should not be dragged down by deck gaps.
 
 ### Verdict bands
 
