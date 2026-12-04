@@ -11,6 +11,8 @@
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
   if (window.matchMedia && window.matchMedia('(min-width: 641px)').matches) { location.replace('/report-new/' + location.search + location.hash.replace(/^#card-\d+$/, '')); return; }   // a wide screen gets the desktop report
+  // ...and a window made wide after the page opened switches back.
+  if (window.matchMedia) { const mq = window.matchMedia('(min-width: 641px)'), go = (e) => { if (e.matches) location.replace('/report-new/' + location.search); }; mq.addEventListener ? mq.addEventListener('change', go) : mq.addListener && mq.addListener(go); }
   let view = null, list = [], at = 0, draft = '';
 
   const say = (text) => { root.innerHTML = `<p class="rp-state" role="status">${RN.esc(text)}</p>`; };
