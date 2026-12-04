@@ -10,7 +10,7 @@
 //      saves nothing the founder can read and charges nothing.
 // The reading screen polls its own row: result.job holds the progress (stage, lines, counts), never any of the report.
 // Nothing the founder has not paid for is ever written where they can read it: the work lives in memory until the charge.
-import { parseModelJson, assemble, pickArgs, withPicks, systemPrompt } from './_ready/rules.js';
+import { parseModelJson, assemble, pickArgs, withPicks, systemPrompt, rescore } from './_ready/rules.js';
 import { FREE_FIRMS, forPage } from './_ready/pick.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
@@ -19,7 +19,7 @@ import { researchAsk, pagesSeen, answerText, vetted, checkSource, buildResearch,
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { matchCall } from './_ready/match_call.js';
 import { askClaude, askGemini, searchWeb } from './_report/model.js';
-import { PRICE, switchState, mayUse, scoreRules, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
+import { PRICE, switchState, mayUse, scoreRules, SCORE_NOTE, founderFacts, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const creditWords = (e) => /credit balance|quota|billing/i.test(String(e || '').split('; then ').pop());
@@ -148,7 +148,7 @@ export async function onRequestPost(ctx) {
     // ---- 2. research --------------------------------------------------------------------------------------------------------------
     await stage('research', { firms: candidates });
     const doSearch = async () => {
-      const s = await searchWeb(env, researchAsk(report, row.note) + TRIED_NOTE + founderNote(row.linkedin));
+      const s = await searchWeb(env, researchAsk(report, row.note) + TRIED_NOTE + founderNote(row.linkedin) + (how.rules === 5 ? SCORE_NOTE : ''));
       if (s.error) return { error: creditWords(s.error) ? `model_no_credit: ${s.error}` : s.error };
       const answer = parseModelJson(answerText(s.content));
       return answer ? { s, answer } : { error: 'model_answer_unreadable' };
@@ -159,7 +159,7 @@ export async function onRequestPost(ctx) {
     const rows = vetted(found.answer, seenPages);
     const foundersFound = foundersBefore(found.answer, seenPages, checkSource);   // what the founders built before, each with a page the search returned
     const meta = { searches: found.s.searches, model: found.s.model, tokens_in: found.s.usage.in, tokens_out: found.s.usage.out, tokens_cache_read: found.s.usage.cache_read, tokens_cache_write: found.s.usage.cache_write };
-    work = { rows, meta, founders: foundersFound };
+    work = { rows, meta, founders: foundersFound, facts: how.rules === 5 ? founderFacts(found.answer, seenPages, checkSource) : null };
     if (report.v === 3) {
       // The firms again, with the competitors the search found. The first FREE_FIRMS stay (as on the old path); the rest are picked again.
       const shown = (Array.isArray(report.firms) ? report.firms : []).slice(0, FREE_FIRMS);
@@ -209,9 +209,10 @@ export async function onRequestPost(ctx) {
     }
     research = limitResearch(research);   // the report's fixed sizes: at most 5 competitors, at most 3 who tried, three statuses
     research.founders_before = work.founders || [];   // what the founders built before, found on the web (job.js foundersBefore)
+    if (work.facts) { research.founder_facts = work.facts.facts; research.traction_found = work.facts.traction; }   // the five-part rules: what lifts a score
     if (draft) research.finished_later = true;
     const finished = new Date().toISOString();
-    const done = { ...base, research, job: { ...progress('done'), v: 1, kind: 'full', price: PRICE, finished_at: finished } };
+    const done = rescore({ ...base, research, job: { ...progress('done'), v: 1, kind: 'full', price: PRICE, finished_at: finished } });   // the five-part rules: the score is finished with the research
     delete done.job.draft;
     // A report that did not reach the row is not delivered: it is finished by a second press, from the draft, with no second charge.
     if (!(await saveOk({ status: 'done', result: done, model: model || null, tokens_in: usage.in || null, tokens_out: usage.out || null, finished_at: finished, error: null }))) throw new Error('the finished report could not be saved');

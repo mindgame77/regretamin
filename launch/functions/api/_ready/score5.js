@@ -12,19 +12,18 @@ import { weightsFor, TOP_UNIVERSITIES } from '../_report/view_rules.js';
 
 const one = (v) => Math.round(v * 10) / 10;
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
-const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
-// Which checklist area feeds which part. A merged part is the average of its two halves (03_scoring.md, "Parts scored"):
-// Idea = Problem and idea + Market; Traction = Traction + How you will grow. Moat has no checklist area: it is the two checks below.
-// Not scored as parts (their flags still show as feedback): Deck itself, Company basics, The round, Cap table and investors,
-// Technology (it informs Moat through the checks), Investor fit.
-export const PART_OF = {
-  'Founders and team': ['team', 0], 'Location and US presence': ['team', 0],
-  'Problem': ['idea', 0], 'Solution and product': ['idea', 0], 'Why now': ['idea', 0], 'Business model': ['idea', 0], 'Market': ['idea', 1],
-  'Competition': ['competition', 0], 'Risks and honesty': ['competition', 0],
-  'Traction': ['traction', 0], 'Virality and audience': ['traction', 0], 'Go-to-market': ['traction', 1],
-};
+// The five parts. Each is scored 1 to 10 AS A WHOLE by the reading, from the deck plus the research ("a merged part is scored 1 to 10
+// as one part"; founder, 4 Dec 12:47: "don't average the comments"). Missing things are yellows with tips: they do not pull a part down
+// one by one. Idea covers the problem, the idea and the market; Traction covers traction and how they will grow; Moat is the two
+// checks below, not a number from the reading. Flags about the deck itself, the round or the cap table are feedback only.
 export const PARTS = ['team', 'idea', 'moat', 'competition', 'traction'];
+export const READ_PARTS = ['team', 'idea', 'competition', 'traction'];
+export function readParts(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {}, out = {};
+  for (const k of READ_PARTS) { const n = p[k] == null || p[k] === '' ? NaN : Number(p[k]); out[k] = n >= 1 && n <= 10 ? one(n) : null; }
+  return out;
+}
 
 // ---- what the reading reports (the "signals" object), checked before any of it counts -----------------------------------------
 // A signal counts only with its evidence in words. A top university must be on the one list (view_rules.js).
@@ -59,6 +58,27 @@ export function signalsOf(raw) {
   };
 }
 
+// ---- what the research adds (founder, 4 Dec 12:47: "research is part of the score") -------------------------------------------------
+// The founder lookup and the traction check, each row with a page the search really returned (job.js checks the pages):
+//   founders_before: a company a founder built that was acquired or went public is an exit; one that raised money is a repeat raise;
+//   founder_facts:   a top university (must be on the list), a top company, a senior role on a known product, deep niche experience;
+//   traction_found:  registered users a page reports.
+// Research only adds: it never removes what the deck showed.
+export function mergeSignals(sig, research) {
+  const base = sig || signalsOf({}), rs = research && typeof research === 'object' ? research : {};
+  const founder = base.founder.slice(), has = (k) => founder.some((f) => f.kind === k);
+  const add = (kind, evidence, where) => { if (FOUNDER_KINDS.includes(kind) && evidence && !has(kind) && (kind !== 'top_university' || onUniversityList(evidence))) founder.push({ kind, evidence: clip(evidence, 160), where: where || 'Research' }); };
+  for (const f of Array.isArray(rs.founders_before) ? rs.founders_before : []) {
+    if (!f || !f.src) continue;
+    if (/^(acquired|went public)$/i.test(f.outcome)) add('exit', `${f.founder}: ${f.company}. ${f.what}`);
+    else if (/^raised money$/i.test(f.outcome)) add('repeat_raise', `${f.founder}: ${f.company}. ${f.what}`);
+  }
+  for (const f of Array.isArray(rs.founder_facts) ? rs.founder_facts : []) if (f && f.src) add(String(f.kind || '').toLowerCase(), `${f.founder}: ${f.what}`);
+  const tf = rs.traction_found && rs.traction_found.src ? rs.traction_found : null, users = tf && Number(tf.registered_users) > 0 ? Math.round(Number(tf.registered_users)) : null;
+  const traction = { ...base.traction, users: Math.max(base.traction.users || 0, users || 0) || null };
+  return { ...base, founder, traction };
+}
+
 // ---- super-green flags and how many red flags each cancels (03_scoring.md, the table) -----------------------------------------
 export function greensOf(sig) {
   if (!sig) return [];
@@ -79,7 +99,7 @@ export const strongTraction = (sig) => !!sig && sig.traction.level !== 'none';
 // The cap from the red flags that are left: 1 -> 7.5, 2 -> 6.5, 3 or 4 -> 5.5, 5 or more -> 4.5. A ceiling only, never a squeeze.
 export const capFor = (left) => (left >= 5 ? 4.5 : left >= 3 ? 5.5 : left === 2 ? 6.5 : left === 1 ? 7.5 : 10);
 // Floors: strong founders and strong traction together 9.5; massive traction 9.0 (users only, registered); one super-impressive signal 8.5.
-export const MASSIVE_USERS = 100000;   // ASSUMED: "hundreds of thousands of users or more"; the rulebook counts 175,000 registered users
+export const MASSIVE_USERS = 100000;   // "hundreds of thousands of users or more" starts at 100,000 registered users (founder, 4 Dec 12:47)
 export function floorFor(sig) {
   if (!sig) return 0;
   if (strongFounder(sig) && strongTraction(sig)) return 9.5;
@@ -89,28 +109,23 @@ export function floorFor(sig) {
 }
 
 // ---- the parts ----------------------------------------------------------------------------------------------------------------
-// A part is the plain average of the point scores in its areas (a red flag 1 to 4, an improvement 4 to 7, a strength 8 or 9, the
-// one exceptional thing 10). No point in a part: no number, and the part drops out of the average. It is never a zero.
-// Moat: both checks met 9, one met 6, neither 3. ASSUMED (the rulebook says high, middle, and a yellow with a suggestion).
-// Team: a regular team stops at 9; 10 needs an edge (a founder signal, or strong traction).
-export const MOAT_SCORE = { both: 9, one: 6, none: 3 };
-export function partsOf(points, sig) {
-  const halves = { team: [[], []], idea: [[], []], competition: [[], []], traction: [[], []] };
-  for (const p of points || []) { const at = PART_OF[p.area]; if (at && Number.isFinite(Number(p.score))) halves[at[0]][at[1]].push(Math.max(1, Math.min(10, Number(p.score)))); }
-  const part = (id) => { const hs = halves[id].map(mean).filter((x) => x != null); return hs.length ? mean(hs) : null; };
-  let team = part('team');
+// Team: a regular team stops at 9; 10 needs an edge (a founder signal, or strong traction). Moat: both checks met 9, one met 6,
+// neither 5 (founder, 4 Dec 12:47: neither is a yellow with a tip, so it never gets a red-level score). A part the deck says nothing
+// about has no number and drops out of the average. It is never a zero.
+export const MOAT_SCORE = { both: 9, one: 6, none: 5 };
+export function partsOf(read, sig) {
+  const r = readParts(read);
   const edge = !!sig && (sig.founder.length > 0 || strongTraction(sig));
-  if (team != null && !edge) team = Math.min(9, team);
+  const team = r.team != null && !edge ? Math.min(9, r.team) : r.team;
   const moat = sig ? MOAT_SCORE[sig.moat.usp && sig.moat.kinds.length ? 'both' : sig.moat.usp || sig.moat.kinds.length ? 'one' : 'none'] : null;
-  const out = { team, idea: part('idea'), moat, competition: part('competition'), traction: part('traction') };
-  for (const k of PARTS) out[k] = out[k] == null ? null : one(out[k]);
-  return out;
+  return { team, idea: r.idea, moat, competition: r.competition, traction: r.traction };
 }
 
 // ---- the score ----------------------------------------------------------------------------------------------------------------
-// points: every judged point { area, score }; nReds: the red flags shown; stage: 'Pre-seed' or 'Seed'; sig: signalsOf(...).
-export function score5(points, nReds, stage, sig) {
-  const areas = partsOf(points, sig), weights = weightsFor(stage);
+// read: the four part scores the reading gave; nReds: the red flags shown; stage: 'Pre-seed' or 'Seed'; sig: the signals, the
+// reading's and the research's together (mergeSignals).
+export function score5(read, nReds, stage, sig) {
+  const areas = partsOf(read, sig), weights = weightsFor(stage);
   let sum = 0, wsum = 0;
   for (const k of PARTS) if (areas[k] != null) { sum += areas[k] * weights[k]; wsum += weights[k]; }
   const base = wsum ? sum / wsum : null;

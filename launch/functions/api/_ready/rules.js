@@ -2,7 +2,7 @@
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
 import { SPECIAL, SPECIAL_BY } from './special.js';
-import { signalsOf, score5, softer, caseOf } from './score5.js';
+import { signalsOf, mergeSignals, score5, softer, caseOf, readParts } from './score5.js';
 import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT, readyOf, barOf } from './pick.js';
 
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
@@ -132,9 +132,11 @@ export function assemble(model, firms, o) {
   const fAvg = overall(judged, stage, true);
   // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
   const sig = five ? signalsOf(m.signals) : null;
-  // Five parts: the special things no longer count as 12 (they are badges and super-green flags now); the strongest thing still counts as a 10 for the team.
-  const s5 = five ? score5(judged.filter((x) => x.score <= 10), reds.length, stage, sig) : null;
-  const scores = s5 ? { ...s5, founders: fAvg == null ? null : oneDecimal(fAvg), verdict: undefined }
+  // Five parts, each scored as a whole by the reading (not an average of the comments). This first score is from the deck alone;
+  // rescore() finishes it once the research is in (the founder lookup and the traction check feed the super-green flags and the floors).
+  const read = five ? readParts(m.signals && m.signals.parts) : null;
+  const s5 = five ? score5(read, reds.length, stage, sig) : null;
+  const scores = s5 ? { ...s5, read, researched: false, founders: fAvg == null ? null : oneDecimal(fAvg), verdict: undefined }
     : { deck: deckScore(avg, reds.length), founders: fAvg == null ? null : oneDecimal(fAvg), dp: 1 };
   if (s5) delete scores.verdict;
   const ready = readyOf(scores);
@@ -161,6 +163,22 @@ export function assemble(model, firms, o) {
     firms: firmsOf(f, stage, co.sector, ready),
     then: Array.isArray(f.then) ? f.then : [],
   };
+}
+
+// The score finished with the research (founder, 4 Dec 12:47: "Research is part of the score. A score without research is not a real
+// result"). The founder lookup and the traction check are merged into the signals; the score, the verdict, the next step and the
+// pieces of the summary are worked out again. The firms keep the order they were picked in. Reports on the old scoring: untouched.
+export function rescore(report) {
+  const r = report && typeof report === 'object' ? report : {};
+  if (!r.scores || r.scores.rules !== 5) return r;
+  const co = r.company || {}, sig = mergeSignals(r.signals, r.research), nReds = (r.reds || []).length;
+  const s5 = score5(r.scores.read, nReds, co.stage || 'Seed', sig);
+  const { verdict, ...rest } = s5;
+  const scores = { ...rest, read: r.scores.read, researched: true, founders: r.scores.founders == null ? null : r.scores.founders };
+  const out = { ...r, scores, verdict, signals: sig,
+    summary_parts: { case: caseOf(sig), niche: !!sig.booming, fix: sig.biggest_fix || ((r.reds || [])[0] || (r.yellows || [])[0] || {}).what || '' } };
+  if (r.next && r.read) out.next = nextStep(scores.deck, stageCheck(co.stage, co.traction), r.checks && r.checks.ask, scores.reds_left, barOf(scores));
+  return out;
 }
 
 // The firms as the report keeps them: each with its line of advice and its marks.
@@ -214,11 +232,12 @@ const SIGNALS_ASK = `8. Report "signals": facts an investor weighs first, each O
    - "moat": {"usp","kinds","evidence","super"}. "usp": the one sentence that says why buyers pick them over the alternatives, only if the deck actually makes that clear, else "". "kinds": only the moats the deck really shows, from: "technology" (technology, IP or patents), "network effects", "own data", "switching costs", "exclusive contracts", "brand or community", "regulation" (regulation or licences). "evidence": where the deck shows it. "super": true only for a moat that is exceptional on its own.
    - "angels": named angel investors already in this round who are known in this field, as written, else "".
    - "later_stage": true when this is a Series A or later raise, or not a raise deck at all (an investor update, a media kit); else false.
+   - "parts": {"team","idea","competition","traction"}. Score each part 1 to 10 AS A WHOLE, one decimal allowed, the way an investor at this stage would after reading the deck: "team" (the founders and the team for this exact company); "idea" (the problem, the idea and the market together); "competition" (how well they know their competitors and their risks); "traction" (traction so far and how they will grow, together). 8 to 10 is strong, 5 to 7 is ordinary, 1 to 4 is weak. Judge what the deck shows. Things that are simply missing do not pull a part down one by one. Use null only when the deck says nothing at all about a part. Do not score the moat: report it under "moat".
    - "biggest_fix": the single biggest thing this founder must fix, one plain sentence of at most 60 characters, without saying where in the deck to put it. "" when nothing material needs fixing.
 Conflicting numbers (two figures in the deck that cannot both be true) are ALWAYS a red flag. A comparison grid that marks the startup better at everything is a yellow flag, never red: nothing in it is specific. A deck that is too long is a yellow flag with a tip to shorten, never red. Something that is simply missing from the deck is a yellow flag unless an investor cannot judge the raise at all without it.
 
 `;
-const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N"}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"biggest_fix":""},
+const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N"}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"parts":{"team":null,"idea":null,"competition":null,"traction":null},"biggest_fix":""},
 `;
 // What the model is told. The checklist rows for the other stage and the "our data" rows are left out.
 export function systemPrompt(o) {

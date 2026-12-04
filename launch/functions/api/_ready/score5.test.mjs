@@ -1,33 +1,32 @@
 // The five-part deck score (docs/deck-research/03_scoring.md, 04_feedback.md). Invented decks only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { signalsOf, greensOf, capFor, floorFor, partsOf, score5, softer, summaryOf, raiseLine, caseOf, onUniversityList, SUMMARY_CASE } from './score5.js';
-import { assemble, redsLeft } from './rules.js';
+import { signalsOf, mergeSignals, readParts, greensOf, capFor, floorFor, partsOf, score5, softer, summaryOf, raiseLine, caseOf, onUniversityList, SUMMARY_CASE } from './score5.js';
+import { assemble, rescore, redsLeft } from './rules.js';
 import { nextStep, readyOf, barOf } from './pick.js';
 import { scoreRules } from '../_report/job.js';
 import { weightsFor } from '../_report/view_rules.js';
 
-const pts = (o) => Object.entries(o).flatMap(([area, list]) => list.map((score) => ({ area, score })));
 const sig = (o = {}) => signalsOf({ founder: o.founder || [], traction: o.traction || {}, moat: o.moat || {}, angels: o.angels || '', booming: o.booming || '', biggest_fix: o.fix || '' });
-const MID = { 'Founders and team': [6], Problem: [6], Market: [6], Competition: [6], Traction: [6], 'Go-to-market': [6] };
+const all = (n) => ({ team: n, idea: n, competition: n, traction: n });
+const MOAT = { usp: 'Half the price of the incumbent', kinds: ['own data'], evidence: 'Slide 6' };
 
 test('weights by stage: the team counts double at pre-seed; traction and moat double at seed', () => {
   assert.deepEqual(weightsFor('Pre-seed'), { team: 2, idea: 1, moat: 1, competition: 1, traction: 1 });
   assert.deepEqual(weightsFor('Seed'), { team: 1.5, idea: 1, moat: 2, competition: 1, traction: 2 });
 });
 
-test('a part is the average of its points; a merged part is the average of its two halves; a silent part has no number', () => {
-  const p = partsOf(pts({ 'Founders and team': [8, 4], Problem: [8, 8], Market: [4], Traction: [9], 'Go-to-market': [5, 7], 'Deck itself': [1, 1, 1] }), sig({ moat: { usp: 'Half the price', kinds: ['own data'], evidence: 'Slide 6' } }));
-  assert.deepEqual(p, { team: 6, idea: 6, moat: 9, competition: null, traction: 7.5 });   // idea = (8 + 4) / 2; traction = (9 + 6) / 2; "Deck itself" is not a part
-  assert.equal(partsOf(pts({ Problem: [5] }), sig({ moat: { usp: 'Clear' } })).moat, 6);   // one of the two checks
-  assert.equal(partsOf(pts({ Problem: [5] }), sig()).moat, 3);                             // neither
-  assert.equal(partsOf(pts({ Problem: [5] }), null).moat, null);                           // the reading gave no signals at all
+test('each part is scored as a whole by the reading (never an average of comments); a silent part has no number; moat is 9, 6 or 5', () => {
+  assert.deepEqual(partsOf({ team: 6, idea: 6.34, competition: null, traction: '7.5', deck: 2 }, sig({ moat: MOAT })), { team: 6, idea: 6.3, moat: 9, competition: null, traction: 7.5 });
+  assert.equal(partsOf(all(5), sig({ moat: { usp: 'Clear' } })).moat, 6);   // one of the two checks
+  assert.equal(partsOf(all(5), sig()).moat, 5);                            // neither: a yellow with a tip, never a red-level score
+  assert.equal(partsOf(all(5), null).moat, null);                          // the reading gave no signals at all
+  assert.deepEqual(readParts({ team: 0, idea: 11, competition: 'x' }), { team: null, idea: null, competition: null, traction: null });
 });
 
 test('team: a regular team stops at 9; an edge lets it reach 10', () => {
-  const top = pts({ 'Founders and team': [10, 10] });
-  assert.equal(partsOf(top, sig()).team, 9);
-  assert.equal(partsOf(top, sig({ founder: [{ kind: 'exit', evidence: 'Sold Lunch Co to Big Co in 2021' }] })).team, 10);
+  assert.equal(partsOf(all(10), sig()).team, 9);
+  assert.equal(partsOf(all(10), sig({ founder: [{ kind: 'exit', evidence: 'Sold Lunch Co to Big Co in 2021' }] })).team, 10);
 });
 
 test('signals count only with evidence, and a top university only when it is on the list', () => {
@@ -40,15 +39,15 @@ test('signals count only with evidence, and a top university only when it is on 
 
 test('the cap: 1 red 7.5, 2 reds 6.5, 3 or 4 reds 5.5, 5 or more 4.5; a ceiling, not a squeeze', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map(capFor), [10, 7.5, 6.5, 5.5, 5.5, 4.5, 4.5]);
-  const high = pts({ 'Founders and team': [9], Problem: [9], Market: [9], Competition: [9], Traction: [9], 'Go-to-market': [9] }), s = sig({ moat: { usp: 'x', kinds: ['own data'], evidence: 'y' } });
-  assert.equal(score5(high, 0, 'Seed', s).deck, 9); assert.equal(score5(high, 1, 'Seed', s).deck, 7.5); assert.equal(score5(high, 3, 'Seed', s).deck, 5.5);
-  assert.equal(score5(pts(MID), 1, 'Seed', sig()).deck, 5.2);   // under the cap the score is the plain average: (6x1.5 + 6 + 3x2 + 6 + 6x2) / 7.5
+  const s = sig({ moat: MOAT });
+  assert.equal(score5(all(9), 0, 'Seed', s).deck, 9); assert.equal(score5(all(9), 1, 'Seed', s).deck, 7.5); assert.equal(score5(all(9), 3, 'Seed', s).deck, 5.5);
+  assert.equal(score5(all(6), 1, 'Seed', sig()).deck, 5.7);   // under the cap the score is the weighted average: (6x1.5 + 6 + 5x2 + 6 + 6x2) / 7.5
+  assert.equal(score5({ team: 8, idea: 6, competition: 5, traction: 4 }, 0, 'Pre-seed', sig()).deck, 6);   // pre-seed: (8x2 + 6 + 5 + 5 + 4) / 6
 });
 
 test('super-green flags cancel red flags before the cap; the red flags are still counted as shown', () => {
-  const exit = sig({ founder: [{ kind: 'exit', evidence: 'Sold Lunch Co' }], moat: { usp: 'x', kinds: ['own data'], evidence: 'y' } });
-  assert.deepEqual(greensOf(exit), [{ flag: 'Founder exit', cancels: 2 }]);
-  const r = score5(pts({ Problem: [9], Market: [9] }), 2, 'Seed', sig({ founder: [{ kind: 'niche', evidence: '12 years running kitchens' }, { kind: 'repeat_raise', evidence: 'Raised $3M for Lunch Co' }], moat: { usp: 'x', kinds: ['own data'], evidence: 'y' } }));
+  assert.deepEqual(greensOf(sig({ founder: [{ kind: 'exit', evidence: 'Sold Lunch Co' }] })), [{ flag: 'Founder exit', cancels: 2 }]);
+  const r = score5(all(9), 2, 'Seed', sig({ founder: [{ kind: 'niche', evidence: '12 years running kitchens' }, { kind: 'repeat_raise', evidence: 'Raised $3M for Lunch Co' }], moat: MOAT }));
   assert.equal(r.reds, 2); assert.equal(r.reds_cancelled, 2); assert.equal(r.reds_left, 0); assert.equal(r.cap, null); assert.equal(r.deck, 9); assert.equal(r.verdict, 'Ready to send.');
 });
 
@@ -58,14 +57,25 @@ test('floors lift the score after the cap: 9.5 founders and traction together, 9
   assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '175,000 registered creatives', registered_users: 175000 } })), 9);
   assert.equal(floorFor(sig({ founder: f })), 8.5); assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '2,000 users' } })), 0);
   assert.equal(floorFor(sig({ founder: [{ kind: 'niche', evidence: '10 years in the field' }] })), 0);   // niche experience cancels a red; it is not a floor
-  const r = score5(pts(MID), 6, 'Seed', sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } }));
-  assert.equal(r.deck, 9.5); assert.equal(r.reds_left, 3); assert.equal(r.verdict, 'Fix 3 things first.'); assert.equal(r.ready, false);   // the red flags left still block "Ready"
+  const r = score5(all(6), 9, 'Seed', sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } }));
+  assert.equal(r.deck, 9.5); assert.equal(r.reds_left, 6); assert.equal(r.verdict, 'Fix 6 things first.'); assert.equal(r.ready, false);   // the red flags left still block "Ready"
+});
+
+test('research is part of the score: the founder lookup and the traction check add signals, each with its page', () => {
+  const research = { founders_before: [{ founder: 'Ann Lee', company: 'Lunch Co', outcome: 'Acquired', what: 'Bought by Big Co in 2021.', src: 'https://news.example/lunch' }, { founder: 'Bo Chen', company: 'Old Co', outcome: 'Shut down', what: 'Closed in 2019.', src: 'https://news.example/old' }],
+    founder_facts: [{ founder: 'Bo Chen', kind: 'top_university', what: 'PhD at ETH Zurich', src: 'https://uni.example/bo' }, { founder: 'Bo Chen', kind: 'top_university', what: 'Studied at Alpha University', src: 'https://x.example' }, { founder: 'Ann Lee', kind: 'top_company', what: 'No page', src: '' }],
+    traction_found: { registered_users: 250000, what: '250,000 sign-ups', src: 'https://news.example/users' } };
+  const m = mergeSignals(sig({ traction: { level: 'strong', evidence: '40,000 users on slide 5' } }), research);
+  assert.deepEqual(m.founder.map((f) => f.kind), ['exit', 'top_university']); assert.equal(m.traction.users, 250000);
+  assert.equal(floorFor(m), 9.5);
+  assert.equal(mergeSignals(sig(), { traction_found: { registered_users: 250000, what: 'x', src: '' } }).traction.users, null);   // no page: it does not count
+  assert.deepEqual(mergeSignals(null, {}).founder, []);
 });
 
 test('verdict bands: Ready 7.0 or more with no red flag left; Almost ready 5.0 to 6.9; Not ready yet below 5.0', () => {
-  const at = (n) => score5(pts({ Problem: [n], Market: [n], 'Founders and team': [n], Competition: [n], Traction: [n], 'Go-to-market': [n] }), 0, 'Pre-seed', null);
+  const at = (n) => score5(all(n), 0, 'Pre-seed', null);
   assert.equal(at(7).verdict, 'Ready to send.'); assert.equal(at(6.9).verdict, 'Almost ready.'); assert.equal(at(5).verdict, 'Almost ready.'); assert.equal(at(4.9).verdict, 'Not ready yet.');
-  assert.equal(score5([], 0, 'Seed', null).deck, null);
+  assert.equal(score5({}, 0, 'Seed', null).deck, null);
 });
 
 test('the reading under the new rules: a missing thing and a long deck are never red', () => {
@@ -77,7 +87,7 @@ test('assemble: old scoring unless asked; with the five-part rules the report sa
   const model = { company: { name: 'Acme', stage: 'Seed', sector: 'Fintech', ask_usd: 2e6 },
     flags: [{ n: 89, level: 'red', what: 'No market size given', where: 'Not in the deck' }, { n: 107, level: 'red', what: 'Two revenue figures disagree', where: 'Slide 7' }],
     strengths: [{ n: 60, what: 'Clear problem', where: 'Slide 2' }],
-    signals: { founder: [{ kind: 'top_company', evidence: 'Six years at Google' }], traction: { level: 'none' }, moat: { usp: 'Half the price of the incumbent', kinds: [], evidence: '' }, biggest_fix: 'Make the two revenue figures agree' } };
+    signals: { founder: [{ kind: 'top_company', evidence: 'Six years at Google' }], traction: { level: 'none' }, moat: { usp: 'Half the price of the incumbent', kinds: [], evidence: '' }, parts: { team: 8, idea: 6, competition: 5, traction: 4 }, biggest_fix: 'Make the two revenue figures agree' } };
   const old = assemble(model, null);
   assert.equal(old.scores.rules, undefined); assert.equal(old.reds.length, 2); assert.equal(old.signals, undefined); assert.ok(old.scores.deck <= 7);
   const r = assemble(model, null, { rules: 5 });
@@ -85,6 +95,11 @@ test('assemble: old scoring unless asked; with the five-part rules the report sa
   assert.deepEqual(Object.keys(r.scores.areas), ['team', 'idea', 'moat', 'competition', 'traction']); assert.deepEqual(r.scores.weights, weightsFor('Seed'));
   assert.equal(r.scores.reds_cancelled, 1); assert.equal(r.scores.reds_left, 0); assert.equal(r.scores.floor, 8.5); assert.ok(r.scores.deck >= 8.5);
   assert.deepEqual(r.summary_parts, { case: 'founder', niche: false, fix: 'Make the two revenue figures agree' });
+  assert.deepEqual(r.scores.read, { team: 8, idea: 6, competition: 5, traction: 4 }); assert.equal(r.scores.base, 5.7); assert.equal(r.scores.researched, false);   // (8x1.5 + 6 + 6x2 + 5 + 4x2) / 7.5 = 5.73
+  // the research finishes the score: a page shows 250,000 registered users and strong traction was already in the deck? no: only users, so the 9.0 floor
+  const fin = rescore({ ...r, research: { traction_found: { registered_users: 250000, what: '250,000 sign-ups', src: 'https://news.example/users' } } });
+  assert.equal(fin.scores.researched, true); assert.equal(fin.scores.floor, 9); assert.equal(fin.scores.deck, 9); assert.equal(fin.verdict, 'Ready to send.');
+  assert.equal(rescore(old), old);   // a report on the old scoring is never touched
   assert.equal(redsLeft(r), 0); assert.equal(redsLeft(old), 2); assert.equal(barOf(r.scores), 7); assert.equal(barOf(old.scores), 8); assert.equal(readyOf(r.scores), true);
 });
 
