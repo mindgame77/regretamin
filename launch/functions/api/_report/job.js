@@ -119,7 +119,8 @@ export const SCORE_NOTE = ` Also add "founder_facts", 6 rows at most, only what 
   + ` "founder" (the name); "kind" (exactly one of: "top_university" for a degree, with the university named exactly; "top_company" for a job at a company every investor knows, for example Google, with the company named;`
   + ` "known_product" for a senior role building a product people know, with the product named; "niche" for many years of specific experience in this exact field);`
   + ` "what" (one sentence, 20 words or fewer, only what the page reports); "source" (the address of that page, copied exactly from your search results). Leave a row out when you are not sure it is the same person.`
-  + ` And add "traction_found": {"registered_users": the number of registered or signed-up users a page reports for this company (never visitors or page views), or null; "what": one sentence; "source": the page}, or null when no page reports it.`;
+  + ` And add "traction_found": {"registered_users": the number of registered or signed-up users a page reports for this company (never visitors or page views), or null; "what": one sentence; "source": the page}, or null when no page reports it.`
+  + ` And add "industry_booming": {"yes": true only when recent pages from your search results show that THIS exact field (not a vague wider trend) is booming right now, for example a clear jump in funding or demand this year; "what": one sentence with the figure the page gives; "source": that page}. When the evidence is thin, set "yes" to false.`;
 export function founderFacts(answer, seen, check) {
   const rows = answer && Array.isArray(answer.founder_facts) ? answer.founder_facts : [];
   const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -130,7 +131,10 @@ export function founderFacts(answer, seen, check) {
   }).filter(Boolean).slice(0, 6);
   const t = answer && answer.traction_found && typeof answer.traction_found === 'object' ? answer.traction_found : null;
   const users = t && Number(t.registered_users) > 0 ? Math.round(Number(t.registered_users)) : null, tsrc = t && users ? check(t.source, cut(t.what, 60) || 'traction', seen) : '';
-  return { facts, traction: users && tsrc ? { registered_users: users, what: cut(t.what, 200), src: tsrc } : null };
+  // "Booming industry right now": only with a sentence and a page the search returned (docs/deck-research/03_scoring.md: thin evidence, not granted)
+  const bo = answer && answer.industry_booming && typeof answer.industry_booming === 'object' ? answer.industry_booming : null;
+  const bwhat = bo && bo.yes === true ? cut(bo.what, 200) : '', bsrc = bwhat ? check(bo.source, 'industry', seen) : '';
+  return { facts, traction: users && tsrc ? { registered_users: users, what: cut(t.what, 200), src: tsrc } : null, booming: bwhat && bsrc ? { what: bwhat, src: bsrc } : null };
 }
 // What survives: a named founder and company, one of the fixed outcomes, a sentence, and a source the search really returned.
 // `check` is research.js checkSource(src, name, seen).

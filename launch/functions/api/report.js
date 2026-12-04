@@ -209,7 +209,7 @@ export async function onRequestPost(ctx) {
     }
     research = limitResearch(research);   // the report's fixed sizes: at most 5 competitors, at most 3 who tried, three statuses
     research.founders_before = work.founders || [];   // what the founders built before, found on the web (job.js foundersBefore)
-    if (work.facts) { research.founder_facts = work.facts.facts; research.traction_found = work.facts.traction; }   // the five-part rules: what lifts a score
+    if (work.facts) { research.founder_facts = work.facts.facts; research.traction_found = work.facts.traction; research.industry_booming = work.facts.booming || null; }   // the five-part rules: what lifts a score
     if (draft) research.finished_later = true;
     const finished = new Date().toISOString();
     const done = rescore({ ...base, research, job: { ...progress('done'), v: 1, kind: 'full', price: PRICE, finished_at: finished } });   // the five-part rules: the score is finished with the research

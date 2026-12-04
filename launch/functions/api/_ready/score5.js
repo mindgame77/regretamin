@@ -62,7 +62,8 @@ export function signalsOf(raw) {
 // The founder lookup and the traction check, each row with a page the search really returned (job.js checks the pages):
 //   founders_before: a company a founder built that was acquired or went public is an exit; one that raised money is a repeat raise;
 //   founder_facts:   a top university (must be on the list), a top company, a senior role on a known product, deep niche experience;
-//   traction_found:  registered users a page reports.
+//   traction_found:  registered users a page reports;
+//   industry_booming: this exact field is booming right now, with the page that shows it (cancels one red flag; the summary's niche line).
 // Research only adds: it never removes what the deck showed.
 export function mergeSignals(sig, research) {
   const base = sig || signalsOf({}), rs = research && typeof research === 'object' ? research : {};
@@ -76,7 +77,8 @@ export function mergeSignals(sig, research) {
   for (const f of Array.isArray(rs.founder_facts) ? rs.founder_facts : []) if (f && f.src) add(String(f.kind || '').toLowerCase(), `${f.founder}: ${f.what}`);
   const tf = rs.traction_found && rs.traction_found.src ? rs.traction_found : null, users = tf && Number(tf.registered_users) > 0 ? Math.round(Number(tf.registered_users)) : null;
   const traction = { ...base.traction, users: Math.max(base.traction.users || 0, users || 0) || null };
-  return { ...base, founder, traction };
+  const boom = rs.industry_booming && rs.industry_booming.src && rs.industry_booming.what ? clip(rs.industry_booming.what, 160) : '';   // granted by the research only, with its page
+  return { ...base, founder, traction, booming: base.booming || boom };
 }
 
 // ---- super-green flags and how many red flags each cancels (03_scoring.md, the table) -----------------------------------------
