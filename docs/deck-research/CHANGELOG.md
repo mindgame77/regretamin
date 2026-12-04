@@ -1,0 +1,22 @@
+# Changelog: deck research rules
+
+One entry per change. Date and time are America/Los_Angeles (PT). Each entry states what changed, Alex's reason when he decided it, and why it is better for founders.
+
+## 2026-12-04
+
+**8:21 AM PT — Competitive advantage is scored on two checks (USP and moat).** Approved, not yet in code. The part looks only at: (1) whether the deck can say in one sentence why buyers pick them over alternatives, and (2) what stops others copying (tech/IP/patents, network effects, own data, switching costs, exclusive contracts or partners, brand/community, regulation or licences). An unclear USP and no moat is a yellow with a suggestion, not a red, unless it is a must-have. *Alex's reason:* this is a very important part of the deck, and missing it should be a prompt to tighten the story, not an automatic deal-breaker. *Why it is better:* a founder gets a clear, fair test ("can you say why they pick you, and what stops a copy?") and a useful suggestion instead of a red flag that buries the rest of a good deck.
+
+**8:20 AM PT — Valuation check, information only, not part of the score.** Approved, not yet in code. Compare the asked valuation or, if none is stated, the raise, with similar startups (same stage, sector, region, recent rounds). Say "more expensive than usual", "in range", or "cheap". Stay silent when there are not enough sourced comparables. *Alex's reason:* founders should know where they sit on price, but that fact should not move the deck score. *Why it is better:* useful context for the raise conversation, without punishing a high ask twice (once in the score and again in the advice).
+
+**8:20 AM PT — Booming industry is a super-green flag and cancels 1 red.** Approved, not yet in code. Granted only when research finds sourced, recent evidence that this field, not a vague wider trend, is booming right now. *Alex's reason:* a startup in a field that is booming now has a real timing advantage, and that should take some weight off other problems. *Why it is better:* the score can recognise genuine tailwinds, while cancelled reds are still shown so the founder still fixes them.
+
+**8:20 AM PT — Document layout approved, and the target scoring rules written down.** This folder is created as the shared rulebook (one topic per file, each rule in exactly one file). [03_scoring.md](03_scoring.md) records Alex's approved scoring decisions of 4 Dec 2026 as the target, clearly marked against current code, and keeps the three open questions listed as open: whether super greens cancel the conflicting-numbers red (recommend no); the traction bar for "strong traction now" (recommend a fixed bar per stage); and seed weights (recommend traction weight 2). *Alex's reason:* everyone who researches a deck should follow the same rules, in plain language, and the new scoring should be agreed in writing before any code changes. *Why it is better:* founders get consistent, reviewable feedback, and no scoring change goes live by accident.
+
+The approved scoring decisions themselves (also 4 Dec 2026, PT), now in [03_scoring.md](03_scoring.md):
+
+- Score seven parts: Team, Problem & idea, Market, Competition & risks, Competitive advantage, Traction, How you will grow. Team weight 2, every other part weight 1 at pre-seed.
+- "Not in the deck" is yellow unless it is a must-have for that stage. Conflicting numbers are always red. A "we win every column" comparison grid is yellow, not red.
+- Super-green flags cancel reds before the cap. The cap is 7.5 / 6.5 / 5.5 / 4.5 for 1 / 2 / 3–4 / 5+ remaining reds. Final score is the lower of the weighted average and the cap. "Ready to send" still needs 8.0 and no reds. Cancelled reds are still shown.
+- Super greens already on the list: founder exit (cancels 2), strong traction now (2), top university or top company (1), repeat founder with a past raise (1), deep niche experience (1), related angels in the round (1), plus booming industry (1), added above.
+
+*Alex's reason:* today's one overall score is too harsh because missing slides and wording issues count like deal-breakers, and strengths cannot lift a deck out from under a low ceiling. *Why it is better:* a founder can see which parts are actually weak, red flags are reserved for real problems, and genuine strengths (an exit, real traction, a booming field) are allowed to take some weight off the cap without hiding what still needs fixing.

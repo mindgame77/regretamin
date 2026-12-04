@@ -1,0 +1,85 @@
+# 04. Feedback the founder sees
+
+This file is the wording and the limits of what is said to the founder. It does not decide the numeric score (see [03_scoring.md](03_scoring.md)) and it does not decide which firms are picked (see [05_investor_list.md](05_investor_list.md)).
+
+## Flags, strengths, and suggestions
+
+The per-flag fields (`what`, `where`, `why`, `fix`, `fix_by`) are written in the deck reading, under the rules in [01_deck_reading.md](01_deck_reading.md). If the reading leaves a field empty, the checklist row's red, yellow, or fix text is used as a fallback. Lengths are clipped: what 110 characters, where 24, why 150, fix 170.
+
+Under the approved scoring (not yet in code): a cancelled red is still shown as something to fix. A comparison grid that marks the startup best at everything is yellow, with the note "nothing is specific; name the one real edge". An unclear USP and no moat is a yellow with a suggestion, not a red, unless it is a must-have (see [03_scoring.md](03_scoring.md)).
+
+## The verdict and the next step (current code)
+
+The verdict line comes from the score rules in [03_scoring.md](03_scoring.md).
+
+The next-step line is exactly one of:
+
+- "Next step: pitch now. Start with the first firm below." — the deck is ready (score 8 or more, or no score yet), the ask is in range or was not checked, and the stage reading matches.
+- "Next step: fix these first. Then pitch the firms below." — not ready, or the ask is high or low, or the stage reading differs from what the deck claims.
+- "Polish the yellow items to reach 8. Then pitch." — no red flags, but the score is under 8.
+- "Next step: a VC is not your next step yet. Build the product or win first users, then come back." — investors will read the deck as Idea (see [01_deck_reading.md](01_deck_reading.md)).
+
+A deck scoring under 8 is never told to "go now". The firm-advice line below uses "Fix your red flags first, then go." in that case.
+
+## One line of advice per firm, and marks beside its name (current code)
+
+From the firm's own numbers only, at most two sentences, and at most three short marks.
+
+Marks, in this order, at most three:
+
+- "Your field is its main field" — 40% or more of its last-two-years deals are in the founder's sectors.
+- "Almost only first cheques" — 70% or more of those deals are at the exact stage being raised.
+- "Investing fast right now" — 5 or more deals in the last 90 days.
+
+Advice, at most two of these, in this order:
+
+- If 70% or more of deals are at this stage: "Almost only first cheques. Keep the ask at {stage} size."
+- If 40% or more of deals are in the sector: "{sector} is its main field. Skip the basics and go deep."
+- If 5 or more deals in 90 days: "It is investing fast right now." Then "Go now." if the deck is ready, otherwise "Fix your red flags first, then go."
+- If none of those fired: "It backed {N} {stage} startup(s) in your field in the last 2 years. Tell them why yours should be the next one." (Older reports, made before the 2-year figures existed, say "in the last 12 months".)
+
+## Reasons shown under each firm (current code)
+
+Plain-word reasons, from the firm's numbers and signals only. Signal words used: "On our Top 100 list", "Often leads rounds", "Investing faster this year", "Top firms follow it into deals", "Focused on one sector", "Raised a new fund in the last 12 months". A stage line states how many of its last-two-years deals were at this exact stage. A country line is shown when it helps (not when both the founder and the firm are in the US).
+
+## The ask check (current code)
+
+The deck's ask is compared with the usual round (25th to 75th percentile, last 3 years) of the firms that fit, when the database holds at least 8 such rounds from at least 3 fitting firms, and the deck names an amount. Otherwise the check is silent.
+
+- If the ask is below that range: "You're asking {amount}. Firms that invest in companies like yours usually do rounds of {low} to {high}. Your ask is too low for them."
+- If the ask is above that range: the same opening, then "Your ask is too high for them."
+- If it sits in the range: no warning text.
+
+This check can change the next-step line (see above). It is not the same as the approved valuation comparison in [02_research.md](02_research.md), which is information only and is not part of the score.
+
+## The headline phrase for the score (current code)
+
+The wording is copied from the founder's document and is not edited here. Ranges: "6" covers 6.0 to 6.9, the "9" range also covers exactly 10, and exactly 6.9 has its own phrase. A report gets one phrase of its range at random and keeps it. A picture belongs to its phrase.
+
+| Score | Phrases |
+|---|---|
+| 0 | Is this the right file? |
+| 1 | Your mum would invest. |
+| 2 | A lot of red. It's a start. / There's a deck in here somewhere. |
+| 3 | Not yet. You're close. / Good bones, bad pitch. |
+| 4 | Almost decent. / Halfway there. The harder half. |
+| 5 | Middling. Investors hate middling. / Meeting-worthy, if the investor is in a good mood. |
+| 6 | Not bad. / Decent. Don't get comfortable. / Pitch to your warm intros. |
+| 6.9 exactly | 66, 67, 68, 69 :) |
+| 7 | Pretty good. Annoyingly close to great. / Investors will lean in a little. |
+| 8 | This one gets replies. / Few decks look like this. |
+| 9 (and 10) | WOW! / Go raise! / You can pitch to anyone. |
+
+## "You have" on the firm cards (current code)
+
+A small model call (Claude `claude-sonnet-5-5`, or `READY_MATCH_MODEL`, no tools, 25 seconds, 1,500 tokens) compares what each picked firm says it wants with the deck record. It may return a short "have" line and a quote of at most 25 words, copied character for character from the record. A line is kept only when that quote really appears in the record (after light punctuation is ignored) and the quote is at least 8 characters. Most statements will have no match; that is fine. If the call fails, the cards show "They want" alone, and the failure is recorded.
+
+At most 4 "wants" lines are shown per firm.
+
+## Research blocks: one thing to do next (current code)
+
+Each research block ends with one thing to do next. The report shows at most 5 competitors and at most 3 companies that tried the idea before. "Your move" on a competitor is built only on the founder's own facts, never on a claim that the competitor lacks something.
+
+Tips under a firm can include what it says it wants (`v2_ready_firm_tips`) and signals (`v2_firm_signals_for`). If the founder is asking a high amount, a peers block can show what founders who raised at least that much had (university, past employer, a company built before), but only when we know the founders of five or more such rounds. The report may then mark, from what was actually found, whether this deck's founders have those things. It never guesses, and it never says "they lack it" when it is simply unknown.
+
+What the report page treats as exceptional (current code): 2 or 4 cards, at most 4; a top university counts only from a fixed list of 25 (the 25 universities in our data with the most funded startups), not from the reading's opinion. This display rule does not change the numeric score.

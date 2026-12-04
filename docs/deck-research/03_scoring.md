@@ -1,0 +1,153 @@
+# 03. How the deck is scored
+
+This file is the only home of the scoring rules. Feedback wording is in [04_feedback.md](04_feedback.md). Investor picking is in [05_investor_list.md](05_investor_list.md).
+
+There are two layers, kept apart on purpose:
+
+- **Current code** — what the live report computes today. Do not change it until Alex says to build the new rules.
+- **Approved, not yet in code** — Alex's decisions of 4 Dec 2026. These are the target rules. The report page design does not change, and there are no per-part cards on the page.
+
+Open questions that Alex has not decided are listed at the end, and only there.
+
+---
+
+## Current code
+
+The model only raises flags and strengths. Everything below is plain arithmetic, so the same answers always give the same score.
+
+### Areas and weights
+
+Each checklist area has a weight from 1 to 10, for pre-seed then for seed. Team counts most at pre-seed; traction counts as much at seed.
+
+| Area | Pre-seed | Seed |
+|---|---|---|
+| Founders and team | 10 | 8 |
+| Problem | 8 | 7 |
+| Market | 8 | 8 |
+| Solution and product | 7 | 7 |
+| Traction | 6 | 10 |
+| Deck itself | 7 | 7 |
+| The round | 8 | 8 |
+| Competition | 7 | 7 |
+| Go-to-market | 5 | 7 |
+| Business model | 4 | 7 |
+| Why now | 6 | 6 |
+| Technology | 5 | 5 |
+| Company basics | 5 | 6 |
+| Cap table and investors | 5 | 6 |
+| Location and US presence | 5 | 5 |
+| Risks and honesty | 6 | 6 |
+| Virality and audience | 4 | 4 |
+
+"Investor fit" is not scored from the deck.
+
+### Point scores
+
+Importance of one raised flag, 1 to 10: red is 7 to 10, yellow is 3 to 6. The area weight is the base; "Is there one clear ask?" (row 4) adds 2; these critical rows add 1: 14 (claims you cannot back up), 15 (customer logos used honestly), 89 (how big is the market), 107 (who are your competitors), 170 (how much are you raising), 171 (what the money buys).
+
+The score shown beside each point, 1 to 10, is the importance turned round: a red flag scores 1 to 4, an improvement (yellow) 4 to 7, a strength 8 or 9 (9 if the area weight is 8 or more, otherwise 8), the one exceptional thing 10, and each special thing 12 (the two overall scores still stop at 10). At most 10 red flags, 10 yellows, and 10 strengths are kept.
+
+### The overall deck score today
+
+The average is the weight of every judged point (flags, strengths, the exceptional thing, special things) by its area at this stage. No points about the founders means no founders score.
+
+Red flags then put a ceiling on the deck score, so strengths cannot cancel deal-breakers:
+
+| Red flags at least | Highest deck score |
+|---|---|
+| 7 | 3 |
+| 5 | 4 |
+| 3 | 5 |
+| 1 | 7 |
+| none | no ceiling |
+
+With no red flags, the score is that average, to one decimal. With red flags, the score is forced into a one-point band under the ceiling: `(ceiling - 1) + average / 10`. With any red flag it stays at 7.0 or less.
+
+**Ready to send** needs a deck score of 8 or more, and no red flags. The verdict line is: "Fix N thing(s) first." if there are red flags; "Almost ready." if there are no red flags but the score is under 8; otherwise "Ready to send."
+
+The next-step line (the wording is in [04_feedback.md](04_feedback.md)) uses this ready bar, the stage reading in [01_deck_reading.md](01_deck_reading.md), and the ask check in [04_feedback.md](04_feedback.md). A deck under 8 is not told to "go now".
+
+---
+
+## Approved, not yet in code
+
+Background scoring only. The report page design does not change, and there are no per-part cards.
+
+### Parts scored (each 1 to 10)
+
+These seven parts, and only these, make the overall score:
+
+- Team
+- Problem & idea
+- Market
+- Competition & risks
+- Competitive advantage (very important as a check; its weight is in the list below)
+- Traction
+- How you will grow
+
+Flags about the deck itself, the raise, or the product can still appear as feedback (see [04_feedback.md](04_feedback.md)). They are not scored as their own parts under these rules. Product evidence may still inform Competitive advantage and Traction. The valuation comparison is information only (below).
+
+### Weights
+
+Team has weight 2. Every other part has weight 1. That is the approved rule for pre-seed, where team matters most. At seed, traction matters most; the seed weights are still open (see Open questions).
+
+### Red vs yellow
+
+- **"Not in the deck" is yellow**, unless it is a must-have for that stage. The exact must-have list per stage is not written yet. Until it is, do not treat a missing slide as red except where a rule below says otherwise. The current-code critical rows (4, 14, 15, 89, 107, 170, 171) are what the live report uses today; they are not automatically the approved must-have list.
+- **Conflicting numbers** (for example $1M revenue but 500 users × $1,000) are **always red**, in any part, at any stage.
+- **A comparison grid** that marks the startup better at everything is **yellow, not red**. The note to the founder is: "nothing is specific; name the one real edge".
+
+### Competitive advantage (two checks)
+
+This part is scored on two checks only. How to gather the evidence is in [01_deck_reading.md](01_deck_reading.md) (from the deck) and [02_research.md](02_research.md) (checking a public claim).
+
+1. **USP clear.** Can the deck say, in one sentence, why buyers pick them over the alternatives?
+2. **Moat.** What stops others copying? Count only a real moat the deck shows, of these kinds: technology, IP or patents; network effects; own data; switching costs; exclusive contracts or partners; brand or community; regulation or licences.
+
+If both checks are met, the part scores high. If only one is met, the part scores in the middle. If the USP is unclear and there is no moat, that is a **yellow with a suggestion, not a red**, unless it is a must-have. The suggestion tells the founder to write the one-sentence reason buyers pick them, and to name the thing that stops others copying, if they have one.
+
+Exact point numbers (1 to 10) for this part are not specified beyond that rule.
+
+### The formula
+
+1. Base score = sum(part score × weight) / sum(weights).
+2. Super-green flags cancel reds **before** the cap is applied.
+3. The reds that remain set a cap: 1 red → 7.5, 2 → 6.5, 3 to 4 → 5.5, 5 or more → 4.5 (proposed levels, approved as the working cap).
+4. Final score = the lower of the base score and the cap.
+5. "Ready to send" still needs 8.0 and no reds.
+
+Cancelled reds are still shown as things to fix. They just do not count toward the cap.
+
+The cap is a ceiling only: the score is never above it. The average is not squeezed into a one-point band under it (that squeeze is current-code behaviour only).
+
+### Super-green flags (the list can grow)
+
+Each flag is granted only when the evidence is real (from the deck, the founder lookup, or a sourced research page). A cancelled red is still shown.
+
+| Flag | Reds it cancels |
+|---|---|
+| Founder exit | 2 |
+| Strong traction now (sales, sign-ups, waitlist) | 2 |
+| Top university / top company | 1 |
+| Repeat founder with a past raise | 1 |
+| Deep niche experience | 1 |
+| Related angel investors in the round | 1 |
+| Booming industry right now | 1 |
+
+**Booming industry right now** is granted only when research finds sourced, recent evidence that this field — not a vague wider trend — is booming (how to judge that is in [02_research.md](02_research.md)). If the evidence is thin, do not grant it.
+
+The exact bar for "strong traction now" is still open.
+
+### Valuation check: not part of the score
+
+Comparing the asked valuation or raise with similar startups (same stage, sector, region, recent rounds) is **information only**. It may say "more expensive than usual", "in range", or "cheap". It does not change the base score, the cap, or "Ready to send". How to find comparables and how to apply those three labels is in [02_research.md](02_research.md).
+
+---
+
+## Open questions
+
+These are not decided. Recommendations are noted, not approved.
+
+1. **Do super-green flags cancel the conflicting-numbers red?** Recommendation: **no**. Conflicting numbers are a trust problem. A founder exit or a booming market does not make the figures add up. The red should stay, count toward the cap, and still be shown.
+2. **Traction threshold for "strong traction now".** A fixed bar per stage (recommended, for example pre-seed $10K monthly revenue, or 1,000 sign-ups, or 5,000 waitlist), or judged case by case in research. A fixed bar is easier to apply the same way every time.
+3. **Seed weights.** Should traction have weight 2 at seed (mirroring team at pre-seed), with every other part at 1? That is the recommendation, not a decision.
