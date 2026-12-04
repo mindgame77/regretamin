@@ -75,7 +75,19 @@ export function slidePics(html) {
     if (!by.has(n)) by.set(n, { key: m[1], name: m[3], n, at: {} });
     by.get(n).at[m[5]] = by.get(n).at[m[5]] || m[0];              // the address exactly as the page wrote it, by size
   }
-  return [...by.values()].sort((a, b) => a.n - b.n);
+  const found = [...by.values()].sort((a, b) => a.n - b.n);
+  // SlideShare also publishes the deck as a small data block: the picture host, the folder, the title, the sizes and the slide count.
+  // It names every slide even when the page's own markup shows only the first few, so it wins when it lists more.
+  const t = String(html || '');
+  const d = t.match(/"slides":\{"host":"https:\/\/image\.slidesharecdn\.com","title":"([^"\\]{1,200})","imageLocation":"([A-Za-z0-9_-]{3,120})","imageSizes":\[([^\]]{0,400})\]/);
+  const total = Number((t.match(/"totalSlides":(\d{1,4})/) || [])[1]);
+  if (d && total >= 1 && total <= 500 && total > found.length) {
+    const at = {};
+    for (const m2 of d[3].matchAll(/\{"quality":(\d{1,3}),"width":(\d{2,5})\}/g)) at[m2[2]] = m2[1];
+    return Array.from({ length: total }, (_, i) => ({ key: d[2], name: d[1], n: i + 1,
+      at: Object.fromEntries(Object.entries(at).map(([w, q]) => [w, `https://${PIC_HOST}/${d[2]}/${q}/${d[1]}-${i + 1}-${w}.jpg`])) }));
+  }
+  return found;
 }
 // The address of one slide at a size: the one the page wrote when it lists that size, else built the way SlideShare names them
 // (2048 wide under /75/, the smaller ones under /85/).
@@ -134,14 +146,15 @@ export async function fetchSlideshare(u, doFetch = fetch, stop = AbortSignal.tim
       if (!next || !isSlideshare(next) || hop === MAX_HOPS) return { error: 'bad_link' };
       u = next; continue;
     }
-    if (!res.ok) return { error: 'unreachable' };
+    if (!res.ok) return { error: 'unreachable', why: `page_${res.status}` };
     const got = await readLimited(res, PAGE_BYTES);
-    if (got.error) return { error: 'not_pdf' };
+    if (got.error) return { error: 'not_pdf', why: 'page_too_long' };
     page = new TextDecoder().decode(got.bytes); break;
   }
   const list = slidePics(page);
-  if (!list.length) return { error: 'not_pdf' };
-  if (list.length > SLIDES_MAX) return { error: 'too_large' };
+  // why: how long the page was and whether it looked like a deck page or a robot check; never its content
+  if (!list.length) return { error: 'not_pdf', why: `no_slides_${page == null ? 'nopage' : page.length}_${/Just a moment|cf-chall|captcha/i.test(page || '') ? 'check' : /slidesharecdn/.test(page || '') ? 'cdn' : 'plain'}` };
+  if (list.length > SLIDES_MAX) return { error: 'too_large', why: `slides_${list.length}` };
   const one = async (p, size) => {
     const res = await get(picUrl(p, size), 'image/jpeg');
     if (!res.ok) return null;
@@ -150,11 +163,11 @@ export async function fetchSlideshare(u, doFetch = fetch, stop = AbortSignal.tim
   };
   let size = 0, first = null;
   for (const s of [2048, 638, 320]) { first = await one(list[0], s); if (first) { size = s; break; } }
-  if (!first) return { error: 'unreachable' };
+  if (!first) return { error: 'unreachable', why: 'first_picture' };
   const pics = [first]; let bytes = first.bytes.length;
   for (let i = 1; i < list.length; i += 6) {                     // six at a time
     const got = await Promise.all(list.slice(i, i + 6).map((p) => one(p, size)));
-    for (const g of got) { if (!g) return { error: 'unreachable' }; bytes += g.bytes.length; if (bytes > MAX_BYTES - 65536) return { error: 'too_large' }; pics.push(g); }
+    for (const g of got) { if (!g) return { error: 'unreachable', why: 'a_picture' }; bytes += g.bytes.length; if (bytes > MAX_BYTES - 65536) return { error: 'too_large' }; pics.push(g); }
   }
   const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || 'deck').replace(/[^A-Za-z0-9._ -]+/g, '-').slice(-100) || 'deck';
   return { bytes: pdfOfJpegs(pics), name: `${last}.pdf`, slides: pics.length };

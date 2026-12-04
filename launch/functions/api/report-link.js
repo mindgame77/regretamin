@@ -26,7 +26,7 @@ export async function onRequestPost(ctx) {
   if (!mayUse(sw, user)) return json({ error: 'not_found' }, 404);
 
   const got = await fetchPdf(url);
-  if (got.error) return json({ error: got.error }, ERRORS[got.error] || 400);
+  if (got.error) return json({ error: got.error, ...(got.why ? { why: String(got.why).slice(0, 60) } : {}) }, ERRORS[got.error] || 400);   // why: a short code for us, never page content
   const safe = got.name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80) || 'deck.pdf';
   const path = `${user.id}/link-${Date.now()}-${safe}`;
   const up = await fetch(`${SB}/storage/v1/object/decks/${path}`, { method: 'POST', headers: { ...mine, 'content-type': 'application/pdf', 'x-upsert': 'false' }, body: got.bytes });
