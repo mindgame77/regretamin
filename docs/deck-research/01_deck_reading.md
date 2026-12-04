@@ -46,7 +46,7 @@ For every flag write, about this deck, in plain words:
 
 Every report must say something about the deck as a whole: at least one flag or one strength must carry `where: "Whole deck"`. When the deck is fine as a whole, give that as a strength; never invent a problem.
 
-How "Not in the deck", conflicting numbers, uncheckable claims, and deck length are scored is in [03_scoring.md](03_scoring.md). Record them honestly here; do not change the level to fit a score. **Approved, not yet in code:** too many slides is a yellow with a tip to shorten, never a red, even though checklist rows 1–2 below still show a red for length (that is current code). Uncheckable or unbacked claims are an honesty red.
+How "Not in the deck", conflicting numbers, and deck length are scored is in [03_scoring.md](03_scoring.md). Record them honestly here; do not change the level to fit a score. **Approved, not yet in code:** too many slides is a yellow with a tip to shorten, never a red, even though checklist rows 1–2 below still show a red for length (that is current code). At pre-seed, a missing team slide is a yellow "show your team in the deck"; the Team score still uses research.
 
 ## 4. List what is good, and what is exceptional
 

@@ -106,8 +106,8 @@ At pre-seed, team matters most (weight 2; every other part 1). At seed, investor
 - **"Not in the deck" is yellow**, unless it is a must-have for that stage. The exact must-have list per stage is not written yet. Until it is, do not treat a missing slide as red except where a rule below says otherwise. The current-code critical rows (4, 14, 15, 89, 107, 170, 171) are what the live report uses today; they are not automatically the approved must-have list.
 - **Too many slides is never red**, at any stage. It is a **yellow with a tip to shorten**. Today's code still treats more than 12 slides at pre-seed, or more than 20 at seed, as red (checklist rows 1 and 2 in [01_deck_reading.md](01_deck_reading.md)). Under these approved rules that length red is dropped.
 - **Conflicting numbers** (for example $1M revenue but 500 users × $1,000) are **always red**, in any part, at any stage. Super-green flags **can** cancel this red in the score (it then does not count toward the cap), but the red is still shown as something the founder must fix.
-- **Uncheckable or unbacked claims** (for example a land deal with nothing to check, or "100% sold out" with no tickets-sold figure) are an **honesty red**. This is a separate red from conflicting numbers. **No super-green flag can cancel this red** in the score: it always counts toward the cap, and it is still shown. A dishonest deck cannot buy its way out with hype, traction, a booming industry, or any other super-green.
 - **A comparison grid** that marks the startup better at everything is **yellow, not red**. The note to the founder is: "nothing is specific; name the one real edge".
+- **Missing team slide at pre-seed.** Score the Team part from research: exits and other founder facts still count, and they can still be super-green flags. Also add a yellow: "show your team in the deck".
 
 ### Competitive advantage (two checks)
 
@@ -123,7 +123,7 @@ Exact point numbers (1 to 10) for this part are not specified beyond that rule.
 ### The formula
 
 1. Base score = sum(part score × weight) / sum(weights).
-2. Super-green flags cancel reds **before** the cap is applied, with one exception: an honesty / uncheckable-claims red **cannot** be cancelled. Super-greens can still cancel a conflicting-numbers red (that earlier rule stands).
+2. Super-green flags cancel reds **before** the cap is applied, including a conflicting-numbers red.
 3. The reds that remain set a cap: 1 red → 7.5, 2 → 6.5, 3 to 4 → 5.5, 5 or more → 4.5 (proposed levels, approved as the working cap).
 4. Final score = the lower of the base score and the cap.
 5. "Ready to send" still needs 8.0 and no reds.
@@ -139,7 +139,7 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 | Flag | Reds it cancels |
 |---|---|
 | Founder exit | 2 |
-| Strong traction now (sales, sign-ups, waitlist) | 2 |
+| Strong traction now (sales, sign-ups, waitlist, or a big audience) | 2 |
 | Top university / top company | 1 |
 | Repeat founder with a past raise | 1 |
 | Deep niche experience | 1 |
@@ -148,15 +148,15 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 
 **Booming industry right now** is granted only when research finds sourced, recent evidence that this field — not a vague wider trend — is booming (how to judge that is in [02_research.md](02_research.md)). If the evidence is thin, do not grant it.
 
-**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Vanity numbers never count as strong traction:** impressions, "offers", "expected sell-out", follower counts, and similar figures do not grant this flag (the full list is in [02_research.md](02_research.md)).
+**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Big audience numbers** (for example 300 million impressions, followers, or views) are a green and **can** count as strong traction.
 
 ### Valuation check: not part of the score
 
 Comparing the asked valuation or raise with similar startups (same stage, sector, region, recent rounds) is **information only**. It may say "more expensive than usual", "in range", or "cheap". It does not change the base score, the cap, or "Ready to send". How to find comparables and how to apply those three labels is in [02_research.md](02_research.md).
 
-### Still open (not decided)
+### Proposed, not decided
 
-These came up in the 4 Dec 2026 Pitch Deck Hunt test. They are not approved. Do not treat them as rules.
+These came up in the 4 Dec 2026 Pitch Deck Hunt test. They are **not approved**. Do not treat them as rules.
 
-- How to score a **missing team slide** when research finds a strong team.
+- **Claims and deals.** Letters of intent (LOIs) count as positive evidence. Ambitious future plans and projections are normal in a pitch deck (no flag). A deal stated as already done, with no proof, is a yellow "show proof". It is red only if research shows the claim is false or contradicted.
 - **Later-stage** or **"not a raise"** decks (for example a post-IPO investor presentation with no ask). Scoring stays pre-seed and seed for now. A later-stage path is only proposed.

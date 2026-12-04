@@ -4,16 +4,21 @@ One entry per change. Date and time are America/Los_Angeles (PT). Each entry sta
 
 ## 2026-12-04
 
-**8:40 AM PT — Three scoring rules from the Pitch Deck Hunt test.** Approved, not yet in code.
+**8:43 AM PT — Big audience numbers can count as strong traction.** Approved, not yet in code. Impressions, followers, or views at real scale (for example 300 million impressions) are a green and can grant the strong-traction super-green flag, which can cancel reds in the score. *Why it is better:* real audience reach is a strong signal at early stage.
 
-**Too many slides is never red; it is a yellow with a tip to shorten, at any stage.** Today's code still treats a long deck as a red flag (more than 12 slides at pre-seed, more than 20 at seed). *Why it is better:* famous good decks (Airbnb's 14-slide pre-seed deck) should not start with "fix this first" just for length.
+**8:41 AM PT — The 8:40 draft is superseded.** Approved, not yet in code, except claims and deals (and later-stage scoring), which stay Proposed only.
 
-**Uncheckable or unbacked claims are an honesty red that no super-green can cancel.** Examples: a land deal with nothing to check, or "100% sold out" with no tickets-sold figure. This is a separate red from conflicting numbers. Super-greens can still cancel a conflicting-numbers red (the 8:27–8:29 AM PT rule stands), but they cannot cancel this honesty red. *Why it is better:* a dishonest deck cannot buy its way out with hype.
+**Too many slides is never red; it is a yellow with a tip to shorten, at any stage.** (Confirmed; first written in the 8:40 draft.) Today's code still treats a long deck as a red flag (more than 12 slides at pre-seed, more than 20 at seed). *Why it is better:* famous good decks (Airbnb's 14-slide pre-seed deck) should not start with "fix this first" just for length.
 
-**Vanity numbers never count as strong traction.** Impressions, "offers", "expected sell-out", and follower counts do not grant the flag. *Why it is better:* this stops vanity metrics cancelling honesty reds.
+**Missing team slide at pre-seed: score Team from research, and add a yellow "show your team in the deck".** Exits and other founder facts still count, and they can still be super-green flags. *Why it is better:* founders get credit for real exits and still learn to show them.
 
-Still open, not decided: how to score a missing team slide when research finds a strong team; later-stage or "not a raise" decks. Scoring stays pre-seed and seed for now; a later-stage path is only proposed.
+**Conflicting numbers stays red. Super greens can cancel that red in the score, but the red is still shown as a fix.** This is the same rule approved at 8:27–8:29 AM PT, confirmed again. All earlier approved scoring rules stay as they were (seven parts, weights, USP and moat as yellow not red, traction case by case, booming industry, valuation information only).
 
+**Proposed, not decided — claims and deals were written as Approved in the 8:40 draft and that was wrong:** Letters of intent (LOIs) count as positive evidence. Ambitious future plans and projections are normal in a pitch deck (no flag). A deal stated as already done, with no proof, is a yellow "show proof". It is red only if research shows the claim is false or contradicted.
+
+A later-stage or "not a raise" path is also still only proposed. Scoring stays pre-seed and seed for now.
+
+**8:40 AM PT — Draft, superseded at 8:41 AM PT.** A draft recorded three rules from the Pitch Deck Hunt test. Only "too many slides is never red" was confirmed. An uncancellable honesty red for uncheckable claims was not approved (claims stay Proposed; see 8:41). A restriction on counting large audience or impression numbers as traction was also not approved; the approved rule is at 8:43. The missing-team-slide rule was approved at 8:41, not left open.
 
 **8:27–8:29 AM PT — The three open scoring questions are decided.** Approved, not yet in code.
 
