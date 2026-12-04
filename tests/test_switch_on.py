@@ -189,3 +189,12 @@ def test_the_header_keeps_everything_the_old_one_did():
         assert head.index('id="signout"') > head.index('id="acctdd"'), rel          # Sign out sits inside the account menu, not in the bar
         n += 1
     assert n > 10
+
+
+def test_a_second_sign_in_email_within_a_minute_shows_check_your_email_not_an_upload_error():
+    # Founder, 4 Dec: pressing "Continue with email" twice showed "The upload did not go through. Check your connection".
+    # The sign-in service had refused the second e-mail (one a minute); the first was sent, so the page shows "Check your email".
+    js = open(os.path.join(ROOT, 'launch', 'js', 'rn-home-page.js'), encoding='utf-8').read()
+    assert "over_email_send_rate_limit" in js and "r.error.status === 429" in js
+    assert "if (r.error && !tooSoon) return err(" in js
+    assert js.index("if (r.error && !tooSoon) return err(") < js.index("say(H.mail(W, mail));")
