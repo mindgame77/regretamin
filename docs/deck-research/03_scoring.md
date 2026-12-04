@@ -103,9 +103,9 @@ At pre-seed, team matters most (weight 2; every other part 1). At seed, investor
 
 ### Team part score cap
 
-**Approved, not yet in code.** A team where nobody has a famous or top university, a top company (for example Google), or an exit can score at most **8.5 out of 10** on Team. Team can reach **10 out of 10** only if at least one founder has any one of those three. A strong regular team can still score high, up to that 8.5 cap.
+**Approved, not yet in code.** A regular team — one with none of the edges listed below — can score at most **9 out of 10** on Team. Team can reach **10 out of 10** only if at least one of these is true: a founder has a top university, a top company (for example Google), or an exit; the company has huge or strong traction; or a founder has deep niche expertise. A solid regular team still scores high, up to that 9 cap.
 
-These three signals are also super-green flags that can cancel reds in the overall score (founder exit cancels 2; top university or top company cancels 1). That does not change.
+Top university, top company, an exit, strong traction, and deep niche expertise remain super-green flags that can cancel reds in the overall score. That does not change.
 
 ### Red vs yellow
 

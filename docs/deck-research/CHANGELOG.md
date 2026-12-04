@@ -4,6 +4,8 @@ One entry per change. Date and time are America/Los_Angeles (PT). Each entry sta
 
 ## 2026-12-04
 
+**8:47 AM PT — Team cap raised to 9, and 10/10 needs a proven edge.** Approved, not yet in code. A regular team caps at 9 out of 10 on Team (this updates the 8:44 AM PT cap of 8.5). Team can reach 10 out of 10 if at least one of these is true: a top university, a top company, an exit, huge or strong traction, or deep niche expertise. Those remain super-green flags that can cancel reds. *Why it is better:* 10 is kept for teams with a proven edge, and a solid regular team still scores high. Big audience numbers still count as strong traction. The claims-and-deals rule stays Proposed only.
+
 **8:44 AM PT — Team part score cap.** Approved, not yet in code. A team where nobody has a famous or top university, a top company (for example Google), or an exit can score at most 8.5 out of 10 on Team. Team can reach 10 out of 10 only if at least one founder has any one of those three. Those three remain super-green flags that can cancel reds. *Why it is better:* the top Team score is kept for proven signals investors weigh most, while a strong regular team still scores high. Big audience numbers still count as strong traction (reconfirmed). The claims-and-deals rule stays Proposed only.
 
 **8:43 AM PT — Big audience numbers can count as strong traction.** Approved, not yet in code. Impressions, followers, or views at real scale (for example 300 million impressions) are a green and can grant the strong-traction super-green flag, which can cancel reds in the score. *Why it is better:* real audience reach is a strong signal at early stage.
