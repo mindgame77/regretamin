@@ -313,7 +313,7 @@ function botWorld(o = {}) {
     if (u.includes('/rpc/report_bot_queue')) { w.calls.push('/rest/v1/rpc/report_bot_queue'); w.st.queued = body; return ok(w.st.queue); }
     if (u.includes('/rpc/report_bot_claim')) { w.calls.push('/rest/v1/rpc/report_bot_claim'); w.st.row.status = 'working'; w.st.row.result = { ...(w.st.row.result || {}), job: { v: 1, kind: 'full', bot: 'finishing' } }; return ok(o.botClaim !== false); }
     if (u.includes('/rpc/report_bot_fallback')) { w.calls.push('/rest/v1/rpc/report_bot_fallback'); w.st.row.status = 'working'; return ok(o.fallbackClaim !== false); }
-    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['X-Hub-Signature-256'] || null }); return ok({}); }
+    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['x-regretamin-signature'] || null }); return ok({}); }
     return inner(url, opt);
   };
   return w;
@@ -334,7 +334,9 @@ test('bot path, first press: a job is queued with the exact questions, the webho
   assert.equal(w.st.pings.length, 1);
   const p = w.st.pings[0];
   assert.equal(p.body.event, 'deck_job'); assert.equal(p.body.job_id, 'j1'); assert.equal(p.body.report_id, ID);
-  assert.equal(p.sig, `sha256=${await signBody('s3cret', JSON.stringify(p.body))}`);
+  const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(p.sig); assert.ok(m, p.sig);
+  assert.ok(Math.abs(Number(m[1]) - Date.now() / 1000) < 60);
+  assert.equal(m[2], await signBody('s3cret', `${m[1]}.${JSON.stringify(p.body)}`));
   const pr = w.st.queued.p_prompts;
   assert.equal(pr.score_rules, 5);
   assert.equal(pr.reading_system, systemPrompt({ rules: 5 }));
