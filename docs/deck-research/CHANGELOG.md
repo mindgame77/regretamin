@@ -4,6 +4,8 @@ One entry per change. Date and time are America/Los_Angeles (PT). Each entry sta
 
 ## 2026-12-04
 
+**9:33 AM PT — Hired leadership on the team slide can set the founder floor.** Approved, not yet in code. A hired CEO or other leadership shown on the team slide who ran or built a known product at a top company can set the 8.5 founder floor and count as “strong founders” for the 9.5 stack. *Why it is better:* later-stage decks are judged on the team actually running the company.
+
 **9:27 AM PT — The 9.0 floor stays users-only; score the raise the deck was built for.** Approved, not yet in code. The 9.0 massive-traction floor is users-only (hundreds of thousands of users). Core-metric volume (views, events, or transactions) counts as strong traction and can stack to 9.5 with strong founders, but it does not trigger 9.0. *Why it is better:* users and volume are different proofs, and the written bar stays crisp. Practice, also written here: score the raise the deck was built for, and flag when the site label (stage, year, or amount) differs.
 
 **9:20 AM PT — A metric counts as traction only if it is the core metric of that business.** Approved, not yet in code. Sales, users, downloads, and a waitlist always count. Any other metric (impressions, views, transactions, in-product events, tracked actions) counts only if it is the core metric of that business. Examples: a bank — transactions yes, impressions no; a video-hosting or media company — views and impressions yes, transactions no. *Why it is better:* we measure the number that proves demand for that specific business. This replaces the earlier standing note that audience impressions always count, and it is the test for when clicks or events may count.
