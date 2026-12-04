@@ -101,6 +101,12 @@ Flags about the deck itself, the raise, or the product can still appear as feedb
 
 At pre-seed, team matters most (weight 2; every other part 1). At seed, investors judge mostly on traction and defensibility, and team still matters: Traction ×2, Competitive advantage (USP and moat) ×2, Team ×1.5, all other parts ×1.
 
+### Team part score cap
+
+**Approved, not yet in code.** A team where nobody has a famous or top university, a top company (for example Google), or an exit can score at most **8.5 out of 10** on Team. Team can reach **10 out of 10** only if at least one founder has any one of those three. A strong regular team can still score high, up to that 8.5 cap.
+
+These three signals are also super-green flags that can cancel reds in the overall score (founder exit cancels 2; top university or top company cancels 1). That does not change.
+
 ### Red vs yellow
 
 - **"Not in the deck" is yellow**, unless it is a must-have for that stage. The exact must-have list per stage is not written yet. Until it is, do not treat a missing slide as red except where a rule below says otherwise. The current-code critical rows (4, 14, 15, 89, 107, 170, 171) are what the live report uses today; they are not automatically the approved must-have list.
