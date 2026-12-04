@@ -256,18 +256,26 @@
       if (over) return;
       if (watch && job && job.stage === 'failed') return end(() => failed(job));
       if (watch && row && row.status === 'done' && job && job.kind === 'full') return end(open);
+      // the research bot path (functions/api/_report/bot.js): the bot has answered, or failed, or not answered within 15 minutes;
+      // one more press makes the report (from the bot's answers, or by the API). Each case is pressed once.
+      const nudge = !watch || !job ? '' : job.bot === 'answered' || job.bot === 'fallback' ? job.bot : job.bot === 'queued' && Date.now() - since > BOT_WAIT ? 'late' : '';
+      if (nudge && !pressed[nudge]) { pressed[nudge] = true; press(); }
       if (job && job.stage !== 'failed') sayReading(job);
       setTimeout(poll, 3000);
     };
     setTimeout(poll, 2500);
-    const q = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: rid }) }).catch(() => null);
-    const j = q ? await q.json().catch(() => ({})) : {};
-    if (q && q.ok && j.report) return end(open);
-    if (q && q.ok && j.running) { watch = true; return; }
-    const key = !q ? null : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : null;
-    if (key) return end(() => fail(key, key === 'err_credits' ? again : backToBox('pdf')));
-    const row = await look();                              // the run failed, or the connection did: the run's own note says which screen
-    end(() => failed(row && row.job));
+    const pressed = {}, since = Date.now(), BOT_WAIT = 15 * 60 * 1000 + 15000;
+    const press = async () => {
+      const q = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: rid }) }).catch(() => null);
+      const j = q ? await q.json().catch(() => ({})) : {};
+      if (q && q.ok && j.report) return end(open);
+      if (q && q.ok && j.running) { watch = true; return; }
+      const key = !q ? null : q.status === 402 ? 'err_credits' : q.status === 429 ? 'err_limit' : q.status === 404 ? 'err_off' : q.status === 401 ? 'err_gone' : null;
+      if (key) return end(() => fail(key, key === 'err_credits' ? again : backToBox('pdf')));
+      const row = await look();                              // the run failed, or the connection did: the run's own note says which screen
+      end(() => failed(row && row.job));
+    };
+    press();
   }
 
   // ---- start ------------------------------------------------------------------------------------------------------------------
