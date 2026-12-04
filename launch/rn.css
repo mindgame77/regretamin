@@ -260,8 +260,8 @@ html.rn-lock{overflow:hidden}
 @keyframes rh-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 /* opening a report: a ring beside the words and the sliding bar under them */
 .rn-wait{max-width:1040px;margin:80px auto;padding:0 24px}.rn-wait .rn-state,.rn-wait .rp-state{max-width:none;margin:0;padding:0}.rn-wait .rh-bar{max-width:320px;margin:16px 0 0}.rn-ring{display:inline-block;width:18px;height:18px;margin-right:12px;vertical-align:-3px;border-radius:50%;border:2.5px solid #DDE6E2;border-top-color:#F0861E;animation:rh-spin .8s linear infinite}
-/* The summary in the result block: at most three lines, each kept on one line (founder, 4 Dec) */
-.rn-rsum{margin:16px 0 8px}.rn-rsum p{margin:0;font:500 clamp(17px,2.2vw,28px)/1.4 Geist,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The summary in the result block: one short paragraph, never more than three lines (founder, 4 Dec) */
+.rn-rsum{margin:16px 0 8px;font:500 clamp(17px,2.2vw,28px)/1.4 Geist,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 /* The scores strip (board "Report: the scores strip"): five areas on one white strip that stays on top while the page scrolls; "?" opens "How we score" */
 .rn-ss{position:sticky;top:12px;z-index:30;margin:-2px 0}.rn-ssrow{background:#fff;border:1px solid #DDE6E2;border-radius:28px;padding:12px 8px;display:flex;align-items:center;box-shadow:0 10px 28px rgba(16,32,28,.14)}
 .rn-ssc{flex:1;min-width:0;display:flex;gap:10px;align-items:center;justify-content:center}.rn-ssc+.rn-ssc{border-left:1px solid #DDE6E2}

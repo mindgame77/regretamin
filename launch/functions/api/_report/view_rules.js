@@ -64,6 +64,7 @@ export const SCORE_AREAS = [
   { id: 'competition', weight: 1 },
   { id: 'traction', weight: 1.5 },
 ];
-// The summary in the result block: at most 3 lines, never more (founder, 4 Dec), each short enough to stay on one line.
+// The summary in the result block: one short paragraph of at most 160 characters (docs/deck-research/06_output_format.md), shown on
+// at most 3 lines, never more (founder, 4 Dec).
 export const SUMMARY_LINES = 3;
-export const SUMMARY_LINE_MAX = 48;   // a phone 375 wide shows about 46 characters on a line; the board's lines are 43 to 44
+export const SUMMARY_MAX = 160;

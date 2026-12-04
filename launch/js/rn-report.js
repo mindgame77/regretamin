@@ -20,8 +20,8 @@
     const pic = ph && ph.pic ? `<img class="rn-rpic" src="${esc(ph.pic)}" alt="" width="300" height="300">` : `<div class="rn-rpic rn-rhold" aria-hidden="true"><svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="7"/><circle cx="17" cy="19" r="3.5"/><path d="M6 34l10-9 8 7 6-5 12 10"/></svg></div>`;
     const line = r.topline != null ? fill(W.result_line, { n: `<b>${esc(num(r.topline))}</b>` }).replace(/&lt;b&gt;/g, '<b>') : W.result_line_none;
     const tile = (cls, n, label, unit) => `<div class="rn-tile ${cls}"><b>${esc(n)}${unit ? `<small>${esc(unit)}</small>` : ''}</b><span>${esc(label)}</span></div>`;
-    // The summary (at most 3 lines, each kept on one line) stands where the "N VC funds" line stood (founder, 4 Dec). A report with no summary keeps that line.
-    const sum = Array.isArray(r.summary) && r.summary.length ? `<div class="rn-rsum">${r.summary.slice(0, 3).map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : (line ? `<p class="rn-rline">${line}</p>` : '');
+    // The summary (one short paragraph, never more than 3 lines on screen) stands where the "N VC funds" line stood (founder, 4 Dec). A report with no summary keeps that line.
+    const sum = r.summary ? `<p class="rn-rsum">${esc(r.summary)}</p>` : (line ? `<p class="rn-rline">${line}</p>` : '');
     return `<section class="rn-result" aria-label="Result">${pic}<div class="rn-rbody"><div><h1 class="rn-phrase">${esc(phrase)}</h1>${sum}</div>`
       + `<div class="rn-tiles">${tile('rn-t-score', r.score != null ? String(Math.round(r.score * 10) / 10) : '–', W.tile_score, r.score != null ? ' /10' : '')}${tile('rn-t-fit', r.fit != null ? String(r.fit) : '–', W.tile_fit)}${tile('rn-t-red', String(r.red), W.tile_red)}</div></div></section>`;
   }
@@ -232,7 +232,7 @@
   function blocksOf(v, W) {
     const w = Object.assign({}, W.words, { fixed: W.fixed }), out = [], r = v.result;
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
-    if (Array.isArray(r.summary)) r.summary.slice(0, 3).forEach((t) => out.push({ k: 'p', t }));
+    if (r.summary) out.push({ k: 'p', t: r.summary });
     if (Array.isArray(r.areas) && r.areas.length) out.push({ k: 'p', t: r.areas.map((a) => `${(w.areas_long || {})[a.id] || a.id}: ${a.score == null ? '–' : a.score}`).join(' · ') });
     // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
     // and under a card "We found:" with the amount when a page states one and the page's address.
