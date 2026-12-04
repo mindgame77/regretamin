@@ -40,7 +40,7 @@ The next-step line under these rules is the same shape as today, with the ready 
 
 A deck scoring under 7 is never told to "go now". A deck below 5.0 is labeled "Not ready yet."
 
-Score floors in [03_scoring.md](03_scoring.md) (approved 9:05 AM PT) can lift the final score after the red cap: massive traction (hundreds of thousands of users or more at pre-seed or seed, or the same user count on a later-stage deck scored with seed weights) is at least 9.0; any one super-impressive signal (founder, traction, moat, or an equally exceptional signal) is at least 8.5. The verdict and next-step lines use that floored final score. Reds are still shown as fixes.
+Score floors in [03_scoring.md](03_scoring.md) can lift the final score after the red cap: strong founders plus strong traction together are at least 9.5, even if reds remain (approved 9:14 AM PT); massive traction (hundreds of thousands of users or more at pre-seed or seed, or the same user count on a later-stage deck scored with seed weights) is at least 9.0; any one super-impressive signal (founder, traction, moat, or an equally exceptional signal) is at least 8.5. The verdict and next-step lines use that floored final score. Reds are still shown as fixes.
 
 ## One line of advice per firm, and marks beside its name (current code)
 
