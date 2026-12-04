@@ -5,7 +5,7 @@ This file is the only home of the scoring rules. Feedback wording is in [04_feed
 There are two layers, kept apart on purpose:
 
 - **Current code** — what the live report computes today. Do not change it until Alex says to build the new rules.
-- **Approved, not yet in code** — Alex's decisions of 4 Dec 2026. These are the target rules. The report page design does not change, and there are no per-part cards on the page.
+- **Approved, not yet in code** — Alex's decisions of 4 Dec 2026. These are the target rules. The result page (Alex’s design, approved 10:28–10:29 AM PT) shows five part pills, a short summary, and What’s exceptional about you; the page shows the final score only, with no explanation line under it about a cap or a floor.
 
 ---
 
@@ -69,37 +69,35 @@ The next-step line (the wording is in [04_feedback.md](04_feedback.md)) uses thi
 
 ## Approved, not yet in code
 
-Background scoring only. The report page design does not change, and there are no per-part cards.
-
 ### Parts scored (each 1 to 10)
 
-These seven parts, and only these, make the overall score:
+**Approved 10:28 AM PT, America/Los_Angeles (this updates the earlier seven-part list).** These five parts, and only these, make the overall score:
 
-- Team
-- Problem & idea
-- Market
-- Competition & risks
-- Competitive advantage (very important as a check; its weight is in the list below)
-- Traction
-- How you will grow
+- **Team**
+- **Idea** — Problem & idea and Market folded in
+- **Moat** — Competitive advantage: USP and a real moat (the same two checks as before)
+- **Competition** — Competition & risks
+- **Traction** — Traction and How you will grow folded in
 
-Flags about the deck itself, the raise, or the product can still appear as feedback (see [04_feedback.md](04_feedback.md)). They are not scored as their own parts under these rules. Product evidence may still inform Competitive advantage and Traction. The valuation comparison is information only (below).
+A merged part is scored 1 to 10 as one part, covering both of the folded-in topics. If a deck was already scored in seven parts, the merged part score is the average of those two part scores.
+
+Flags about the deck itself, the raise, or the product can still appear as feedback (see [04_feedback.md](04_feedback.md)). They are not scored as their own parts under these rules. Product evidence may still inform Moat and Traction. The valuation comparison is information only (below).
 
 ### Weights
 
-**Approved, not yet in code.**
+**Approved, not yet in code.** The weights stay the same, and a merged part gets the weight of the part it is named after (Idea uses the Problem & idea weight; Traction uses the Traction weight; Market and How you will grow do not add a second weight).
 
 | Part | Pre-seed | Seed |
 |---|---|---|
 | Team | 2 | 1.5 |
 | Traction | 1 | 2 |
-| Competitive advantage | 1 | 2 |
-| Problem & idea | 1 | 1 |
-| Market | 1 | 1 |
-| Competition & risks | 1 | 1 |
-| How you will grow | 1 | 1 |
+| Moat | 1 | 2 |
+| Idea | 1 | 1 |
+| Competition | 1 | 1 |
 
-At pre-seed, team matters most (weight 2; every other part 1). At seed, investors judge mostly on traction and defensibility, and team still matters: Traction ×2, Competitive advantage (USP and moat) ×2, Team ×1.5, all other parts ×1.
+Sum of weights: **6** at pre-seed, **7.5** at seed.
+
+At pre-seed, team matters most (Team ×2; every other part ×1). At seed, investors judge mostly on traction and defensibility, and team still matters: Traction ×2, Moat ×2, Team ×1.5, all other parts ×1.
 
 **Which raise to score (practice, written 9:27 AM PT, America/Los_Angeles).** Score the raise the deck was built for, and flag when the site label (stage, year, or amount) differs.
 
@@ -119,9 +117,9 @@ Top university, top company, an exit, strong traction, and deep niche expertise 
 - **A comparison grid** that marks the startup better at everything is **yellow, not red**. The note to the founder is: "nothing is specific; name the one real edge".
 - **Missing team slide at pre-seed.** Score the Team part from research: exits and other founder facts still count, and they can still be super-green flags. Also add a yellow: "show your team in the deck".
 
-### Competitive advantage (two checks)
+### Moat (two checks)
 
-This part is scored on two checks only. How to gather the evidence is in [01_deck_reading.md](01_deck_reading.md) (from the deck) and [02_research.md](02_research.md) (checking a public claim).
+This part (Competitive advantage) is scored on two checks only. How to gather the evidence is in [01_deck_reading.md](01_deck_reading.md) (from the deck) and [02_research.md](02_research.md) (checking a public claim).
 
 1. **USP clear.** Can the deck say, in one sentence, why buyers pick them over the alternatives?
 2. **Moat.** What stops others copying? Count only a real moat the deck shows, of these kinds: technology, IP or patents; network effects; own data; switching costs; exclusive contracts or partners; brand or community; regulation or licences.
@@ -145,7 +143,7 @@ The cap is a ceiling only: the score is never above it. The average is not squee
 
 ### Super-green flags (the list can grow)
 
-Each flag is granted only when the evidence is real (from the deck, the founder lookup, or a sourced research page). A cancelled red is still shown.
+Each flag is granted only when the evidence is real (from the deck, the founder lookup, or a sourced research page). A cancelled red is still shown. On the result page, these flags show as badges with no number in What’s exceptional about you (approved 10:28 AM PT; see [04_feedback.md](04_feedback.md)). Do not show a 12/10 or any cancel-count number on the badge.
 
 | Flag | Reds it cancels |
 |---|---|

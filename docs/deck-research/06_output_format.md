@@ -122,9 +122,14 @@ If there is not enough data for the valuation check, omit `valuation_check` (or 
 
 `id` is `{firm slug}:{want id}`. The quote must appear in the deck record.
 
-## Summary (approved, not yet in code)
+## Result page (approved, not yet in code)
 
-The report includes a short Summary for the founder. The wording, which lines appear, and in what order are in [04_feedback.md](04_feedback.md). Where the summary appears on the page is not decided.
+Alex’s result-page design includes these outputs. Exact placement on the page is his; this file only names what is shown.
+
+- **Five part pills:** Team, Idea, Moat, Competition, Traction. These are the five scored parts in [03_scoring.md](03_scoring.md).
+- **The final score**, with no explanation line under it about a cap or a floor (approved 10:29 AM PT). Caps and floors still work as in [03_scoring.md](03_scoring.md); the page just shows the final score.
+- **A summary of at most three lines.** The wording, which lines appear, and in what order are in [04_feedback.md](04_feedback.md).
+- **What's exceptional about you.** Super-green flags show as badges with no number (no 12/10). Details are in [04_feedback.md](04_feedback.md).
 
 ## What is saved (current code)
 
