@@ -6,6 +6,9 @@ import { legacyPost as oldReady } from '../ready.js';
 import { legacyPost as oldResearch } from '../research.js';
 import { switchState, mayUse, progress, LINES, POINTS, failScreen, retryable, once, limitResearch, jobOf, draftOf } from './job.js';
 import { CHECKLIST } from '../_ready/checklist.js';
+import { botFor, signBody } from './bot.js';
+import { systemPrompt } from '../_ready/rules.js';
+import { sectorPrompt } from '../_ready/sectors.js';
 
 // Invented decks, invented firms, invented competitors. Nothing here is a real startup or a real deck.
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -288,4 +291,119 @@ test('the founders lookup: the question names the LinkedIn; only sourced rows wi
   assert.deepEqual(got, [{ founder: 'Ann Lee', company: 'OldCo', outcome: 'Acquired', what: 'BigCo acquired OldCo in 2023 for $100M.', amount: '$100M', src: 'https://news.io/oldco' },
     { founder: 'Ann Lee', company: 'Words', outcome: 'Shut down', what: 'Closed.', amount: '', src: 'https://news.io/oldco' }]);
   assert.deepEqual(foundersBefore({}, seen, check), []);
+});
+
+// ---- the research bot path (DECK_ENGINE_BOT, _report/bot.js) ----------------------------------------------------------------
+// The research bot gives the same answers the model calls give; the rest of the run is the same code.
+const BOT_ENV = { DECK_ENGINE_BOT: 'founder@invented.test' };
+const RECORD_ANSWERS = () => ({
+  reading: { ...MAIN, record: 'Slide 1: Invented Co makes widgets for cows.' },
+  sectors: { sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }] },
+  research: JSON.parse(CONTENT[CONTENT.length - 1].text),
+  pages_seen: CONTENT[2].content.map((r) => ({ url: r.url, title: r.title })),
+  searches: 4,
+});
+function botWorld(o = {}) {
+  const w = world({ ...o, env: { ...BOT_ENV, ...(o.env || {}) } });
+  const inner = w.fetchStub;
+  w.st.queue = o.queue || { status: 'queued', job_id: 'j1', new: true };
+  w.st.pings = [];
+  w.fetchStub = async (url, opt = {}) => {
+    const u = String(url), body = opt.body ? JSON.parse(opt.body) : null;
+    if (u.includes('/rpc/report_bot_queue')) { w.calls.push('/rest/v1/rpc/report_bot_queue'); w.st.queued = body; return ok(w.st.queue); }
+    if (u.includes('/rpc/report_bot_claim')) { w.calls.push('/rest/v1/rpc/report_bot_claim'); w.st.row.status = 'working'; w.st.row.result = { ...(w.st.row.result || {}), job: { v: 1, kind: 'full', bot: 'finishing' } }; return ok(o.botClaim !== false); }
+    if (u.includes('/rpc/report_bot_fallback')) { w.calls.push('/rest/v1/rpc/report_bot_fallback'); w.st.row.status = 'working'; return ok(o.fallbackClaim !== false); }
+    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['x-regretamin-signature'] || null }); return ok({}); }
+    return inner(url, opt);
+  };
+  return w;
+}
+
+test('the switch: only e-mails listed in DECK_ENGINE_BOT go to the bot; empty or unset = the API for everyone', () => {
+  const me = { email: 'Founder@Invented.test' };
+  assert.equal(botFor({}, me), false);
+  assert.equal(botFor({ DECK_ENGINE_BOT: '' }, me), false);
+  assert.equal(botFor({ DECK_ENGINE_BOT: 'on' }, me), false);
+  assert.equal(botFor({ DECK_ENGINE_BOT: 'all' }, me), false);
+  assert.equal(botFor({ DECK_ENGINE_BOT: 'pm@invented.test' }, me), false);
+  assert.equal(botFor({ DECK_ENGINE_BOT: 'pm@invented.test, founder@invented.test' }, me), true);
+  assert.equal(botFor({ DECK_ENGINE_BOT: 'founder@invented.test' }, {}), false);
+});
+
+test('bot path, first press: a job is queued with the exact questions, the webhook is pinged (signed), nothing is charged, no model is called', async () => {
+  const w = botWorld({ env: { DECK_BOT_WEBHOOK_URL: 'https://hook.example/x', DECK_BOT_WEBHOOK_SECRET: 's3cret', SCORE_RULES: 'founder@invented.test' } });
+  const r = await withFetch(w, async () => (await w.ask()).json());
+  assert.equal(r.running, true);
+  assert.equal(r.job.stage, 'reading');
+  assert.equal(w.st.pings.length, 1);
+  const p = w.st.pings[0];
+  assert.equal(p.body.event, 'deck_job'); assert.equal(p.body.job_id, 'j1'); assert.equal(p.body.report_id, ID);
+  assert.equal(p.sig, `sha256=${await signBody('s3cret', JSON.stringify(p.body))}`);
+  const pr = w.st.queued.p_prompts;
+  assert.equal(pr.score_rules, 5);
+  assert.equal(pr.reading_system, systemPrompt({ rules: 5 }));
+  assert.equal(pr.sector_system, sectorPrompt());
+  assert.ok(pr.research_note.includes('founder_facts') && pr.research_note.includes('founders_before'));
+  assert.ok(pr.reading_ask.includes('Review this deck'));
+  assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim')));
+  assert.ok(idx(w.calls, 'report_credits_ok') < idx(w.calls, 'report_bot_queue'));   // the credit check still comes first
+});
+
+test('bot path, a second press while the bot works: no second ping; no webhook set: just queued', async () => {
+  const w = botWorld({ queue: { status: 'working', job_id: 'j1', new: false }, env: { DECK_BOT_WEBHOOK_URL: 'https://hook.example/x' } });
+  const r = await withFetch(w, async () => (await w.ask()).json());
+  assert.equal(r.running, true); assert.deepEqual(w.st.pings, []);
+  const w2 = botWorld();
+  const r2 = await withFetch(w2, async () => (await w2.ask()).json());
+  assert.equal(r2.running, true); assert.deepEqual(w2.st.pings, []);
+});
+
+test('bot path, answered: the report is made from the bot\'s answers with the same code, charged once; only the "You have" call goes to the API', async () => {
+  const w = botWorld({ queue: { status: 'answered', job_id: 'j1', answers: RECORD_ANSWERS() } });
+  const r = await withFetch(w, async () => (await w.ask()).json());
+  assert.ok(r.report && r.report.research, JSON.stringify(r).slice(0, 300));
+  assert.equal(w.st.row.status, 'done'); assert.equal(w.st.charges, 1);
+  const a = world();
+  const api = await withFetch(a, async () => (await a.ask()).json());
+  const apiCalls = a.calls.filter((c) => c.includes('anthropic')).length, botCalls = w.calls.filter((c) => c.includes('anthropic')).length;
+  assert.ok(apiCalls > botCalls);
+  assert.equal(botCalls, r.report.research.match ? 1 : 0);   // the small match call only
+  assert.equal(r.report.research.competitors[0].name, 'Widgetly');
+  assert.equal(w.st.row.model, 'grok-bot');
+  // the same report as the API path for the same answers
+  assert.deepEqual(r.report.company, api.report.company);
+  assert.deepEqual(r.report.scores, api.report.scores);
+  assert.deepEqual(r.report.firms.map((f) => f.slug), api.report.firms.map((f) => f.slug));
+  assert.deepEqual(r.report.research.competitors.map((c) => c.name), api.report.research.competitors.map((c) => c.name));
+});
+
+test('bot path: a research row whose source the bot did not open is dropped, as with the API search', async () => {
+  const ans = RECORD_ANSWERS(); ans.pages_seen = ans.pages_seen.filter((p) => !/widgetly/.test(p.url));
+  const w = botWorld({ queue: { status: 'answered', job_id: 'j1', answers: ans } });
+  const r = await withFetch(w, async () => (await w.ask()).json());
+  assert.ok(!r.report.research.competitors.some((c) => c.name === 'Widgetly'));
+});
+
+test('bot path, fallback (the bot failed or took over 15 minutes): the API makes the report, once', async () => {
+  const w = botWorld({ queue: { status: 'fallback', job_id: 'j1' }, env: { DECK_BOT_WEBHOOK_URL: 'https://hook.example/x' } });
+  const r = await withFetch(w, async () => (await w.ask()).json());
+  assert.ok(r.report, JSON.stringify(r).slice(0, 300));
+  assert.ok(w.calls.some((c) => c.includes('report_bot_fallback')));
+  assert.ok(w.calls.some((c) => c.includes('anthropic')));
+  assert.notEqual(w.st.row.model, 'grok-bot');
+  assert.deepEqual(w.st.pings, []);
+  // a second press while that API run is alive: the progress, no second run
+  const busy = botWorld({ queue: { status: 'fallback', job_id: 'j1' }, fallbackClaim: false, claim: false });
+  const r2 = await withFetch(busy, async () => (await busy.ask()).json());
+  assert.equal(r2.running, true); assert.ok(!busy.calls.some((c) => c.includes('anthropic')));
+});
+
+test('accounts not in DECK_ENGINE_BOT: exactly the API path, the bot functions are never called', async () => {
+  for (const env of [{}, { DECK_ENGINE_BOT: '' }, { DECK_ENGINE_BOT: 'malytskyyo@gmail.com' }]) {
+    const w = world({ env });
+    const r = await withFetch(w, async () => (await w.ask()).json());
+    assert.ok(r.report);
+    assert.ok(!w.calls.some((c) => c.includes('report_bot_')));
+    assert.ok(w.calls.some((c) => c.includes('anthropic')));
+  }
 });

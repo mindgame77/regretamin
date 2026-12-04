@@ -20,6 +20,8 @@ import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { matchCall } from './_ready/match_call.js';
 import { askClaude, askGemini, searchWeb } from './_report/model.js';
 import { PRICE, switchState, mayUse, scoreRules, SCORE_NOTE, founderFacts, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
+import { botFor, botEngine, pingBot } from './_report/bot.js';
+import { researchPrompt } from './_ready/research.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const creditWords = (e) => /credit balance|quota|billing/i.test(String(e || '').split('; then ').pop());
@@ -62,6 +64,38 @@ export async function onRequestPost(ctx) {
     if (gate.status === 'limit') return json({ error: 'daily_limit' }, 429);
     if (gate.status !== 'ok') return json({ error: 'sign_in' }, 401);
   }
+  // The questions the run asks (the same for the API and the bot): the deck reading, the sector call, the research's extra notes.
+  const note = [row.note ? `The founder's note:\n${String(row.note).slice(0, 8000)}` : '', row.linkedin ? `The founder's LinkedIn (cannot be opened): ${String(row.linkedin).slice(0, 200)}` : '']
+    .filter(Boolean).join('\n\n') || 'The founder sent the deck only.';
+  const ask = `${note}\n\nReview this deck. Answer with the JSON object only.`;
+  const secAsk = `${note}\n\nWhich narrow sectors is this startup in? Answer with the JSON object only.`;
+  const how = { rules: scoreRules(env, user) };   // the scoring this report gets (SCORE_RULES); the reading is asked for the signals only then
+  const readPrompt = systemPrompt(how);
+  const researchNote = TRIED_NOTE + founderNote(row.linkedin) + (how.rules === 5 ? SCORE_NOTE : '');
+
+  // Who does the research (_report/bot.js): the API, unless this account is listed in DECK_ENGINE_BOT. On the bot path the first
+  // press only queues a job for the bot (deck_research_jobs) and answers "running"; the page keeps reading the progress. When the bot
+  // has written its answers the page presses again and the run below goes on with the bot's answers in place of the model calls;
+  // everything else (picker, charge, draft, score, "You have", save) is the same code. A bot that fails, or has not answered within
+  // 15 minutes, hands the same report to the API path (report_bot_queue says 'fallback'): a founder is never left waiting.
+  let bot = null;
+  if (!draft && botFor(env, user)) {
+    const prompts = { reading_system: readPrompt, reading_ask: ask, sector_system: sectorPrompt(), sector_ask: secAsk,
+      research_system: researchPrompt(), research_note: researchNote, score_rules: how.rules };
+    const q = await rpc('report_bot_queue', { p_report: id, p_job: progress('reading'), p_prompts: prompts });
+    if (!q || !q.status) return json({ error: 'server_error' }, 503);
+    if (q.status === 'busy') return json({ running: true, id, job: jobOf(row) });
+    if (q.status === 'answered') {
+      if ((await rpc('report_bot_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
+      bot = botEngine(q.answers);
+    } else if (q.status === 'fallback') {
+      // the API path takes over this report (once; a second press while that run is alive gets the progress)
+      if ((await rpc('report_bot_fallback', { p_report: id })) !== true && (await rpc('report_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
+    } else {
+      if (q.new) await pingBot(env, q.job_id, id);
+      return json({ running: true, id, job: progress('reading') });
+    }
+  } else
   // One run at a time: a second press while a run is alive gets the progress, not a second run (two runs would be two model bills).
   if ((await rpc('report_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
 
@@ -88,15 +122,9 @@ export async function onRequestPost(ctx) {
     const signed = sg.ok ? await sg.json() : null;
     const link = signed && (signed.signedURL || signed.signedUrl);
     if (!link) return fail('deck_missing', 404);
-    const note = [row.note ? `The founder's note:\n${String(row.note).slice(0, 8000)}` : '', row.linkedin ? `The founder's LinkedIn (cannot be opened): ${String(row.linkedin).slice(0, 200)}` : '']
-      .filter(Boolean).join('\n\n') || 'The founder sent the deck only.';
     const deckUrl = `${SB}/storage/v1${link}`;
-    const ask = `${note}\n\nReview this deck. Answer with the JSON object only.`;
-    const secAsk = `${note}\n\nWhich narrow sectors is this startup in? Answer with the JSON object only.`;
-    const both = !!(env.GEMINI_API_KEY && env.ANTHROPIC_API_KEY);
-    const how = { rules: scoreRules(env, user) };   // the scoring this report gets (SCORE_RULES); the reading is asked for the signals only then
-    const readPrompt = systemPrompt(how);
-    const [first_, spare_] = env.ANTHROPIC_API_KEY ? [askClaude, askGemini] : [askGemini, askClaude];
+    const both = !bot && !!(env.GEMINI_API_KEY && env.ANTHROPIC_API_KEY);
+    const [first_, spare_] = bot ? [bot.ask, bot.ask] : env.ANTHROPIC_API_KEY ? [askClaude, askGemini] : [askGemini, askClaude];
     // The reading, as /api/ready does it (Claude first, the spare when both keys are set); a failed reading is tried once more.
     const readDeck = async () => {
       let sectorCall = first_(env, deckUrl, secAsk, sectorPrompt(), 2000);   // its own call, next to the main reading
@@ -148,7 +176,7 @@ export async function onRequestPost(ctx) {
     // ---- 2. research --------------------------------------------------------------------------------------------------------------
     await stage('research', { firms: candidates });
     const doSearch = async () => {
-      const s = await searchWeb(env, researchAsk(report, row.note) + TRIED_NOTE + founderNote(row.linkedin) + (how.rules === 5 ? SCORE_NOTE : ''));
+      const s = await (bot ? bot.search : searchWeb)(env, researchAsk(report, row.note) + researchNote);
       if (s.error) return { error: creditWords(s.error) ? `model_no_credit: ${s.error}` : s.error };
       const answer = parseModelJson(answerText(s.content));
       return answer ? { s, answer } : { error: 'model_answer_unreadable' };
@@ -202,7 +230,7 @@ export async function onRequestPost(ctx) {
     // "You have" on the firm cards: one small call; if it fails the cards show "They want" alone and the failure is recorded.
     const q = matchAsk(report.record, research.investors);
     if (q) {
-      const m = await matchCall(env, q);
+      const m = await matchCall(env, q);   // the small API call, on the bot path too
       const answer = m.text ? parseModelJson(m.text) : null;
       if (answer) { const got = applyMatches(research.investors, answer, report.record); research.investors = got.investors; research.match = { ok: true, matched: got.matched, model: m.model, tokens_in: m.in, tokens_out: m.out }; }
       else research.match = { ok: false, reason: m.error || 'unreadable', model: m.model || null };
