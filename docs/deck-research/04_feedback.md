@@ -1,6 +1,6 @@
 # 04. Feedback the founder sees
 
-This file is the wording and the limits of what is said to the founder. It does not decide the numeric score (see [03_scoring.md](03_scoring.md)) and it does not decide which firms are picked (see [05_investor_list.md](05_investor_list.md)).
+This file is the wording and the limits of what is said to the founder, including the Summary. It does not decide the numeric score (see [03_scoring.md](03_scoring.md)) and it does not decide which firms are picked (see [05_investor_list.md](05_investor_list.md)).
 
 ## Flags, strengths, and suggestions
 
@@ -41,6 +41,44 @@ The next-step line under these rules is the same shape as today, with the ready 
 A deck scoring under 7 is never told to "go now". A deck below 5.0 is labeled "Not ready yet."
 
 Score floors in [03_scoring.md](03_scoring.md) can lift the final score after the red cap: strong founders plus strong traction together are at least 9.5, even if reds remain (approved 9:14 AM PT); massive traction (hundreds of thousands of users or more at pre-seed or seed) is at least 9.0; any one super-impressive signal (founder, traction, moat, or an equally exceptional signal) is at least 8.5. The verdict and next-step lines use that floored final score. Reds are still shown as fixes. These floors are part of the pre-seed and seed rules; how they apply at Series A and later is part of the later-stage rules, not yet defined.
+
+
+## Summary
+
+**Approved 10:17 AM PT, America/Los_Angeles. Not yet in code.** The summary is a few plain sentences that tell the founder what is obvious to an investor but not to the founder. Write the lines below, in this order. Where the summary appears on the page is not decided; Alex is making the design. Do not add advice about where to put things in the deck (never "put it on slide 2"). Do not add a "missing must-have" line.
+
+### 1. Founder and traction (exactly one case)
+
+Use exactly one of these four cases.
+
+**Strong founder** means the written super-impressive-founder list in [03_scoring.md](03_scoring.md): an exit; a top university (the eight Ivy League schools plus the current QS World University Rankings top 25); a top company (for example Google); or a senior role building a known product. Hired leadership shown on the team slide who ran or built a known product at a top company also counts.
+
+**Strong traction** uses the existing traction rule in [03_scoring.md](03_scoring.md): sales, users, downloads, and a waitlist always count; any other metric counts only if it is the core metric of that business; strong traction is judged case by case. "Little traction" means the deck does not meet that strong-traction test.
+
+- Neither a strong founder nor strong traction: "Investors at this stage bet on the team or the numbers. No one on the team has a top university, a top company role or an exit yet, so traction has to carry this raise. Get real users or sales first."
+- Strong founder, little traction: "Your background is what carries this raise. Early users would make it much easier."
+- Strong traction, regular team (not a strong founder): "Your numbers carry this raise."
+- Both a strong founder and strong traction: "You have what investors look for. Fix the reds and send it."
+
+### 2. Niche (only when the industry is booming)
+
+Add this line only when the booming-industry super-green is granted — the same signal as in [03_scoring.md](03_scoring.md) and [02_research.md](02_research.md). If it is not granted, skip the line.
+
+Example: "Your space is growing fast right now and investors are actively looking here."
+
+### 3. Raise amount (only when the ask is well off)
+
+Compare the deck's ask with the average round size for the same niche and stage, from Regretamin's own deals data. Never make up a number. Say whether the ask is much higher or much lower than usual, and show that average. Skip this line when the deck has no ask, or when there are not enough deals for a fair average.
+
+This line is information only. It does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
+
+**Proposed, not decided:** a fair average needs **8** deals in the same niche and stage. An ask is well off when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the line when either bar is not met.
+
+### 4. The single biggest fix
+
+End with one plain sentence that names the single biggest thing to fix. If there are remaining reds, pick the most serious red. If there are no reds, pick the most important yellow or gap. If there is nothing material to fix, skip the line. Do not say where to put the fix in the deck.
+
+*Why the summary is better:* a founder can miss what an investor sees first — the team, the numbers, a hot space, an unusual ask, and the one fix that matters most — and the report should say that plainly.
 
 ## One line of advice per firm, and marks beside its name (current code)
 

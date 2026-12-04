@@ -122,6 +122,10 @@ If there is not enough data for the valuation check, omit `valuation_check` (or 
 
 `id` is `{firm slug}:{want id}`. The quote must appear in the deck record.
 
+## Summary (approved, not yet in code)
+
+The report includes a short Summary for the founder. The wording, which lines appear, and in what order are in [04_feedback.md](04_feedback.md). Where the summary appears on the page is not decided.
+
 ## What is saved (current code)
 
 `ready_reports.result` when status is `done` has these top-level keys: `v`, `job`, `good`, `lead`, `next`, `read`, `reds`, `then`, `facts`, `firms`, `wider`, `checks`, `picker`, `record`, `scores`, `company`, `recheck`, `special`, `verdict`, `yellows`, `research`, `sectors_read`, `competitor_sites`, `competitors_named`.
