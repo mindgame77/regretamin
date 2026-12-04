@@ -66,3 +66,48 @@ test('the endpoint: off, signed out, not allowed, refused link, saved', async ()
     assert.equal(ok.status, 200); assert.ok(j.path.startsWith('u-1/')); assert.equal(j.size, PDF.length);
   } finally { globalThis.fetch = real; }
 });
+
+// ---- SlideShare (4 Dec 2026) ---------------------------------------------------------------------------------------------------
+import { isSlideshare, slidePics, picUrl, jpegSize, pdfOfJpegs, fetchSlideshare, fetchPdf as fetchAny, isPdf as isPdfBytes2, SLIDES_MAX } from './link.js';
+// the smallest thing jpegSize accepts: start marker, a frame header saying w x h with 3 components, end marker
+const ssJpeg = (w, h) => new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+const ssPage = (n, key = 'deckkey-161004152759') => Array.from({ length: n }, (_, i) => `<img src="https://image.slidesharecdn.com/${key}/85/Invented-Deck-${i + 1}-320.jpg">`).join('') + '<img src="https://image.slidesharecdn.com/otherdeck-1/85/Related-1-320.jpg">';
+const ssRes = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, body: null, arrayBuffer: async () => (typeof body === 'string' ? new TextEncoder().encode(body) : body).buffer });
+
+test('SlideShare: the page lists the slide pictures; one per slide, in order, the first deck only', () => {
+  const pics = slidePics(ssPage(3) + ssPage(3));
+  assert.deepEqual(pics.map((p) => p.n), [1, 2, 3]); assert.equal(pics[0].key, 'deckkey-161004152759');
+  assert.equal(picUrl(pics[1], 2048), 'https://image.slidesharecdn.com/deckkey-161004152759/75/Invented-Deck-2-2048.jpg');
+  assert.equal(picUrl(pics[1], 320), 'https://image.slidesharecdn.com/deckkey-161004152759/85/Invented-Deck-2-320.jpg');
+  const listed = slidePics('<img srcset="https://image.slidesharecdn.com/k1/85/D-1-320.jpg 320w, https://image.slidesharecdn.com/k1/90/D-1-2048.jpg 2048w">')[0];
+  assert.equal(picUrl(listed, 2048), 'https://image.slidesharecdn.com/k1/90/D-1-2048.jpg');   // the page's own address wins over the built one
+  assert.deepEqual(slidePics('<p>no deck here</p>'), []);
+  assert.ok(isSlideshare(new URL('https://www.slideshare.net/a/b'))); assert.ok(isSlideshare(new URL('https://es.slideshare.net/a/b'))); assert.ok(!isSlideshare(new URL('https://slideshare.net.evil.example/a')));
+});
+
+test('SlideShare: a JPEG tells its size; the PDF holds one page a slide and starts as a PDF must', () => {
+  assert.deepEqual(jpegSize(ssJpeg(2048, 1152)), { w: 2048, h: 1152, gray: false }); assert.equal(jpegSize(new Uint8Array([1, 2, 3, 4])), null);
+  const pdf = pdfOfJpegs([{ w: 2048, h: 1152, gray: false, bytes: ssJpeg(2048, 1152) }, { w: 638, h: 479, gray: false, bytes: ssJpeg(638, 479) }]);
+  const t = new TextDecoder('latin1').decode(pdf);
+  assert.ok(isPdfBytes2(pdf)); assert.ok(t.includes('/Count 2')); assert.equal((t.match(/\/Type \/Page /g) || []).length, 2); assert.ok(t.includes('/Filter /DCTDecode') && t.trimEnd().endsWith('%%EOF'));
+  const xref = Number(t.match(/startxref\n(\d+)/)[1]); assert.equal(t.slice(xref, xref + 4), 'xref');   // the table is where the file says it is
+  const off3 = Number(t.slice(xref).split('\n')[5].slice(0, 10)); assert.equal(t.slice(off3, off3 + 7), '3 0 obj');
+});
+
+test('SlideShare: a link becomes a PDF through the same door as a PDF link; only SlideShare and its picture host are read', async () => {
+  const asked = [];
+  const net = async (url) => {
+    asked.push(url); const u = new URL(url);
+    if (u.hostname === 'www.slideshare.net') return ssRes(200, ssPage(3));
+    if (u.hostname === 'image.slidesharecdn.com' && /-2048\.jpg$/.test(u.pathname)) return ssRes(404, '');
+    if (u.hostname === 'image.slidesharecdn.com' && /-638\.jpg$/.test(u.pathname)) return ssRes(200, ssJpeg(638, 479));
+    return ssRes(500, '');
+  };
+  const got = await fetchAny('https://www.slideshare.net/someone/invented-deck', net);
+  assert.equal(got.error, undefined); assert.ok(isPdfBytes2(got.bytes)); assert.equal(got.slides, 3); assert.equal(got.name, 'invented-deck.pdf');
+  assert.ok(asked.every((a) => /^https:\/\/(www\.slideshare\.net|image\.slidesharecdn\.com)\//.test(a))); assert.equal(asked.length, 5);   // the page, slide 1 at 2048 (missing), then three at 638
+  assert.equal((await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(200, '<p>nothing</p>'))).error, 'not_pdf');
+  assert.equal((await fetchAny('https://www.slideshare.net/x/y', async (url) => (/slideshare\.net/.test(url) ? ssRes(200, ssPage(SLIDES_MAX + 1)) : ssRes(200, ssJpeg(638, 479))))).error, 'too_large');
+  assert.equal((await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(302, '', { location: 'https://evil.example/deck' }))).error, 'bad_link');   // a redirect off SlideShare is refused
+  assert.equal((await fetchAny('https://www.slideshare.net/x/y', async (url) => (/slideshare\.net/.test(url) ? ssRes(200, ssPage(2)) : ssRes(200, 'not a picture')))).error, 'unreachable');
+});
