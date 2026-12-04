@@ -51,7 +51,7 @@ export async function signBody(secret, body) {
 
 // The webhook that wakes the bot: DECK_BOT_WEBHOOK_URL (a Cloudflare secret). Not set: the job only waits in the queue (and the
 // API makes the report after BOT_WAIT_MINUTES). Body: {"event":"deck_job","job_id","report_id","sent_at"}. When
-// DECK_BOT_WEBHOOK_SECRET is set, header X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body with that secret>.
+// DECK_BOT_WEBHOOK_SECRET is set, header x-regretamin-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of `${t}.${body}` with that secret>.
 // Never holds the founder's page up: 5 seconds at most, and a failure changes nothing.
 export async function pingBot(env, jobId, reportId) {
   const url = env && env.DECK_BOT_WEBHOOK_URL;
@@ -59,7 +59,7 @@ export async function pingBot(env, jobId, reportId) {
   try {
     const body = JSON.stringify({ event: 'deck_job', job_id: jobId, report_id: reportId || null, sent_at: new Date().toISOString() });
     const headers = { 'content-type': 'application/json' };
-    if (env.DECK_BOT_WEBHOOK_SECRET) headers['X-Hub-Signature-256'] = `sha256=${await signBody(env.DECK_BOT_WEBHOOK_SECRET, body)}`;
+    if (env.DECK_BOT_WEBHOOK_SECRET) { const t = Math.floor(Date.now() / 1000); headers['x-regretamin-signature'] = `t=${t},v1=${await signBody(env.DECK_BOT_WEBHOOK_SECRET, `${t}.${body}`)}`; }
     const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(5000) });
     return r.ok;
   } catch (e) { return false; }
