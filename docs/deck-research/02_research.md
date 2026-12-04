@@ -68,12 +68,14 @@ Judge this case by case. Do not apply a fixed threshold. Traction looks very dif
 
 Use this as a guide, not a hard bar:
 
+- Sales, users, downloads, and a waitlist always count as traction.
+- Any other metric counts as traction only if it is the **core metric of that business** (approved 9:20 AM PT, America/Los_Angeles). Examples: a bank or payments company — transaction volume yes, impressions no; a video-hosting or media company — views and impressions yes, transactions no. *Why it is better:* we measure the number that proves demand for that specific business. This replaces the earlier standing note that audience impressions always count, and it is the test for when views, clicks, in-product events, or volume may count.
 - Thousands of users counts as strong traction.
 - Above pre-seed, more than $30,000 in sales counts as strong traction.
-- Big audience numbers (for example 300 million impressions, followers, or views) can count as strong traction.
-- Transaction volume counts as traction evidence (approved 9:00 AM PT, America/Los_Angeles). For example, $65,000 of volume is good, and can support strong traction.
+- Downloads and a clearly strong waitlist or sign-up list can count as traction when the evidence is sourced.
+- Transaction volume counts when it is the core metric of that business (approved 9:00 AM PT, America/Los_Angeles). For example, Coinbase’s $65,000 of volume is good, and can support strong traction.
 
-You may also count a clearly strong waitlist or sign-up rate when the evidence is sourced and unusual for this field, but do not stretch a thin number to grant the flag. Write a short factual line and the sources when you grant it. If it is not clearly strong, do not grant it.
+Do not stretch a thin number to grant the flag. Write a short factual line and the sources when you grant it. If it is not clearly strong, do not grant it.
 
 ## 7. Valuation and raise compared with similar startups
 

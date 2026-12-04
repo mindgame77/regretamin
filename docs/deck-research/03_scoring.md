@@ -146,7 +146,7 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 | Flag | Reds it cancels |
 |---|---|
 | Founder exit | 2 |
-| Strong traction now (sales, sign-ups, waitlist, a big audience, or transaction volume) | 2 |
+| Strong traction now (sales, users, downloads, a waitlist, or a core-metric volume for that business) | 2 |
 | Top university / top company | 1 |
 | Repeat founder with a past raise | 1 |
 | Deep niche experience | 1 |
@@ -155,7 +155,7 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 
 **Booming industry right now** is granted only when research finds sourced, recent evidence that this field — not a vague wider trend — is booming (how to judge that is in [02_research.md](02_research.md)). If the evidence is thin, do not grant it.
 
-**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Big audience numbers** (for example 300 million impressions, followers, or views) are a green and **can** count as strong traction. **Transaction volume** also counts as traction evidence (approved 9:00 AM PT, America/Los_Angeles; for example Coinbase’s $65k of volume is good, and can support strong traction).
+**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds. **Sales, users, downloads, and a waitlist always count as traction.** Any other metric counts only if it is the **core metric of that business** (approved 9:20 AM PT, America/Los_Angeles). Examples: a bank or payments company — transaction volume yes, impressions no; a video-hosting or media company — views and impressions yes, transactions no. *Why it is better:* we measure the number that proves demand for that specific business. This replaces the earlier standing note that audience impressions always count, and it is the test for when views, clicks, in-product events, or volume may count. Transaction volume still counts when it is the core metric (approved 9:00 AM PT; for example Coinbase’s $65k).
 
 ### Valuation check: not part of the score
 
@@ -165,9 +165,11 @@ Comparing the asked valuation or raise with similar startups (same stage, sector
 
 **Approved, not yet in code (9:05 AM PT, America/Los_Angeles; stacked 9.5 floor added 9:14 AM PT).** A floor lifts the final score after the red cap. Formula: **final = max(floor, min(base, cap))**. Reds are still shown as things to fix, including when the 9.5 stacked floor applies (reds do not block the floor). If more than one floor applies, use the higher one.
 
-1. **Stacked floor (floor 9.5).** Strong founders and strong traction together mean the final score is at least **9.5**, even if red flags remain. Reds are still shown as things to fix. “Strong founders” uses the same bar as a super-impressive founder (for example an exit, or a top university or top company plus a strong niche record). “Strong traction” uses the existing strong-traction test in this file (sales, sign-ups, a waitlist, a big audience, transaction volume, or similar usage volume). *Why it is better:* decks that are strong on both are what investors compete for, so they should beat single-signal decks.
+1. **Stacked floor (floor 9.5).** Strong founders and strong traction together mean the final score is at least **9.5**, even if red flags remain. Reds are still shown as things to fix. “Strong founders” uses the written super-impressive-founder list below. “Strong traction” uses the test in this file (sales, users, downloads, a waitlist, or a core-metric volume for that business). *Why it is better:* decks that are strong on both are what investors compete for, so they should beat single-signal decks.
 2. **Massive traction (floor 9.0).** At pre-seed or seed, hundreds of thousands of users or more (for example 5 million users) means the final score is at least **9.0**. This also applies when a later-stage deck is being scored with the seed-weight stand-in and has that many users (users win; missing revenue in the file does not block the floor).
-3. **A super-impressive signal (floor 8.5).** Any one of these means the final score is at least **8.5**: a super-impressive founder (for example an exit, or a top university or top company plus a strong niche record); super-impressive traction; a super-impressive moat; or another equally exceptional signal.
+3. **A super-impressive signal (floor 8.5).** Any one of these means the final score is at least **8.5**: a super-impressive founder (list below); super-impressive traction; a super-impressive moat; or another equally exceptional signal.
+
+**Super-impressive founder (written list, approved 9:18 AM PT).** A founder counts if at least one of these is true: an exit; a top university; a top company (for example Google); or a senior role building a known product. This floor still applies when the company has no customers; missing customers stays a yellow. *Why it is better:* two researchers can’t disagree on who gets the floor.
 
 *Why the 8.5 and 9.0 floors are better:* one exceptional signal is what investors actually act on, so it should not be dragged down by deck gaps. The 9.5 stacked floor sits above them so a deck that has both a strong team and strong traction outranks a deck that has only one of those signals.
 
