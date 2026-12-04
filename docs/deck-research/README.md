@@ -7,7 +7,6 @@ This folder describes:
 - **Current code** (what the live report does today, as of 4 Dec 2026, main @ 5e8d5b79).
 - **Approved, not yet in code** (Alex's decisions of 4 Dec 2026). These are the target rules. They do not change the live report until he says to build them.
 - **Proposed, not decided** (ideas only, in [05_investor_list.md](05_investor_list.md)).
-- **Open questions** (listed in [03_scoring.md](03_scoring.md)).
 
 Each rule lives in exactly one file. Other files may point to it; they do not repeat it.
 

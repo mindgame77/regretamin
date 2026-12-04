@@ -7,8 +7,6 @@ There are two layers, kept apart on purpose:
 - **Current code** — what the live report computes today. Do not change it until Alex says to build the new rules.
 - **Approved, not yet in code** — Alex's decisions of 4 Dec 2026. These are the target rules. The report page design does not change, and there are no per-part cards on the page.
 
-Open questions that Alex has not decided are listed at the end, and only there.
-
 ---
 
 ## Current code
@@ -89,12 +87,24 @@ Flags about the deck itself, the raise, or the product can still appear as feedb
 
 ### Weights
 
-Team has weight 2. Every other part has weight 1. That is the approved rule for pre-seed, where team matters most. At seed, traction matters most; the seed weights are still open (see Open questions).
+**Approved, not yet in code.**
+
+| Part | Pre-seed | Seed |
+|---|---|---|
+| Team | 2 | 1.5 |
+| Traction | 1 | 2 |
+| Competitive advantage | 1 | 2 |
+| Problem & idea | 1 | 1 |
+| Market | 1 | 1 |
+| Competition & risks | 1 | 1 |
+| How you will grow | 1 | 1 |
+
+At pre-seed, team matters most (weight 2; every other part 1). At seed, investors judge mostly on traction and defensibility, and team still matters: Traction ×2, Competitive advantage (USP and moat) ×2, Team ×1.5, all other parts ×1.
 
 ### Red vs yellow
 
 - **"Not in the deck" is yellow**, unless it is a must-have for that stage. The exact must-have list per stage is not written yet. Until it is, do not treat a missing slide as red except where a rule below says otherwise. The current-code critical rows (4, 14, 15, 89, 107, 170, 171) are what the live report uses today; they are not automatically the approved must-have list.
-- **Conflicting numbers** (for example $1M revenue but 500 users × $1,000) are **always red**, in any part, at any stage.
+- **Conflicting numbers** (for example $1M revenue but 500 users × $1,000) are **always red**, in any part, at any stage. Super-green flags **can** cancel this red in the score (it then does not count toward the cap), but the red is still shown as something the founder must fix.
 - **A comparison grid** that marks the startup better at everything is **yellow, not red**. The note to the founder is: "nothing is specific; name the one real edge".
 
 ### Competitive advantage (two checks)
@@ -136,18 +146,8 @@ Each flag is granted only when the evidence is real (from the deck, the founder 
 
 **Booming industry right now** is granted only when research finds sourced, recent evidence that this field — not a vague wider trend — is booming (how to judge that is in [02_research.md](02_research.md)). If the evidence is thin, do not grant it.
 
-The exact bar for "strong traction now" is still open.
+**Strong traction now** is judged case by case by the researcher, not by a fixed threshold (how to judge that is in [02_research.md](02_research.md)). It cancels 2 reds.
 
 ### Valuation check: not part of the score
 
 Comparing the asked valuation or raise with similar startups (same stage, sector, region, recent rounds) is **information only**. It may say "more expensive than usual", "in range", or "cheap". It does not change the base score, the cap, or "Ready to send". How to find comparables and how to apply those three labels is in [02_research.md](02_research.md).
-
----
-
-## Open questions
-
-These are not decided. Recommendations are noted, not approved.
-
-1. **Do super-green flags cancel the conflicting-numbers red?** Recommendation: **no**. Conflicting numbers are a trust problem. A founder exit or a booming market does not make the figures add up. The red should stay, count toward the cap, and still be shown.
-2. **Traction threshold for "strong traction now".** A fixed bar per stage (recommended, for example pre-seed $10K monthly revenue, or 1,000 sign-ups, or 5,000 waitlist), or judged case by case in research. A fixed bar is easier to apply the same way every time.
-3. **Seed weights.** Should traction have weight 2 at seed (mirroring team at pre-seed), with every other part at 1? That is the recommendation, not a decision.

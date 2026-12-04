@@ -60,7 +60,20 @@ Look up whether this startup's field — not "technology" or "AI" in general —
 
 A vague climate ("AI is hot", "everyone is talking about climate") is not enough. If the evidence is thin or mixed, do not call it booming. If it is booming, write a short factual line and the sources. If it is not, say nothing.
 
-## 6. Valuation and raise compared with similar startups
+## 6. Whether traction is strong right now
+
+**Approved, not yet in code.** This is evidence only. What it does to the score is in [03_scoring.md](03_scoring.md) (it cancels 2 reds).
+
+Judge this case by case. Do not apply a fixed threshold. Traction looks very different across niches; in future, scoring will differ per niche too.
+
+Use this as a guide, not a hard bar:
+
+- Thousands of users counts as strong traction.
+- Above pre-seed, more than $30,000 in sales counts as strong traction.
+
+You may also count a clearly strong waitlist or sign-up rate when the evidence is sourced and unusual for this field, but do not stretch a thin number to grant the flag. Write a short factual line and the sources when you grant it. If it is not clearly strong, do not grant it.
+
+## 7. Valuation and raise compared with similar startups
 
 **Approved, not yet in code.** This is information for the founder. It is not part of the score (see [03_scoring.md](03_scoring.md)).
 
@@ -82,7 +95,7 @@ State the ask or valuation you compared, the range you used (the two percentiles
 
 The live report already has a separate **ask check** against the usual round size of firms that fit this deck (see [04_feedback.md](04_feedback.md)). That check can change the "next step" line. This valuation comparison is extra context, and it does not change the score or that next-step rule until the approved scoring is built.
 
-## 7. Checking a moat the deck claims
+## 8. Checking a moat the deck claims
 
 **Approved, not yet in code.** How the moat is scored is in [03_scoring.md](03_scoring.md).
 
