@@ -111,3 +111,19 @@ test('SlideShare: a link becomes a PDF through the same door as a PDF link; only
   assert.equal((await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(302, '', { location: 'https://evil.example/deck' }))).error, 'bad_link');   // a redirect off SlideShare is refused
   assert.equal((await fetchAny('https://www.slideshare.net/x/y', async (url) => (/slideshare\.net/.test(url) ? ssRes(200, ssPage(2)) : ssRes(200, 'not a picture')))).error, 'unreachable');
 });
+
+test('SlideShare: the data block names every slide even when the markup shows only the first', () => {
+  const block = '"slides":{"host":"https://image.slidesharecdn.com","title":"Invented-Deck","imageLocation":"deckkey-161004152759","imageSizes":[{"quality":85,"width":320},{"quality":85,"width":638},{"quality":75,"width":2048}]},"x":1,"totalSlides":14,';
+  const pics = slidePics('<img src="https://image.slidesharecdn.com/deckkey-161004152759/75/Invented-Deck-1-2048.jpg">' + block);
+  assert.equal(pics.length, 14);
+  assert.equal(picUrl(pics[13], 2048), 'https://image.slidesharecdn.com/deckkey-161004152759/75/Invented-Deck-14-2048.jpg');
+  assert.equal(picUrl(pics[13], 638), 'https://image.slidesharecdn.com/deckkey-161004152759/85/Invented-Deck-14-638.jpg');
+  assert.equal(slidePics(block.replace('"totalSlides":14', '"totalSlides":9999')).length, 0);   // a silly count is not believed
+});
+
+test('SlideShare: a failure carries a short reason code and never page content', async () => {
+  const a = await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(200, '<title>Just a moment...</title>'));
+  assert.equal(a.error, 'not_pdf'); assert.match(a.why, /^no_slides_\d+_check$/);
+  const b = await fetchAny('https://www.slideshare.net/x/y', async () => ssRes(403, 'no'));
+  assert.equal(b.error, 'unreachable'); assert.equal(b.why, 'page_403');
+});
