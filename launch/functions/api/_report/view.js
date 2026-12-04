@@ -162,14 +162,14 @@ export function buildView(id, report, numbers, phrase, firms, slugs) {
     quarters: list(nr.quarters).filter((q) => Array.isArray(q) && /^\d{4}-\d{2}-\d{2}/.test(String(q[0])) && num(q[1]) != null && num(q[2]) != null).map((q) => [String(q[0]).slice(0, 10), num(q[1]), num(q[2])]).slice(0, 24),
     ask: num(co.ask_usd), stage: text(nb.stage, 20), sector: text(nb.sector || co.sector, 60) || null } : null;
   const ask = num(co.ask_usd);
-  // The five area scores (saved as scores.areas: { team, idea, moat, competition, traction }, each 0 to 10), the weights used for this
+  // The five area scores (saved as scores.areas: { team, idea, moat, competition, traction }, each 0 to 10 with one decimal, like the total; founder, 4 Dec), the weights used for this
   // deck's stage (saved as scores.weights; the "How we score" card shows the ones really used) and the summary (saved as summary: one
   // short paragraph; a list of sentences is joined). A report made before these existed has none: no strip, and the old line stays.
   // An area the deck says nothing about has no number and shows a dash; it is never a zero.
   const ar = r.scores && r.scores.areas && typeof r.scores.areas === 'object' ? r.scores.areas : null;
   const wt = r.scores && r.scores.weights && typeof r.scores.weights === 'object' ? r.scores.weights : {};
   const areas0 = ar ? SCORE_AREAS.map((a) => { const n = ar[a.id] == null || ar[a.id] === '' ? NaN : Number(ar[a.id]), w = Number(wt[a.id]);
-    return { id: a.id, weight: w > 0 && w <= 10 ? w : a.weight, score: n >= 0 && n <= 10 ? Math.round(n) : null }; }) : null;
+    return { id: a.id, weight: w > 0 && w <= 10 ? w : a.weight, score: n >= 0 && n <= 10 ? Math.round(n * 10) / 10 : null }; }) : null;
   const areas = areas0 && areas0.some((a) => a.score != null) ? areas0 : null;
   const summary = text(Array.isArray(r.summary) ? r.summary.filter((x) => typeof x === 'string').join(' ') : r.summary, SUMMARY_MAX) || null;
   return {

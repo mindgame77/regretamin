@@ -27,14 +27,13 @@
   }
 
   // ---- what's exceptional ---------------------------------------------------------------------------------------------------
-  // Every exceptional card carries the fixed mark 12/10 (off the scale), as on the boards and on the old report. It is a mark, not a score from the data.
-  const TWELVE = '<span class="rn-twelve" aria-label="12 out of 10">12<small>/10</small></span>';
+  // An exceptional card is a badge with no number (founder, 4 Dec: "badges with no number, remove 12/10"; it was a fixed mark until then).
   function exceptional(v, W) {
     const e = v.exceptional;
     if (!e.cards.length) return '';   // nothing found: the block is not drawn (rule 0.2); the page goes on with the facts
     // What our own search found about this (a founder's earlier company): the sentence, the amount when a page states one, and the page.
     const found = (c, W) => (c.more ? `<p class="rn-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rn-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : '');
-    const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow">${c.kind ? `<span class="rn-pill">${esc(c.kind)}</span>` : '<span></span>'}${TWELVE}</div><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
+    const card = (c) => `<div class="rn-card rn-exc">${c.kind ? `<div class="rn-excrow"><span class="rn-pill">${esc(c.kind)}</span></div>` : ''}<p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
     return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div></section>`;
   }
 
@@ -234,12 +233,12 @@
     out.push({ k: 'h1', t: w.toolbar_title }, { k: 'p', t: [r.score != null ? `${w.tile_score}: ${r.score}/10` : '', r.fit != null ? `${w.tile_fit}: ${r.fit}` : '', `${w.tile_red}: ${r.red}`].filter(Boolean).join(' · ') });
     if (r.summary) out.push({ k: 'p', t: r.summary });
     if (Array.isArray(r.areas) && r.areas.length) out.push({ k: 'p', t: r.areas.map((a) => `${(w.areas_long || {})[a.id] || a.id}: ${a.score == null ? '–' : a.score}`).join(' · ') });
-    // Same order and same words as the page: the strongest thing first (the view puts it first), the fixed mark 12/10 on every card,
+    // Same order and same words as the page: the strongest thing first (the view puts it first), no number on a card,
     // and under a card "We found:" with the amount when a page states one and the page's address.
     // Nothing found: no heading and no line (rule 0.2, a block with nothing in it is not drawn).
     if (v.exceptional.cards.length) out.push({ k: 'h2', t: w.fixed.exceptional });
     v.exceptional.cards.forEach((c) => {
-      out.push({ k: 'p', t: `${c.kind ? c.kind + ' · ' : ''}12/10: ${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
+      out.push({ k: 'p', t: `${c.kind ? c.kind + ': ' : ''}${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
       if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });
     });
     out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });

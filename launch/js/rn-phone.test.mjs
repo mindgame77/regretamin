@@ -40,10 +40,9 @@ test('the six fixed headers appear in the card or pager', () => {
   const l = make(); const all = l.map((c, i) => c.html + PH.frame(l, i, WORDS)).join('\n');
   for (const k of ['exceptional', 'raise', 'deck', 'competitors', 'tried', 'feedback']) assert.ok(all.includes(RN.esc(site.fixed[k])), k);
 });
-test('every exceptional card carries the fixed 12/10 mark; no picture frame without a picture', () => {
+test('an exceptional card is a badge with no number (no 12/10); no picture frame without a picture', () => {
   const exc = make().filter((c) => c.id.startsWith('exc-')); assert.ok(exc.length);
-  for (const c of exc) assert.ok(/class="rp-twelve"[^>]*>12<small>\/10<\/small>/.test(c.html));
-  assert.ok(!make({ exc: 0 }).some((c) => /rp-twelve/.test(c.html)));   // nothing found: no card, so no mark
+  for (const c of exc) assert.ok(!/rp-twelve|12<small>/.test(c.html) && /rp-pill-g/.test(c.html));
   assert.ok(!/<img/.test(make({ nopic: true })[0].html) && /rp-hold/.test(make({ nopic: true })[0].html));   // no picture: the placeholder square
 });
 test('deck: every card is a slide, comments are chunked and none is lost', () => {

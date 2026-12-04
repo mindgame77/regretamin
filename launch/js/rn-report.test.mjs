@@ -28,7 +28,7 @@ const pdfText = (d) => d.content.map((b) => (Array.isArray(b.text) ? b.text.map(
 const page = (v) => R.render(v, W, null, {});
 const copy = (v) => R.aiText(v, W), pdf = (v) => pdfText(R.pdfDoc(v, W));
 
-test('every exceptional card: the strongest first, 12/10, kind, text, slide, in the page, the PDF and the copy', () => {
+test('every exceptional card: the strongest first, kind, text, slide, and no number (no 12/10), in the page, the PDF and the copy', () => {
   const v = view(), p = strip(page(v)).join('\n');
   for (const [name, txt] of [['page', p], ['copy', copy(v)], ['pdf', pdf(v)]]) {
     const at = (s) => { const i = txt.indexOf(s); assert.ok(i >= 0, `${name}: ${s}`); return i; };
@@ -36,9 +36,8 @@ test('every exceptional card: the strongest first, 12/10, kind, text, slide, in 
     assert.ok(at('The rule changes in March.') < at('Ann Lee built Lunch Co'), name + ': order of the page');
     for (const s of ['Lead with this', 'Buyers must switch by then.', 'Slide 9', 'Slide 3']) at(s);
   }
-  assert.equal((copy(v).match(/12\/10/g) || []).length, 3, 'the fixed mark on every card');
-  assert.equal((pdf(v).match(/12\/10/g) || []).length, 3);
-  assert.equal((p.match(/12\n\/10/g) || []).length, 3, 'and on the page');
+  // Founder, 4 Dec: badges with no number.
+  assert.ok(!copy(v).includes('12/10') && !pdf(v).includes('12/10') && !/12\n?\/10/.test(p) && !page(v).includes('rn-twelve'));
 });
 
 test('the "We found" line: amount when there is one, the sentence and the source link', () => {

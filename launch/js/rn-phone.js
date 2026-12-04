@@ -31,7 +31,7 @@
     const cs = v.exceptional.cards;
     if (!cs.length) return [];
     return cs.map((c, i) => ({ id: 'exc-' + i, tone: 'green', section: null, html: head('exceptional', W.fixed.exceptional)
-      + white(`<div class="rp-row rp-excrow">${c.kind ? pill(c.kind, 'rp-pill-g') : '<span></span>'}<span class="rp-twelve" aria-label="12 out of 10">12<small>/10</small></span></div><p class="rp-big">${esc(c.what)}</p>${c.why ? `<p class="rp-small">${esc(c.why)}</p>` : ''}${c.more ? `<p class="rp-small rp-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rp-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : ''}${c.where ? `<div class="rp-foot">${pill(c.where)}</div>` : ''}`) }));
+      + white(`${c.kind ? `<div class="rp-row rp-excrow">${pill(c.kind, 'rp-pill-g')}</div>` : ''}<p class="rp-big">${esc(c.what)}</p>${c.why ? `<p class="rp-small">${esc(c.why)}</p>` : ''}${c.more ? `<p class="rp-small rp-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rp-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : ''}${c.where ? `<div class="rp-foot">${pill(c.where)}</div>` : ''}`) }));
   }
   // 3. The four facts, always the same four.
   function facts(v, W) {

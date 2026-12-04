@@ -74,6 +74,10 @@ test("what's exceptional: two or four, never three, never more than four; a top 
   assert.ok(!isTopUniversity({ kind: 'University', what: 'Both founders studied at Alpha University' }));
   assert.ok(!isTopUniversity({ kind: 'Timing', what: 'Offices in Cambridge and Berkeley; the limit is summit capacity' }));   // places, and no "mit" inside a word
   assert.ok(!isTopUniversity({ kind: 'Team', what: 'Signed Duke Energy and Columbia Sportswear as customers' }));
+  // Founder, 4 Dec: the eight Ivies plus the QS top 25.
+  assert.ok(isTopUniversity({ kind: 'University', what: 'PhD at ETH Zurich, MSc at Tsinghua' })); assert.ok(isTopUniversity({ kind: 'Team', what: 'Both studied at Dartmouth' }));
+  assert.ok(isTopUniversity({ kind: 'Team', what: 'MBA from Harvard Business School' }));
+  assert.ok(!isTopUniversity({ kind: 'University', what: 'Studied at Penn State and holds ETH' })); assert.ok(!isTopUniversity({ kind: 'University', what: 'Studied at Duke and at Georgia Tech' }));   // off the list now
   assert.ok(!isTopUniversity({ kind: 'Team', what: 'Graduated from a school in Chicago' }));   // a place, not the university
 });
 
@@ -376,7 +380,7 @@ test('the five area scores and the summary: only when the report holds them, nev
   const old = buildView('id', base, null, null, null, null).result;
   assert.equal(old.areas, null); assert.equal(old.summary, null);
   const r = buildView('id', { ...base, scores: { deck: 6.3, areas: { team: 7.4, idea: 6, moat: 9, competition: null, traction: '4' } }, summary: 'x'.repeat(200), }, null, null, null, null).result;
-  assert.deepEqual(r.areas.map((a) => [a.id, a.score, a.weight]), [['team', 7, 2], ['idea', 6, 1], ['moat', 9, 2], ['competition', null, 1], ['traction', 4, 1.5]]);
+  assert.deepEqual(r.areas.map((a) => [a.id, a.score, a.weight]), [['team', 7.4, 2], ['idea', 6, 1], ['moat', 9, 2], ['competition', null, 1], ['traction', 4, 1.5]]);
   assert.ok(r.summary.length <= 160);
   const st = buildView('id', { ...base, scores: { deck: 6, areas: { team: 7 }, weights: { team: 1.5, traction: 2, moat: 99 } }, summary: ['One.', 'Two.'] }, null, null, null, null).result;
   assert.deepEqual(st.areas.map((a) => a.weight), [1.5, 1, 2, 1, 2]); assert.equal(st.summary, 'One. Two.');   // this deck's stage weights; a bad weight falls back

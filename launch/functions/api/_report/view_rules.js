@@ -1,42 +1,48 @@
 // The parts of the new report page that wait for the founder. Each is one small thing to fill in or change, here and nowhere else.
 // Nothing in this file is a number or a word the reader sees as a fact: it only decides what is shown.
 
-// "A top university always counts and is always shown" (build plan). Founder, 3 Dec 2026: the top 25 from our own data, not the reading's
-// opinion and not all 120 universities we know.
-// How the 25 were counted (3 Dec 2026, live database, read only): for each known university (v2_founder_org_aliases, kind 'uni'), the number
-// of startups with a shown deal that have a founder who studied there (v2_founder_facts 'university'); the 25 with the most. Stanford 1,043
-// ... Brown 135; the 26th had 133. Count again when the founder data grows a lot, and replace the list here and nowhere else.
+// "A top university always counts and is always shown" (build plan). Founder, 4 Dec 2026: the eight Ivy League schools plus the top 25 of
+// the QS World University Rankings (as written in docs/deck-research/03_scoring.md: QS 2027). 29 schools; four Ivies are outside the QS
+// top 25 and count anyway. (3 Dec to 4 Dec the list was the 25 universities with the most funded founders in our own data.)
+// One list, here and nowhere else. When QS publishes a new ranking, replace the QS part and keep all eight Ivies.
+// A graduate or professional school of a listed university counts (Harvard Business School); a specialist school that is not on the
+// list does not count on its own.
 //   full:  names that count wherever a card says them.
 //   short: names people really write ("MIT", "Wharton"). They count only on a card about studying (its kind is University, or its words say
-//          degree, studied, PhD and the like), because "Columbia", "Duke" or "Berkeley" alone can be a place or a company. Names that are
-//          mostly places (Chicago, Washington, Michigan, Brown, Illinois) have no short form.
-// TRUST_READING false: the reading calling a card "University" is not enough any more; the card must name one of the 25.
+//          degree, studied, PhD and the like), because "Columbia", "Berkeley" or "Imperial" alone can be a place or a company. Names that
+//          are mostly places or common words (Chicago, Melbourne, Brown), or that mean something else too (ETH the coin, Penn State,
+//          NTU in Taiwan), have no short form.
+// TRUST_READING false: the reading calling a card "University" is not enough; the card must name a school on the list.
 export const TOP_UNIVERSITIES = [
-  {"name": "Stanford", "full": ["Stanford University", "Stanford Graduate School of Business"], "short": ["Stanford"]},
-  {"name": "Harvard", "full": ["Harvard University", "Harvard Business School", "Harvard College", "Harvard Law School", "Harvard Medical School"], "short": ["Harvard", "HBS"]},
   {"name": "MIT", "full": ["Massachusetts Institute of Technology", "MIT Sloan"], "short": ["MIT"]},
-  {"name": "UC Berkeley", "full": ["University of California, Berkeley", "UC Berkeley"], "short": ["Berkeley"]},
-  {"name": "UPenn", "full": ["University of Pennsylvania", "Wharton School"], "short": ["UPenn", "Penn", "Wharton"]},
-  {"name": "Columbia", "full": ["Columbia University", "Columbia Business School"], "short": ["Columbia"]},
+  {"name": "Imperial College London", "full": ["Imperial College London", "Imperial College"], "short": ["Imperial"]},
+  {"name": "Stanford", "full": ["Stanford University", "Stanford Graduate School of Business"], "short": ["Stanford"]},
+  {"name": "Oxford", "full": ["University of Oxford", "Oxford University"], "short": ["Oxford"]},
+  {"name": "Harvard", "full": ["Harvard University", "Harvard Business School", "Harvard College", "Harvard Law School", "Harvard Medical School"], "short": ["Harvard", "HBS"]},
+  {"name": "Cambridge", "full": ["University of Cambridge", "Cambridge University"], "short": ["Cambridge"]},
+  {"name": "Caltech", "full": ["California Institute of Technology", "Caltech"], "short": []},
+  {"name": "ETH Zurich", "full": ["ETH Zurich", "ETH Zürich"], "short": []},
+  {"name": "UCL", "full": ["University College London"], "short": ["UCL"]},
+  {"name": "NUS", "full": ["National University of Singapore"], "short": ["NUS"]},
+  {"name": "The University of Hong Kong", "full": ["University of Hong Kong"], "short": ["HKU"]},
+  {"name": "NTU Singapore", "full": ["Nanyang Technological University"], "short": []},
+  {"name": "Peking University", "full": ["Peking University"], "short": ["PKU"]},
+  {"name": "Tsinghua University", "full": ["Tsinghua University", "Tsinghua"], "short": []},
+  {"name": "UPenn", "full": ["University of Pennsylvania", "Wharton School"], "short": ["UPenn", "Wharton"]},
   {"name": "Cornell", "full": ["Cornell University"], "short": ["Cornell"]},
   {"name": "Yale", "full": ["Yale University"], "short": ["Yale"]},
-  {"name": "Cambridge", "full": ["University of Cambridge", "Cambridge University"], "short": ["Cambridge"]},
-  {"name": "Oxford", "full": ["University of Oxford", "Oxford University"], "short": ["Oxford"]},
-  {"name": "Carnegie Mellon", "full": ["Carnegie Mellon University"], "short": ["Carnegie Mellon", "CMU"]},
-  {"name": "Princeton", "full": ["Princeton University"], "short": ["Princeton"]},
-  {"name": "Michigan", "full": ["University of Michigan"], "short": ["Michigan"]},
-  {"name": "UCLA", "full": ["University of California, Los Angeles"], "short": ["UCLA"]},
-  {"name": "Duke", "full": ["Duke University"], "short": ["Duke"]},
-  {"name": "Northwestern", "full": ["Northwestern University"], "short": ["Northwestern", "Kellogg"]},
-  {"name": "Tel Aviv University", "full": ["Tel Aviv University"], "short": []},
-  {"name": "NYU", "full": ["New York University"], "short": ["NYU"]},
-  {"name": "USC", "full": ["University of Southern California"], "short": ["USC"]},
-  {"name": "Illinois", "full": ["University of Illinois at Urbana-Champaign", "University of Illinois Urbana-Champaign", "University of Illinois"], "short": ["UIUC"]},
-  {"name": "Georgia Tech", "full": ["Georgia Institute of Technology"], "short": ["Georgia Tech"]},
-  {"name": "Chicago", "full": ["University of Chicago"], "short": ["UChicago", "Booth"]},
-  {"name": "Washington", "full": ["University of Washington"], "short": []},
+  {"name": "CUHK", "full": ["Chinese University of Hong Kong"], "short": ["CUHK"]},
+  {"name": "UNSW Sydney", "full": ["University of New South Wales", "UNSW Sydney"], "short": ["UNSW"]},
   {"name": "Johns Hopkins", "full": ["Johns Hopkins University"], "short": ["Johns Hopkins"]},
-  {"name": "Brown", "full": ["Brown University"], "short": []}
+  {"name": "UC Berkeley", "full": ["University of California, Berkeley", "UC Berkeley"], "short": ["Berkeley", "UCB"]},
+  {"name": "EPFL", "full": ["École polytechnique fédérale de Lausanne", "Ecole polytechnique federale de Lausanne", "EPFL"], "short": []},
+  {"name": "Melbourne", "full": ["University of Melbourne"], "short": []},
+  {"name": "Chicago", "full": ["University of Chicago"], "short": ["UChicago", "Booth"]},
+  {"name": "TUM", "full": ["Technical University of Munich", "Technische Universität München", "TU Munich"], "short": ["TUM"]},
+  {"name": "Brown", "full": ["Brown University"], "short": []},
+  {"name": "Columbia", "full": ["Columbia University", "Columbia Business School"], "short": ["Columbia"]},
+  {"name": "Dartmouth", "full": ["Dartmouth College", "Tuck School of Business"], "short": ["Dartmouth", "Tuck"]},
+  {"name": "Princeton", "full": ["Princeton University"], "short": ["Princeton"]}
 ];
 export const TRUST_READING = false;
 

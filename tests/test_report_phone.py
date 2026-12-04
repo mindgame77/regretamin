@@ -38,7 +38,7 @@ def test_one_address_for_the_founder_and_no_other_link_to_the_phone_page():
     assert all(os.path.basename(h) in allowed for h in hits), hits
 
 
-def test_every_exceptional_card_carries_the_fixed_mark_on_both_reports():
-    # Founder, 3 Dec: "12/10" is on the boards and on the old report. It is a fixed mark (off the scale), not a number from the data.
+def test_an_exceptional_card_carries_no_number_on_either_report():
+    # Founder, 4 Dec: "badges with no number. Remove 12/10." (On 3 Dec it was a fixed mark; this replaces that.)
     for f in ('rn-report.js', 'rn-phone.js'):
-        assert '12<small>/10</small>' in open(os.path.join(ROOT, 'launch', 'js', f), encoding='utf-8').read(), f
+        assert '12<small>/10</small>' not in open(os.path.join(ROOT, 'launch', 'js', f), encoding='utf-8').read(), f
