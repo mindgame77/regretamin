@@ -55,7 +55,7 @@
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rp-small">${esc(W.ask_none)}</p>`;
     // the same drawing as the desktop (rn-report.js askCurve): ring dots, the line of quarterly averages, highest, lowest and latest marked
-    const inside = R.askCurve(rd, { X0: 44, X1: 310, Y0: 186, Y1: 14, lx: 39, ly: 208, cx: 'rp-cx', fx: 11, r: 2.3, sw: 1, lw: 3, big: 6, small: 3.2, fs: 13, max: 5, median: W.chart_median });
+    const inside = R.askCurve(rd, { X0: 44, X1: 310, Y0: 186, Y1: 14, lx: 39, ly: 208, cx: 'rp-cx', fx: 11, r: 2.3, sw: 1, lw: 3, big: 6, small: 3.2, fs: 13, max: 5 });
     return `<svg viewBox="0 0 320 220" role="img" aria-label="${esc(W.ask_title)}" class="rp-chart">${inside}</svg><p class="rp-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p>`;
   }
   const ask = (v, W) => ({ id: 'ask', tone: 'cream', section: 1, html: head('ask', W.ask_title) + white(chart(v.raise.rounds, W)) });
