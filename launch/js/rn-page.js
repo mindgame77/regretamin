@@ -10,6 +10,12 @@
   const W = Object.assign({}, WORDS.words, { fixed: WORDS.fixed });
   const root = document.getElementById('rn-root'), head = document.getElementById('rn-hd');
   const id = new URLSearchParams(location.search).get('report') || '';
+  const EXAMPLE = id === 'example';   // the example report: see start()
+  if (EXAMPLE) {
+    WORDS.words.toolbar_title = W.toolbar_title = WORDS.words.example_title || W.toolbar_title; document.title = W.toolbar_title;
+    document.body.classList.add('rn-example');
+    root.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href*="report=example"]'); if (a && /^\/investors\//.test(a.getAttribute('href'))) { e.preventDefault(); location.href = '/investors/'; } });
+  }
   if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) { location.replace('/report-phone/' + location.search); return; }   // a phone gets the card report (step 5)
   // A window made narrow AFTER the page opened switches too (founder, 4 Dec: a window dragged under 640 wide kept the computer page and its tiles ran off).
   if (window.matchMedia) { const mq = window.matchMedia('(max-width: 640px)'), go = (e) => { if (e.matches) location.replace('/report-phone/' + location.search); }; mq.addEventListener ? mq.addEventListener('change', go) : mq.addListener && mq.addListener(go); }
@@ -82,6 +88,18 @@
   }
 
   async function start() {
+    // The example report (the home page's "Show me a report"): a report made from a famous public deck, stored with the site. No sign-in,
+    // nothing read from the database, nothing sent: the feedback box is not drawn and "See all firms" opens the Investors page.
+    if (EXAMPLE) {
+      let ses = null; try { ses = sb ? ((await sb.auth.getSession()).data || {}).session : null; } catch (e) { ses = null; }
+      head.innerHTML = RN.header(W, { signed: !!ses });
+      wait(W.loading);
+      const q = await fetch('/assets/example/report.json', { cache: 'no-cache' }).catch(() => null);
+      const j = q && q.ok ? await q.json().catch(() => null) : null;
+      if (!j || !j.view) return say(W.not_found);
+      view = j.view; paint(); logos().then((lg) => { extras = Object.assign(extras, { logos: lg }); paint(); });
+      return;
+    }
     if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) { head.innerHTML = RN.header(W, { signed: false }); return say(W.not_found); }
     const { data } = await sb.auth.getSession(); const ses = data && data.session;
     head.innerHTML = RN.header(W, { signed: !!ses });
