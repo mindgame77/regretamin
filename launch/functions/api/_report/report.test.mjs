@@ -2,11 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { onRequestPost } from '../report.js';
-import { legacyPost as oldReady } from '../ready.js';
-import { legacyPost as oldResearch } from '../research.js';
 import { switchState, mayUse, progress, LINES, POINTS, failScreen, retryable, once, limitResearch, jobOf, draftOf } from './job.js';
 import { CHECKLIST } from '../_ready/checklist.js';
-import { botOn, signBody } from './bot.js';
+import { signBody } from './bot.js';
 import { systemPrompt } from '../_ready/rules.js';
 import { sectorPrompt } from '../_ready/sectors.js';
 
@@ -36,8 +34,8 @@ const MAIN = { company: { name: 'Invented Co', stage: 'Seed', sector: 'Consumer'
 
 // A dry run of /api/report with stand-ins for the database (as the signed-in visitor sees it) and the model.
 function world(o = {}) {
-  const { credits = 'ok', charge = 'ok', paid = false, claim = true, status = 'new', result = null, user = { id: 'u1', email: 'founder@invented.test' }, searchFail = 0, mainFail = 0, quickFail = false } = o;
-  const calls = [], st = { row: { id: ID, deck_path: 'u1/a.pdf', linkedin: null, note: null, status, result }, paid, charges: 0, searchTries: 0, mainTries: 0, progress: [], picksLogged: null, quickFail };
+  const { credits = 'ok', charge = 'ok', paid = false, claim = true, status = 'new', result = null, user = { id: 'u1', email: 'founder@invented.test' }, quickFail = false } = o;
+  const calls = [], st = { row: { id: ID, deck_path: 'u1/a.pdf', linkedin: null, note: null, status, result }, paid, charges: 0, progress: [], picksLogged: null, quickFail, pings: [], queue: o.queue || { status: 'answered', job_id: 'j1', answers: o.answers || RECORD_ANSWERS() } };
   const fetchStub = async (url, opt = {}) => {
     const u = String(url), body = opt.body ? JSON.parse(opt.body) : null;
     calls.push(u.replace(/\?.*/, '').replace('https://db.example', ''));
@@ -45,6 +43,9 @@ function world(o = {}) {
     if (u.includes('/rest/v1/ready_reports') && (opt.method || 'GET') === 'GET') return ok([st.row]);
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH' && st.quickFail && body.status === 'done') return new Response('{"message":"gone"}', { status: 500 });
     if (u.includes('/rest/v1/ready_reports') && opt.method === 'PATCH') { st.patched = (st.patched || 0) + 1; Object.assign(st.row, body); return new Response(null, { status: 204 }); }
+    if (u.includes('/rpc/report_bot_queue')) { st.queued = body; return ok(st.queue); }
+    if (u.includes('/rpc/report_bot_claim')) { st.row.status = 'working'; st.row.result = { ...(st.row.result || {}), job: { v: 1, kind: 'full', bot: 'finishing' } }; return ok(o.botClaim !== false); }
+    if (u.startsWith('https://hook.example')) { st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['x-regretamin-signature'] || null }); return ok({}); }
     if (u.includes('/rpc/report_paid')) return ok(st.paid);
     if (u.includes('/rpc/report_credits_ok')) return ok({ status: credits, need: 25, left: 3 });
     if (u.includes('/rpc/report_claim')) { if (claim) { st.row.status = 'working'; st.row.result = { ...(st.row.result || {}), job: { ...((st.row.result || {}).job || {}), v: 1, kind: 'full' } }; } return ok(claim); }
@@ -54,23 +55,15 @@ function world(o = {}) {
     if (u.includes('/storage/v1/object/sign/')) return ok({ signedURL: '/object/sign/decks/u1/a.pdf?token=t' });
     if (u.includes('api.anthropic.com')) {
       const sys = typeof body.system === 'string' ? body.system : JSON.stringify(body.system);
-      if (/narrow sectors it belongs to/.test(sys)) return ok({ content: [{ type: 'text', text: JSON.stringify({ sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }] }) }], usage: { input_tokens: 5, output_tokens: 5 } });
-      if (/You research the market/.test(sys)) { st.searchTries++; if (st.searchTries <= searchFail) return new Response('{"error":"overloaded"}', { status: 529 }); return ok({ stop_reason: 'end_turn', content: CONTENT, usage: { input_tokens: 7, output_tokens: 3 } }); }
       if (/compare what venture firms say/.test(sys)) return ok({ content: [{ type: 'text', text: '{"matches":[]}' }], usage: { input_tokens: 1, output_tokens: 1 } });
-      st.mainTries++; if (st.mainTries <= mainFail) return new Response('{"error":"overloaded"}', { status: 529 });
-      return ok({ content: [{ type: 'text', text: JSON.stringify(MAIN) }], usage: { input_tokens: 10, output_tokens: 5 } });
+      // the site makes no reading and no research of its own: any other model call is a failure of the test
+      throw new Error('the site called the model for something other than the "You have" match');
     }
     if (u.includes('/rpc/v2_ready_firms_v3')) { (st.v3 = st.v3 || []).push(body); return ok(V3); }
     if (u.includes('/rpc/v2_ready_research')) return ok({ competitors: [], skip: [], rounds: null, stage: 'Seed', sector_known: true });
     if (u.includes('/rpc/v2_ready_firm_tips')) return ok([]);
     if (u.includes('/rpc/v2_firm_signals_for')) return ok({ signals: [] });
     if (u.includes('/rpc/v2_ready_ask_peers')) return ok(null);
-    // the old path's own calls (used only by the same-result test)
-    if (u.includes('/rpc/ready_credits_ok')) return ok({ status: 'ok', need: 10, left: 90 });
-    if (u.includes('/rpc/ready_research_charged')) return ok(false);
-    if (u.includes('/rpc/ready_charge')) { st.old = (st.old || []).concat(body.p_kind); return ok({ status: 'ok' }); }
-    if (u.includes('/rpc/ready_picks_save')) { st.oldPicks = body.p_picks; return ok({ status: 'ok', logged: 2 }); }
-    if (u.includes('/rpc/ready_picks_open')) return ok(st.oldPicks);
     throw new Error('unexpected ' + u);
   };
   const env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k', REPORT_ONE: '1', REPORT_RETRY_MS: '0', ...(o.env || {}) };
@@ -80,50 +73,32 @@ function world(o = {}) {
 const withFetch = async (w, fn) => { const real = globalThis.fetch; globalThis.fetch = w.fetchStub; try { return await fn(); } finally { globalThis.fetch = real; } };
 const idx = (calls, part) => calls.findIndex((c) => c.includes(part));
 
-test('the whole report in one run: checked first, charged once and only after the slow work, saved, and the old two-part functions are never called', async () => {
+test('the whole report in one run: checked first, charged once and only after the bot has answered, saved, and the old two-part functions are never called', async () => {
   const w = world();
   const r = await withFetch(w, async () => (await w.ask()).json());
   assert.ok(r.report && r.report.research, JSON.stringify(r).slice(0, 300));
   assert.equal(w.st.row.status, 'done');
   assert.equal(w.st.charges, 1);
   const c = w.calls;
-  assert.ok(idx(c, 'report_credits_ok') < idx(c, 'report_claim') && idx(c, 'report_claim') < idx(c, 'api.anthropic.com'));      // asked before the model
-  assert.ok(idx(c, 'report_charge') > c.lastIndexOf('https://api.anthropic.com/v1/messages'));       // after every model call except the small "You have" one
-  // the charge comes after the search and after the second picker call (the firms checked again), before the quick steps
+  assert.ok(idx(c, 'report_credits_ok') < idx(c, 'report_bot_queue') && idx(c, 'report_bot_queue') < idx(c, 'report_bot_claim'));   // checked, then the bot's answers
+  assert.ok(!c.some((x) => x.includes('anthropic')) || idx(c, 'api.anthropic.com') > idx(c, 'report_charge'));                      // no model call before the charge
+  // the charge comes after the second picker call (the firms checked again), before the quick steps
   assert.ok(idx(c, 'report_charge') > c.lastIndexOf('/rpc/v2_ready_firms_v3'));
   assert.ok(idx(c, 'report_charge') < idx(c, 'report_picks_log') && idx(c, 'report_picks_log') < idx(c, 'v2_ready_firm_tips'));
-  for (const old of ['ready_credits_ok', 'ready_charge', 'ready_picks_save', 'ready_picks_open', 'ready_research_charged']) assert.ok(!c.some((x) => x.endsWith('/rpc/' + old)), old);
+  for (const old of ['ready_credits_ok', 'ready_charge', 'ready_picks_save', 'ready_picks_open', 'ready_research_charged', 'report_claim']) assert.ok(!c.some((x) => x.endsWith('/rpc/' + old)), old);
   assert.equal(w.st.v3.length, 2);                                       // the report-time picks, then the picks again with the competitors found
   assert.deepEqual(w.st.v3[1].p_competitors.slice(0, 1), ['Widgetly']);
   assert.equal(r.report.v, 3); assert.equal(r.report.research.competitors[0].name, 'Widgetly');
   assert.equal(r.job.kind, 'full'); assert.equal(r.job.stage, 'done'); assert.equal(r.job.price, 25);
   assert.equal(w.st.row.result.job.kind, 'full'); assert.ok(!('draft' in w.st.row.result.job));      // the finished report carries no draft
+  assert.equal(w.st.row.model, 'grok-bot');                              // the research is the bot's, never the site's
   assert.ok(w.st.picksLogged.firms.length >= 5);                         // every firm is paid for, so every firm is stored and logged at once
 });
-
-test('the same report the two old calls make: same company, same scores, same firms and research for the same answers', async () => {
-  const a = world({ env: { REPORT_ONE: '1' } });
-  const one = await withFetch(a, async () => (await a.ask()).json());
-  const b = world();
-  b.st.row = { id: ID, deck_path: 'u1/a.pdf', linkedin: null, note: null, status: 'new', result: null };
-  const oldEnv = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', ANTHROPIC_API_KEY: 'k' };
-  const mk = (fn, path) => fn({ env: oldEnv, request: new Request('https://site.example/api/' + path, { method: 'POST', headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: JSON.stringify({ id: ID }) }) });
-  const two = await withFetch(b, async () => { await (await mk(oldReady, 'ready')).json(); return (await mk(oldResearch, 'research')).json(); });
-  const mine = one.report, theirs = two.report;
-  assert.deepEqual(mine.company, theirs.company);
-  assert.deepEqual(mine.scores, theirs.scores);
-  assert.deepEqual(mine.firms.map((f) => f.slug), theirs.firms.map((f) => f.slug));
-  assert.deepEqual(mine.research.competitors.map((c) => c.name), theirs.research.competitors.map((c) => c.name));
-  assert.deepEqual(mine.research.tried.map((t) => t.name), ['OldWidget', 'Gizmo']);          // "Closed it, kind of" has no status: left out here, as vetted() empties it
-  assert.equal(mine.recheck.done, theirs.recheck.done);
-  assert.deepEqual(b.st.old, ['report', 'research']);                    // the old path still charges 10 and 15 in two kinds
-});
-
 test('not enough credits: nothing is read, nothing is charged, the row stays as it was', async () => {
   const w = world({ credits: 'out' });
   const res = await withFetch(w, () => w.ask());
   assert.equal(res.status, 402); assert.deepEqual(await res.json(), { error: 'out_of_credits', need: 25, left: 3 });
-  assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim')));
+  assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim') || c.includes('report_bot')));
   assert.equal(w.st.row.status, 'new');
   const cap = world({ credits: 'limit' });
   const rc = await withFetch(cap, () => cap.ask()); assert.equal(rc.status, 429); assert.equal((await rc.json()).error, 'daily_limit');
@@ -141,27 +116,18 @@ test('the credits are gone while the report is made: not delivered, not charged,
   assert.equal(w.st.row.result.job.fail.code, 'out_of_credits');
 });
 
-test('a part that fails is tried once more: the search fails once and the report is made, with one charge', async () => {
-  const w = world({ searchFail: 1 });
+test('the bot gave no research or no reading: no charge, no partial report, nothing made by the site, and the page is told which screen fits', async () => {
+  const noResearch = RECORD_ANSWERS(); delete noResearch.research;
+  const w = world({ answers: noResearch });
   const r = await withFetch(w, async () => (await w.ask()).json());
-  assert.equal(w.st.searchTries, 2); assert.ok(r.report && r.report.research); assert.equal(w.st.charges, 1);
-  const m = world({ mainFail: 1 });
-  const rm = await withFetch(m, async () => (await m.ask()).json());
-  assert.equal(m.st.mainTries, 2); assert.ok(rm.report); assert.equal(m.st.charges, 1);
-});
-
-test('a part that fails twice: no charge, no partial report, and the page is told which screen fits', async () => {
-  const w = world({ searchFail: 5 });
-  const r = await withFetch(w, async () => (await w.ask()).json());
-  assert.equal(w.st.searchTries, 2);                                     // once, then one retry, then stop
-  assert.equal(r.error, 'model_529'); assert.equal(w.st.charges, 0); assert.equal(w.st.row.status, 'failed');
-  assert.equal(w.st.row.result.research, undefined); assert.equal(w.st.row.result.firms, undefined);   // the reading is not left behind
-  assert.deepEqual(w.st.row.result.job.fail, { code: 'model_529', screen: 'still_working', paid: false });
-  const d = world({ mainFail: 5 });
+  assert.equal(r.error, 'bot_answer_missing'); assert.equal(w.st.charges, 0); assert.equal(w.st.row.status, 'failed');
+  assert.equal(w.st.row.result.research, undefined); assert.equal(w.st.row.result.firms, undefined);
+  assert.ok(!w.calls.some((c) => c.includes('anthropic')));
+  const noReading = RECORD_ANSWERS(); delete noReading.reading;
+  const d = world({ answers: noReading });
   const rd = await withFetch(d, async () => (await d.ask()).json());
-  assert.equal(d.st.mainTries, 2); assert.equal(d.st.charges, 0); assert.equal(rd.error, 'model_529');
+  assert.equal(rd.error, 'bot_answer_missing'); assert.equal(d.st.charges, 0); assert.ok(!d.calls.some((c) => c.includes('anthropic')));
 });
-
 test('charged, then a quick step breaks: the draft is saved, and pressing again finishes with no second charge, no credit check, no model', async () => {
   const w = world({ quickFail: true });
   const first = await withFetch(w, async () => (await w.ask()).json());
@@ -178,7 +144,7 @@ test('charged, then a quick step breaks: the draft is saved, and pressing again 
 });
 
 test('a run that is alive is not started twice; a saved report is opened, never made twice; an old-path report stays on the old path', async () => {
-  const live = world({ claim: false, status: 'working', result: { job: { kind: 'full', stage: 'research' } } });
+  const live = world({ queue: { status: 'busy' }, status: 'working', result: { job: { kind: 'full', stage: 'research' } } });
   const r = await withFetch(live, async () => (await live.ask()).json());
   assert.equal(r.running, true); assert.equal(r.job.stage, 'research');
   assert.ok(!live.calls.some((c) => c.includes('anthropic') || c.includes('report_charge')));
@@ -252,22 +218,6 @@ test('failing clean: which screen, which errors are tried again, and the retry h
   assert.equal(n, 2); assert.equal(twice.error, 'model_529');
 });
 
-test('the copies of the model calls still match the originals (the old files are live and are not imported)', () => {
-  const read = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-  const copy = read('./model.js'), ready = read('../ready.js'), research = read('../research.js');
-  // one function's text, found by its name and cut at the brace that closes it, comments and spacing ignored
-  const fn = (src, name) => {
-    const at = src.search(new RegExp(`(^|\\n)(export )?async function ${name}\\(`)); assert.ok(at >= 0, name);
-    const open = src.indexOf('{', src.indexOf(')', src.indexOf(name, at)) );
-    let depth = 0, i = open;
-    for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
-    return src.slice(src.indexOf('async function', at), i + 1).replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
-  };
-  assert.equal(fn(copy, 'askClaude'), fn(ready, 'askClaude'));
-  assert.equal(fn(copy, 'askGemini'), fn(ready, 'askGemini'));
-  assert.equal(fn(copy, 'searchWeb').replace('searchWeb', 'search'), fn(research, 'search'));
-});
-
 test('the SQL: additive, closed to visitors, one charge per report, 30 per day across all three kinds', () => {
   const sql = fs.readFileSync(new URL('../../../../supabase/migrations/20261203000000_report_one_credits.sql', import.meta.url), 'utf8');
   for (const bad of ['drop function', 'drop table', 'alter table', 'delete from', 'truncate']) assert.ok(!sql.toLowerCase().includes(bad), bad);
@@ -293,37 +243,31 @@ test('the founders lookup: the question names the LinkedIn; only sourced rows wi
   assert.deepEqual(foundersBefore({}, seen, check), []);
 });
 
-// ---- the research bot path (DECK_ENGINE=bot, _report/bot.js) ----------------------------------------------------------------
-// The research bot gives the same answers the model calls give; the rest of the run is the same code.
-const BOT_ENV = { DECK_ENGINE: 'bot' };
-const RECORD_ANSWERS = () => ({
-  reading: { ...MAIN, record: 'Slide 1: Invented Co makes widgets for cows.' },
-  sectors: { sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }] },
-  research: JSON.parse(CONTENT[CONTENT.length - 1].text),
-  pages_seen: CONTENT[2].content.map((r) => ({ url: r.url, title: r.title })),
-  searches: 4,
-});
-function botWorld(o = {}) {
-  const w = world({ ...o, env: { ...BOT_ENV, ...(o.env || {}) } });
-  const inner = w.fetchStub;
-  w.st.queue = o.queue || { status: 'queued', job_id: 'j1', new: true };
-  w.st.pings = [];
-  w.fetchStub = async (url, opt = {}) => {
-    const u = String(url), body = opt.body ? JSON.parse(opt.body) : null;
-    if (u.includes('/rpc/report_bot_queue')) { w.calls.push('/rest/v1/rpc/report_bot_queue'); w.st.queued = body; return ok(w.st.queue); }
-    if (u.includes('/rpc/report_bot_claim')) { w.calls.push('/rest/v1/rpc/report_bot_claim'); w.st.row.status = 'working'; w.st.row.result = { ...(w.st.row.result || {}), job: { v: 1, kind: 'full', bot: 'finishing' } }; return ok(o.botClaim !== false); }
-    if (u.includes('/rpc/report_bot_fallback')) { w.calls.push('/rest/v1/rpc/report_bot_fallback'); w.st.row.status = 'working'; return ok(o.fallbackClaim !== false); }
-    if (u.startsWith('https://hook.example')) { w.st.pings.push({ body: JSON.parse(opt.body), sig: opt.headers['x-regretamin-signature'] || null }); return ok({}); }
-    return inner(url, opt);
+// ---- the research bot is the only path (_report/bot.js; founder, 4 Dec 20:48) -----------------------------------------------------
+// The research bot gives the answers; the rest of the run is the same code that always put the report together.
+function RECORD_ANSWERS() {
+  return {
+    reading: { ...MAIN, record: 'Slide 1: Invented Co makes widgets for cows.' },
+    sectors: { sectors: [{ name: 'Media', why: 'Slide 2: a content app.' }] },
+    research: JSON.parse(CONTENT[CONTENT.length - 1].text),
+    pages_seen: CONTENT[2].content.map((r) => ({ url: r.url, title: r.title })),
+    searches: 4,
   };
-  return w;
 }
+const botWorld = (o = {}) => world({ queue: { status: 'queued', job_id: 'j1', new: true }, ...o });
 
-test('the switch: DECK_ENGINE = bot sends reports to the bot; unset, empty, api or anything else = the API', () => {
-  assert.equal(botOn({ DECK_ENGINE: 'bot' }), true);
-  assert.equal(botOn({ DECK_ENGINE: ' Bot ' }), true);
-  for (const v of [undefined, '', 'api', 'on', 'all', 'true']) assert.equal(botOn({ DECK_ENGINE: v }), false);
-  assert.equal(botOn({}), false);
+test('every account goes to the bot, whatever DECK_ENGINE says: the site has no research of its own', async () => {
+  for (const env of [{}, { DECK_ENGINE: '' }, { DECK_ENGINE: 'api' }, { DECK_ENGINE: 'bot' }]) {
+    const w = botWorld({ env });
+    const r = await withFetch(w, async () => (await w.ask()).json());
+    assert.equal(r.running, true, JSON.stringify(env));
+    assert.ok(w.calls.some((c) => c.includes('report_bot_queue')));
+    assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim')));
+  }
+  const src = fs.readFileSync(new URL('../report.js', import.meta.url), 'utf8'), bot = fs.readFileSync(new URL('./bot.js', import.meta.url), 'utf8');
+  for (const gone of ['askClaude', 'askGemini', 'searchWeb', 'botOn', 'report_bot_fallback', '_report/model.js']) assert.ok(!src.includes(gone), gone);
+  assert.ok(!bot.includes('botOn') && !bot.includes('BOT_WAIT_MINUTES'));
+  assert.equal(fs.existsSync(new URL('./model.js', import.meta.url)), false);
 });
 
 test('bot path, first press: a job is queued with the exact questions, the webhook is pinged (signed), nothing is charged, no model is called', async () => {
@@ -345,6 +289,11 @@ test('bot path, first press: a job is queued with the exact questions, the webho
   assert.ok(pr.reading_ask.includes('Review this deck'));
   assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim')));
   assert.ok(idx(w.calls, 'report_credits_ok') < idx(w.calls, 'report_bot_queue'));   // the credit check still comes first
+  // the old scoring gets the same: the bot, and the questions of the old scoring
+  const o = botWorld({ env: { SCORE_RULES: 'someone.else@invented.test' } });
+  await withFetch(o, async () => (await o.ask()).json());
+  assert.equal(o.st.queued.p_prompts.score_rules, 0);
+  assert.equal(o.st.queued.p_prompts.reading_system, systemPrompt({ rules: 0 }));
 });
 
 test('bot path, a second press while the bot works: no second ping; no webhook set: just queued', async () => {
@@ -356,52 +305,27 @@ test('bot path, a second press while the bot works: no second ping; no webhook s
   assert.equal(r2.running, true); assert.deepEqual(w2.st.pings, []);
 });
 
-test('bot path, answered: the report is made from the bot\'s answers with the same code, charged once; only the "You have" call goes to the API', async () => {
-  const w = botWorld({ queue: { status: 'answered', job_id: 'j1', answers: RECORD_ANSWERS() } });
+test('bot path, answered: the report is made from the bot\'s answers, charged once; only the "You have" call goes to the API', async () => {
+  const w = world();
   const r = await withFetch(w, async () => (await w.ask()).json());
   assert.ok(r.report && r.report.research, JSON.stringify(r).slice(0, 300));
   assert.equal(w.st.row.status, 'done'); assert.equal(w.st.charges, 1);
-  const a = world();
-  const api = await withFetch(a, async () => (await a.ask()).json());
-  const apiCalls = a.calls.filter((c) => c.includes('anthropic')).length, botCalls = w.calls.filter((c) => c.includes('anthropic')).length;
-  assert.ok(apiCalls > botCalls);
-  assert.equal(botCalls, r.report.research.match ? 1 : 0);   // the small match call only
+  assert.equal(w.calls.filter((c) => c.includes('anthropic')).length, r.report.research.match ? 1 : 0);   // the small match call only
   assert.equal(r.report.research.competitors[0].name, 'Widgetly');
   assert.equal(w.st.row.model, 'grok-bot');
-  // the same report as the API path for the same answers
-  assert.deepEqual(r.report.company, api.report.company);
-  assert.deepEqual(r.report.scores, api.report.scores);
-  assert.deepEqual(r.report.firms.map((f) => f.slug), api.report.firms.map((f) => f.slug));
-  assert.deepEqual(r.report.research.competitors.map((c) => c.name), api.report.research.competitors.map((c) => c.name));
 });
 
-test('bot path: a research row whose source the bot did not open is dropped, as with the API search', async () => {
+test('bot path: a research row whose source the bot did not open is dropped', async () => {
   const ans = RECORD_ANSWERS(); ans.pages_seen = ans.pages_seen.filter((p) => !/widgetly/.test(p.url));
-  const w = botWorld({ queue: { status: 'answered', job_id: 'j1', answers: ans } });
+  const w = world({ answers: ans });
   const r = await withFetch(w, async () => (await w.ask()).json());
   assert.ok(!r.report.research.competitors.some((c) => c.name === 'Widgetly'));
 });
 
-test('bot path, fallback (the bot failed or took over 15 minutes): the API makes the report, once', async () => {
+test('bot path, a job the bot gave up on or that has waited a long time: the page keeps waiting, the site makes nothing and charges nothing', async () => {
   const w = botWorld({ queue: { status: 'fallback', job_id: 'j1' }, env: { DECK_BOT_WEBHOOK_URL: 'https://hook.example/x' } });
   const r = await withFetch(w, async () => (await w.ask()).json());
-  assert.ok(r.report, JSON.stringify(r).slice(0, 300));
-  assert.ok(w.calls.some((c) => c.includes('report_bot_fallback')));
-  assert.ok(w.calls.some((c) => c.includes('anthropic')));
-  assert.notEqual(w.st.row.model, 'grok-bot');
-  assert.deepEqual(w.st.pings, []);
-  // a second press while that API run is alive: the progress, no second run
-  const busy = botWorld({ queue: { status: 'fallback', job_id: 'j1' }, fallbackClaim: false, claim: false });
-  const r2 = await withFetch(busy, async () => (await busy.ask()).json());
-  assert.equal(r2.running, true); assert.ok(!busy.calls.some((c) => c.includes('anthropic')));
-});
-
-test('DECK_ENGINE unset or api: exactly the API path, the bot functions are never called', async () => {
-  for (const env of [{}, { DECK_ENGINE: '' }, { DECK_ENGINE: 'api' }]) {
-    const w = world({ env });
-    const r = await withFetch(w, async () => (await w.ask()).json());
-    assert.ok(r.report);
-    assert.ok(!w.calls.some((c) => c.includes('report_bot_')));
-    assert.ok(w.calls.some((c) => c.includes('anthropic')));
-  }
+  assert.equal(r.running, true); assert.equal(r.report, undefined);
+  assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim') || c.includes('report_bot_fallback') || c.includes('report_bot_claim')));
+  assert.equal(w.st.row.status, 'new'); assert.deepEqual(w.st.pings, []);
 });

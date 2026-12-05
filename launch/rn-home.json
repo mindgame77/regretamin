@@ -53,6 +53,8 @@
   "cont": "Continue",
   "reading_title": "Reading your deck.",
   "reading_sub": "Ready in a few minutes. Keep this page open.",
+  "wait_title": "Your report is being prepared.",
+  "wait_sub": "We'll email you when it's ready.",
   "step_deck": "Reading your deck, slide by slide",
   "step_claims": "Listing every claim and how well it is proven",
   "step_points": "Checking the {points} points investors look at",

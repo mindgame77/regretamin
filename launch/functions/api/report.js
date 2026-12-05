@@ -18,13 +18,11 @@ import { keepOpen } from './_ready/keep_open.js';
 import { researchAsk, pagesSeen, answerText, vetted, checkSource, buildResearch, matchAsk, applyMatches } from './_ready/research.js';
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
 import { matchCall } from './_ready/match_call.js';
-import { askClaude, askGemini, searchWeb } from './_report/model.js';
 import { PRICE, switchState, mayUse, scoreRules, SCORE_NOTE, founderFacts, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
-import { botOn, botEngine, pingBot } from './_report/bot.js';
+import { botEngine, pingBot } from './_report/bot.js';
 import { researchPrompt } from './_ready/research.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const creditWords = (e) => /credit balance|quota|billing/i.test(String(e || '').split('; then ').pop());
 
 export async function onRequestPost(ctx) {
   const env = ctx.env || {};
@@ -32,7 +30,7 @@ export async function onRequestPost(ctx) {
   if (!sw.on) return json({ error: 'not_found' }, 404);   // the private switch is off: the address does not exist
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'no_key' }, 503);   // the research needs the search tool, which is Claude's
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'no_key' }, 503);   // only the small "You have" call uses it now; the research is the bot's
   const token = (ctx.request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   let body = null;
   try { body = await ctx.request.json(); } catch (e) { body = null; }
@@ -73,13 +71,13 @@ export async function onRequestPost(ctx) {
   const readPrompt = systemPrompt(how);
   const researchNote = TRIED_NOTE + founderNote(row.linkedin) + (how.rules === 5 ? SCORE_NOTE : '');
 
-  // Who does the research (_report/bot.js): the API, unless DECK_ENGINE is 'bot'. On the bot path the first
-  // press only queues a job for the bot (deck_research_jobs) and answers "running"; the page keeps reading the progress. When the bot
-  // has written its answers the page presses again and the run below goes on with the bot's answers in place of the model calls;
-  // everything else (picker, charge, draft, score, "You have", save) is the same code. A bot that fails, or has not answered within
-  // 15 minutes, hands the same report to the API path (report_bot_queue says 'fallback'): a founder is never left waiting.
+  // Who writes the report: only the research bot (founder, 4 Dec 20:48: "No backup research on the site... Only the research bot writes
+  // reports", every account). The first press queues a job for the bot (deck_research_jobs) and answers "running"; the page keeps reading
+  // the progress. When the bot has written its answers the page presses again and the run below goes on with them; everything else
+  // (picker, charge, draft, score, "You have", save) is the same code as before. The bot has no time limit: a job that is not answered
+  // stays queued and the founder is emailed when the bot submits. The site makes no research of its own, and no fallback to one.
   let bot = null;
-  if (!draft && botOn(env)) {
+  if (!draft) {
     const prompts = { reading_system: readPrompt, reading_ask: ask, sector_system: sectorPrompt(), sector_ask: secAsk,
       research_system: researchPrompt(), research_note: researchNote, score_rules: how.rules };
     const q = await rpc('report_bot_queue', { p_report: id, p_job: progress('reading'), p_prompts: prompts });
@@ -88,15 +86,13 @@ export async function onRequestPost(ctx) {
     if (q.status === 'answered') {
       if ((await rpc('report_bot_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
       bot = botEngine(q.answers);
-    } else if (q.status === 'fallback') {
-      // the API path takes over this report (once; a second press while that run is alive gets the progress)
-      if ((await rpc('report_bot_fallback', { p_report: id })) !== true && (await rpc('report_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
     } else {
+      // queued, working, or a job the bot gave up on: it waits for the bot (never for the site's own research)
       if (q.new) await pingBot(env, q.job_id, id);
       return json({ running: true, id, job: progress('reading') });
     }
   } else
-  // One run at a time: a second press while a run is alive gets the progress, not a second run (two runs would be two model bills).
+  // Paid already (finishing from the draft): one run at a time; a second press while a run is alive gets the progress.
   if ((await rpc('report_claim', { p_report: id })) !== true) return json({ running: true, id, job: jobOf(row) });
 
   const save = (patch) => fetch(`${SB}/rest/v1/ready_reports?id=eq.${id}`, { method: 'PATCH', headers: { ...mine, prefer: 'return=minimal' }, body: JSON.stringify(patch) }).catch(() => {});
@@ -123,19 +119,11 @@ export async function onRequestPost(ctx) {
     const link = signed && (signed.signedURL || signed.signedUrl);
     if (!link) return fail('deck_missing', 404);
     const deckUrl = `${SB}/storage/v1${link}`;
-    const both = !bot && !!(env.GEMINI_API_KEY && env.ANTHROPIC_API_KEY);
-    const [first_, spare_] = bot ? [bot.ask, bot.ask] : env.ANTHROPIC_API_KEY ? [askClaude, askGemini] : [askGemini, askClaude];
-    // The reading, as /api/ready does it (Claude first, the spare when both keys are set); a failed reading is tried once more.
+    // The reading, the sector call and the research are the bot's answers (_report/bot.js); a missing answer fails clean, nothing charged.
     const readDeck = async () => {
-      let sectorCall = first_(env, deckUrl, secAsk, sectorPrompt(), 2000);   // its own call, next to the main reading
-      let got = await first_(env, deckUrl, ask, readPrompt);
-      if (both && (got.error || !parseModelJson(got.text))) {
-        const first = got.error || 'model_answer_unreadable';
-        got = await spare_(env, deckUrl, ask, readPrompt);
-        if (got.error) got.error = `${first}; then ${got.error}`;
-        else sectorCall = spare_(env, deckUrl, secAsk, sectorPrompt(), 2000);
-      }
-      if (got.error) return { error: creditWords(got.error) ? `model_no_credit: ${got.error}` : got.error };
+      const sectorCall = bot.ask(env, deckUrl, secAsk, sectorPrompt(), 2000);
+      const got = await bot.ask(env, deckUrl, ask, readPrompt);
+      if (got.error) return { error: got.error };
       const answers = parseModelJson(got.text);
       return answers ? { got, answers, sectorCall } : { error: 'model_answer_unreadable' };
     };
@@ -180,8 +168,8 @@ export async function onRequestPost(ctx) {
     // ---- 2. research --------------------------------------------------------------------------------------------------------------
     await stage('research', { firms: candidates });
     const doSearch = async () => {
-      const s = await (bot ? bot.search : searchWeb)(env, researchAsk(report, row.note) + researchNote);
-      if (s.error) return { error: creditWords(s.error) ? `model_no_credit: ${s.error}` : s.error };
+      const s = await bot.search(env, researchAsk(report, row.note) + researchNote);
+      if (s.error) return { error: s.error };
       const answer = parseModelJson(answerText(s.content));
       return answer ? { s, answer } : { error: 'model_answer_unreadable' };
     };

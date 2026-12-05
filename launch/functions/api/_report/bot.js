@@ -2,8 +2,8 @@
 // research bot instead of the model API (founder, 4 Dec 2026). The rest of the run (picker, charge, draft, the five-part score,
 // the "You have" call, the save) is the same code as the API path, so the report page reads the same report.
 //
-// The switch is one global setting: DECK_ENGINE (a Cloudflare variable) = 'bot' sends every new report to the bot; anything else
-// (unset, empty, 'api') is the model API, which is the default.
+// Since 4 Dec 20:48 (founder: "No backup research on the site... Only the research bot writes reports") this is the ONLY path: the site makes no
+// research of its own, for any account. DECK_ENGINE is no longer read. The bot has no time limit; the founder is emailed when it submits.
 //
 // The bot writes the SAME answers the model calls would give (RUNBOOK: /home/box/agent-data/regretamin-deck-bot/RUNBOOK.md):
 //   reading    = the deck reading's JSON object (the shape the job's prompts.reading_system asks for)
@@ -16,9 +16,6 @@
 import { sectorPrompt } from '../_ready/sectors.js';
 
 export const BOT_MODEL = 'grok-bot';
-export const BOT_WAIT_MINUTES = 15;   // the bot has this long; then the same report is made by the API (report_bot_queue says 'fallback')
-
-export const botOn = (env) => String((env && env.DECK_ENGINE) || '').trim().toLowerCase() === 'bot';
 
 const text = (o) => (o && typeof o === 'object' ? JSON.stringify(o) : typeof o === 'string' ? o : '');
 
@@ -49,8 +46,7 @@ export async function signBody(secret, body) {
   return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(body)));
 }
 
-// The webhook that wakes the bot: DECK_BOT_WEBHOOK_URL (a Cloudflare secret). Not set: the job only waits in the queue (and the
-// API makes the report after BOT_WAIT_MINUTES). Body: {"event":"deck_job","job_id","report_id","sent_at"}. When
+// The webhook that wakes the bot: DECK_BOT_WEBHOOK_URL (a Cloudflare secret). Not set: the job only waits in the queue until the bot looks. Body: {"event":"deck_job","job_id","report_id","sent_at"}. When
 // DECK_BOT_WEBHOOK_SECRET is set, header x-regretamin-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of `${t}.${body}` with that secret>.
 // Never holds the founder's page up: 5 seconds at most, and a failure changes nothing.
 export async function pingBot(env, jobId, reportId) {

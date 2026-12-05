@@ -268,15 +268,15 @@
       if (over) return;
       if (watch && job && job.stage === 'failed') return end(() => failed(job));
       if (watch && row && row.status === 'done' && job && job.kind === 'full') return end(open);
-      // the research bot path (functions/api/_report/bot.js): the bot has answered, or failed, or not answered within 15 minutes;
-      // one more press makes the report (from the bot's answers, or by the API). Each case is pressed once.
-      const nudge = !watch || !job ? '' : job.bot === 'answered' || job.bot === 'fallback' ? job.bot : job.bot === 'queued' && Date.now() - since > BOT_WAIT ? 'late' : '';
+      // the research bot path (functions/api/_report/bot.js): when the bot has answered, one more press puts the report together from its answers
+      // (once). The bot has no time limit and the site never makes research of its own: until then the page says it is being prepared.
+      const nudge = !watch || !job ? '' : job.bot === 'answered' ? 'answered' : '';
       if (nudge && !pressed[nudge]) { pressed[nudge] = true; press(); }
       if (job && job.stage !== 'failed') sayReading(job);
       setTimeout(poll, 3000);
     };
     setTimeout(poll, 2500);
-    const pressed = {}, since = Date.now(), BOT_WAIT = 15 * 60 * 1000 + 15000;
+    const pressed = {};
     const press = async () => {
       const q = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ id: rid }) }).catch(() => null);
       const j = q ? await q.json().catch(() => ({})) : {};
