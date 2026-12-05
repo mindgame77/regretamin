@@ -17,3 +17,9 @@ test('every paint moves the strip to the selected slide', () => {
   assert.match(page, /\.rn-dtile\[aria-pressed=true\]/);
   assert.match(page, /s\.scrollLeft =/);
 });
+
+test('the scores strip scrolls away with the page (founder, 4 Dec, 23:02): it is not sticky', () => {
+  const rule = css.match(/\.rn-ss\{[^}]*\}/)[0];
+  assert.doesNotMatch(rule, /sticky/);
+  assert.match(rule, /position:relative/);
+});
