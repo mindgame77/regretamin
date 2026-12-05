@@ -274,7 +274,7 @@ html.rn-lock{overflow:hidden}
    red mark #B42318 on #FDECEA; yellow mark #F5B800 on #FFF4CC; green mark #0A6B43 on #E2F6EC. Text on a status background is dark (#10201C).
    Yellow is never text on white: a yellow number or count is dark text with a yellow dot. */
 /* The scores strip (board "Report: the scores strip"): five areas on one white strip that stays on top while the page scrolls; "?" opens "How we score" */
-.rn-ss{position:sticky;top:12px;z-index:30;margin:-2px 0}.rn-ssrow{background:#fff;border:1px solid #DDE6E2;border-radius:28px;padding:12px 8px;display:flex;align-items:center;box-shadow:0 10px 28px rgba(16,32,28,.14)}
+.rn-ss{position:relative;z-index:30;margin:-2px 0}.rn-ssrow{background:#fff;border:1px solid #DDE6E2;border-radius:28px;padding:12px 8px;display:flex;align-items:center;box-shadow:0 10px 28px rgba(16,32,28,.14)}
 .rn-ssc{flex:1;min-width:0;display:flex;gap:10px;align-items:center;justify-content:center}.rn-ssc+.rn-ssc{border-left:1px solid #DDE6E2}
 .rn-ssi{width:32px;height:32px;border-radius:16px;background:#F3F7F5;color:#10201C;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .rn-ssl{font:500 15px Geist,sans-serif;color:#44544F;white-space:nowrap}.rn-ssc b{font:600 22px/1 Geist,sans-serif}
