@@ -23,3 +23,14 @@ test('the scores strip scrolls away with the page (founder, 4 Dec, 23:02): it is
   assert.doesNotMatch(rule, /sticky/);
   assert.match(rule, /position:relative/);
 });
+
+test('the exceptional cards share four rows so "We found" is level in two cards side by side (founder, 4 Dec, 23:09)', async () => {
+  assert.match(css, /#exceptional \.rn-exc\{[^}]*grid-template-rows:subgrid;grid-row:span 4/);
+  const { createRequire } = await import('node:module'); const require = createRequire(import.meta.url);
+  require('../launch/js/rn-parts.js'); const R = require('../launch/js/rn-report.js');
+  const site = JSON.parse(readFileSync(new URL('../launch/rn-words.json', import.meta.url), 'utf8')), w = Object.assign({}, site.words, { fixed: site.fixed });
+  const html = R.exceptional({ exceptional: { cards: [{ kind: 'Backers', what: 'A', more: { text: 'x', src: 'https://e.com', amount: '$1m' }, where: 'Slide 1' }, { what: 'B' }] } }, w);
+  const cards = html.split('<div class="rn-card rn-exc">').slice(1);
+  assert.equal(cards.length, 2);
+  for (const c of cards) assert.equal((c.match(/class="rn-(excrow|exct|excf|excs)"/g) || []).join(',').replace(/class="rn-/g, '').replace(/"/g, ''), 'excrow,exct,excf,excs', 'four rows in every card, even when empty');
+});
