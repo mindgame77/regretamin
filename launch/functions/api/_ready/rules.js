@@ -5,6 +5,7 @@ import { SPECIAL, SPECIAL_BY } from './special.js';
 import { signalsOf, mergeSignals, score5, softer, caseOf, readParts } from './score5.js';
 import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT, readyOf, barOf } from './pick.js';
 
+import { qOk, isWhole } from './reading_check.js';
 export const BY_N = new Map(CHECKLIST.map((r) => [r[0], { n: r[0], area: r[1], q: r[2], stage: r[3], red: r[4], yellow: r[5], fix: r[6] }]));
 
 // How much each area counts, 1 to 10, by stage. Team counts most at pre-seed; traction counts as much at seed.
@@ -94,9 +95,15 @@ export function assemble(model, firms, o) {
   const co = m.company && typeof m.company === 'object' ? m.company : {};
   const stage = normStage(co.stage);
   const seen = new Set();
+  // The five-part reading gives "q" (the checklist question) with every flag and strength; one whose q is not the question of its row
+  // is left out. A reading that gives no q at all (asked with the prompt of before this rule) is not thrown away for it: it is marked.
+  const qOf = (n) => (BY_N.get(n) || {}).q || ''; let wrongRow = 0;
+  const allItems = [...(Array.isArray(m.flags) ? m.flags : []), ...(Array.isArray(m.strengths) ? m.strengths : [])];
+  const checkQ = five && allItems.some((x) => x && typeof x.q === 'string' && x.q.trim());
   const flags = (Array.isArray(m.flags) ? m.flags : []).map((f) => {
     const n = Number(f && f.n), it = BY_N.get(n), level = f && f.level === 'red' ? 'red' : f && f.level === 'yellow' ? 'yellow' : null;
     if (!it || !level || FROM_OUR_DATA.has(n) || seen.has(n)) return null;
+    if (checkQ && !qOk(f, qOf)) { wrongRow += 1; return null; }   // the comment must sit on its own checklist row (founder, 4 Dec; reading_check.js)
     if (it.stage !== 'Both' && it.stage !== stage) return null;
     seen.add(n);
     // the five-part rules: a missing thing and a long deck are improvements, never red flags
@@ -114,6 +121,7 @@ export function assemble(model, firms, o) {
   const good = (Array.isArray(m.strengths) ? m.strengths : []).map((g) => {
     const n = Number(g && g.n), it = BY_N.get(n);
     if (!it || FROM_OUR_DATA.has(n) || seen.has(n) || !g.what) return null;
+    if (checkQ && !qOk(g, qOf)) { wrongRow += 1; return null; }
     seen.add(n);
     return { n, level: 'good', area: it.area, what: clip(g.what, 110), where: clip(g.where || '', 24), why: clip(g.why || '', 150), score: score(n, 'good', stage) };
   }).filter(Boolean).sort((x, y) => y.score - x.score || x.n - y.n).slice(0, LIMIT);
@@ -153,6 +161,9 @@ export function assemble(model, firms, o) {
     reds, yellows, lead, good, special,
     scores,
     ...(s5 ? { signals: sig, summary_parts: summaryParts } : {}),
+    // what the reading left undone (founder, 4 Dec): nothing said about the deck as a whole; comments left out for sitting on the wrong row; no "q" given at all
+    ...(five ? (() => { const inc = [...(allItems.some(isWhole) ? [] : ['whole_deck']), ...(wrongRow ? ['wrong_row'] : []), ...(allItems.length && !checkQ ? ['no_q'] : [])];
+      return inc.length ? { incomplete: inc, ...(wrongRow ? { wrong_row: wrongRow } : {}) } : {}; })() : {}),
     facts: (Array.isArray(m.facts) ? m.facts : []).slice(0, 20).map((x) => ({ claim: clip(x && x.claim, 140), proof: ['proven', 'shown', 'claimed', 'assumed'].includes(x && x.proof) ? x.proof : 'claimed', where: clip(x && x.where, 24) })),
     // the deck's full record (28 Nov 20:50): deck content, kept on the report for the research; never shown, never on the admin page
     record: typeof m.record === 'string' ? m.record.trim().slice(0, 200000) : (m.record && typeof m.record === 'object' ? JSON.stringify(m.record).slice(0, 200000) : ''),
@@ -232,11 +243,13 @@ const SIGNALS_ASK = `8. Report "signals": facts an investor weighs first, each O
    - "moat": {"usp","kinds","evidence","super"}. "usp": the one sentence that says why buyers pick them over the alternatives, only if the deck actually makes that clear, else "". "kinds": only the moats the deck really shows, from: "technology" (technology, IP or patents), "network effects", "own data", "switching costs", "exclusive contracts", "brand or community", "regulation" (regulation or licences). "evidence": where the deck shows it. "super": true only for a moat that is exceptional on its own.
    - "angels": named angel investors already in this round who are known in this field, as written, else "".
    - "later_stage": true when this is a Series A or later raise, or not a raise deck at all (an investor update, a media kit); else false.
-   - "parts": {"team","idea","competition","traction"}. Score each part 1 to 10 AS A WHOLE, one decimal allowed, the way an investor at this stage would after reading the deck: "team" (the founders and the team for this exact company); "idea" (the problem, the idea and the market together); "competition" (how well they know their competitors and their risks); "traction" (traction so far and how they will grow, together). 8 to 10 is strong, 5 to 7 is ordinary, 1 to 4 is weak. Judge what the deck shows. Things that are simply missing do not pull a part down one by one. Use null only when the deck says nothing at all about a part. Do not score the moat: report it under "moat".
+   - "parts": {"team","idea","competition","traction"}. Score each part 1 to 10 AS A WHOLE, one decimal allowed, the way an investor at this stage would after reading the deck: "team" (the founders and the team for this exact company); "idea" (the problem, the idea and the market together); "competition" (how well they know their competitors and their risks); "traction" (traction so far and how they will grow, together). Score "traction" on this scale: 1 to 2, no product and no proof; 3, an idea or a prototype with market data only; 4 to 5, a live product with press, partners or testimonials but no user or revenue numbers; 6, a waitlist, pilots or first users with numbers; 6 to 10, paying customers, higher the more paying customers there are for this kind of business (for a business selling to companies, a few big paying customers, two or three large ones, already counts as strong; a consumer business needs many, around 100 or more paying users for the high end), and revenue growth pushes toward 10. For the other parts, 8 to 10 is strong, 5 to 7 is ordinary, 1 to 4 is weak. Judge what the deck shows. Things that are simply missing do not pull a part down one by one. Use null only when the deck says nothing at all about a part. Do not score the moat: report it under "moat".
    - "biggest_fix": the single biggest thing this founder must fix, one plain sentence of at most 60 characters, without saying where in the deck to put it. "" when nothing material needs fixing.
 Conflicting numbers (two figures in the deck that cannot both be true) are ALWAYS a red flag. A comparison grid that marks the startup better at everything is a yellow flag, never red: nothing in it is specific. A deck that is too long is a yellow flag with a tip to shorten, never red. Something that is simply missing from the deck is a yellow flag unless an investor cannot judge the raise at all without it.
 
 `;
+// Every flag and strength names its checklist row twice: the number and the question, so a comment cannot sit on the wrong row (founder, 4 Dec).
+const Q_ASK = ` "q" is the question of that checklist row, copied exactly from the CHECKLIST below (the third column). Choose the row whose question the comment answers, then copy its number and its question; a flag or strength whose "q" is not the question of its "n" is thrown away. Never number the comments 1, 2, 3 in order.`;
 const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N"}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"parts":{"team":null,"idea":null,"competition":null,"traction":null},"biggest_fix":""},
 `;
 // What the model is told. The checklist rows for the other stage and the "our data" rows are left out.
@@ -279,15 +292,15 @@ Answer with ONE JSON object and nothing else, in exactly this shape:
 {"company":{"name":"","one_line":"","story":"","blurb":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
   "traction":{"mrr_usd":null,"paying_customers":null,"users":null,"product_live":null,"full_time_team":null}},
 "facts":[{"claim":"","proof":"proven|shown|claimed|assumed","where":"Slide N"}],
-"flags":[{"n":0,"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],
-"strengths":[{"n":0,"what":"","where":"Slide N","why":""}],
+"flags":[{"n":0,${five ? '"q":"",' : ''}"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],
+"strengths":[{"n":0,${five ? '"q":"",' : ''}"what":"","where":"Slide N","why":""}],
 "special":[{"kind":"","what":"","where":"Slide N","why":""}],
 "lead_with":{"text":"","where":"Slide N","kind":""},
 ${five ? SIGNALS_SHAPE : ''}"competitors_named":[""],
 "competitor_sites":[""],
 "record":""}
 "competitor_sites" gives, in the same order as "competitors_named", each competitor's website domain (for example "stripe.com") when the deck shows it or you are sure of it, otherwise null; never guess.
-"n" is the checklist number. Use null for "ask_usd", "based_in", "country" or "lead_with" when not known. "country" is the two-letter code of the country the company is based in (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code); never guess it from a founder's name.
+"n" is the checklist number.${five ? Q_ASK : ''} Use null for "ask_usd", "based_in", "country" or "lead_with" when not known. "country" is the two-letter code of the country the company is based in (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code); never guess it from a founder's name.
 
 CHECKLIST (number | area | question | stage | red | yellow):
 ${rows}

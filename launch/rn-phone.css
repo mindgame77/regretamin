@@ -30,7 +30,7 @@
 .rp-line{margin:0;font:400 18px/1.4 Geist,sans-serif}.rp-line b{font-weight:600}
 .rp-tiles{display:flex;gap:8px}.rp-tile{flex:1;min-width:0;background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:12px 6px;text-align:center}
 .rp-tile b{display:block;font:600 28px/1 Geist,sans-serif;white-space:nowrap}.rp-tile small{font:500 15px Geist,sans-serif}.rp-tile span{display:block;margin-top:5px;min-height:34px;font:400 13px/1.3 Geist,sans-serif;color:#5F6F6A}
-.rp-t-score b{color:#B5560A}.rp-t-fit b{color:#1B7A4B}.rp-t-red b{color:#B42318}
+.rp-t-score b{color:#10201C}.rp-t-fit b{color:#0A6B43}.rp-t-red b{color:#B42318}
 .rp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.rp-acts #rn-new{flex:1 0 100%}.rp-acts .rn-btn{flex:1;padding:0 8px;font-size:15px;font-weight:600}
 .rp-pill{display:inline-block;padding:5px 11px;border-radius:14px;font:600 13px Geist,sans-serif;background:#fff;color:#10201C;border:1px solid #DDE6E2;white-space:nowrap}.rp-pill-g{background:#E6F4EC;color:#1B7A4B}
 .rp-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rp-foot{margin-top:14px}
@@ -43,10 +43,10 @@
 .rp-firm>div{flex:1;min-width:0}.rp-firm b{display:block;font:600 16px Geist,sans-serif;overflow-wrap:anywhere}.rp-firm span:not(.rp-fi):not(.rp-pill){display:block;font:400 13px Geist,sans-serif;color:#5F6F6A}
 .rp-more{display:flex;align-items:center;gap:10px;margin-top:auto}.rp-more b{font:600 15px Geist,sans-serif}.rp-card>.rn-btn{width:100%}
 .rp-avs{display:flex}.rp-avs i{width:30px;height:30px;margin-left:-8px;border-radius:50%;background:#fff;border:1px solid #DDE6E2;display:flex;align-items:center;justify-content:center;font:600 11px Geist,sans-serif;font-style:normal}.rp-avs i:first-child{margin-left:0}.rp-avs .rp-avn{background:#10201C;color:#fff}
-.rp-chart{display:block;width:100%;height:auto}.rp-cx{font:400 11px Geist,sans-serif;fill:#5F6F6A}.rp-cd{fill:#fff;stroke:#10201C;stroke-width:2}.rp-ca{fill:#F0861E;fill-opacity:.35;stroke:#F0861E}.rp-ct{font:600 12px Geist,sans-serif;fill:#B5560A}.rp-cap{margin:6px 0 0;font:400 14px/1.4 Geist,sans-serif;color:#5F6F6A}
+.rp-chart{display:block;width:100%;height:auto}.rp-cx{font:400 11px Geist,sans-serif;fill:#5F6F6A}.rp-cd{fill:#fff;stroke:#10201C;stroke-width:2}.rp-ca{fill:#F0861E;fill-opacity:.35;stroke:#F0861E}.rp-ct{font:600 12px Geist,sans-serif;fill:#10201C}.rp-cap{margin:6px 0 0;font:400 14px/1.4 Geist,sans-serif;color:#5F6F6A}
 .rp-ent{display:flex;gap:10px;align-items:flex-start}.rp-ent>div{flex:1;min-width:0}.rp-ent b{display:block;font:600 16px/1.25 Geist,sans-serif}.rp-ent p{margin:5px 0 0;font:400 14px/1.4 Geist,sans-serif}.rp-ent p.rp-grey{font-size:13px;margin-top:4px}
 .rp-m-r,.rp-m-a,.rp-m-g{flex:none;width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font:700 12px Geist,sans-serif}
-.rp-m-r{background:#FDECEA;color:#B42318}.rp-m-a{background:#FFF0DC;color:#B5560A}.rp-m-g{background:#E6F4EC;color:#1B7A4B;font-size:14px}
+.rp-m-r{background:#FDECEA;color:#B42318}.rp-m-a{background:#FFF4CC;color:#F5B800}.rp-m-g{background:#E2F6EC;color:#0A6B43;font-size:14px}
 .rp-who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.rp-who b{font:600 21px Geist,sans-serif;letter-spacing:-.02em}.rp-who>div{display:flex;flex-direction:column}.rp-who span.rp-grey{font:400 13px Geist,sans-serif}
 .rp-av{flex:none;width:44px;height:44px;border-radius:12px;background:#10201C;color:#fff;display:flex;align-items:center;justify-content:center;font:600 18px Geist,sans-serif}
 .rp-gap{height:10px}.rp-gap:last-child{display:none}.rp-links{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px;font:600 15px Geist,sans-serif}.rp-links a{color:#10201C}
@@ -69,3 +69,5 @@
 /* with the strip under it, card 1 has less height: on a short screen the picture is smaller and the tiles lose their spare line */
 @media (max-height:800px){.rp-card:has(+.rp-after){margin-top:10px}.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:84px;height:84px}.rp-card:has(+.rp-after) .rp-tile span{min-height:0}.rp-card:has(+.rp-after) .rp-acts .rn-btn{height:40px}.rp-after{margin-top:10px}.rp-after+.rp-nav{padding-top:10px}}
 @media (max-height:620px){.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:60px;height:60px}.rp-card:has(+.rp-after){gap:8px;padding-top:12px;padding-bottom:12px}}
+/* the slide's picture on its deck card */
+.rp-shot{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #DDE6E2;margin:0 0 10px;background:#fff}

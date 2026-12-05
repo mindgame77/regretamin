@@ -107,8 +107,20 @@ def build(c):
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(report_new(c))
     if os.path.isdir(os.path.join(HERE, 'assets', 'home')):
         shutil.copytree(os.path.join(HERE, 'assets', 'home'), os.path.join(out, 'assets', 'home'), dirs_exist_ok=True)
+    # The example report must have a picture for every slide of its deck (founder, 4 Dec: it went live with 14 blank bars). The build stops otherwise.
+    exj = os.path.join(HERE, 'assets', 'example', 'report.json')
+    if os.path.exists(exj):
+        want = int((json.load(open(exj, encoding='utf-8'))['view'].get('deck') or {}).get('slides') or 0)
+        have = [k for k in range(1, want + 1) if os.path.getsize(os.path.join(HERE, 'assets', 'example', 'slides', f'{k}.jpg')) > 1000] if all(os.path.exists(os.path.join(HERE, 'assets', 'example', 'slides', f'{k}.jpg')) for k in range(1, want + 1)) else []
+        if len(have) < want:
+            raise SystemExit(f'example report: {want} slides in report.json but {len(have)} pictures in assets/example/slides')
     if os.path.isdir(os.path.join(HERE, 'assets', 'example')):   # the example report's data (the home page's "Show me a report")
         shutil.copytree(os.path.join(HERE, 'assets', 'example'), os.path.join(out, 'assets', 'example'), dirs_exist_ok=True)
+    # which company logos we hold (assets/logos/c-<slug>.png): the report shows a competitor's logo only from our own files
+    lg = os.path.join(HERE, 'assets', 'logos')
+    if os.path.isdir(lg):
+        os.makedirs(os.path.join(out, 'assets', 'logos'), exist_ok=True)
+        open(os.path.join(out, 'assets', 'logos', 'companies.json'), 'w').write(json.dumps(sorted(f[2:-4] for f in os.listdir(lg) if f.startswith('c-') and f.endswith('.png')), separators=(',', ':')))
     d = os.path.join(out, 'home-new')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new_redirect())

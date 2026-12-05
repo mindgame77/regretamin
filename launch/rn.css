@@ -47,7 +47,7 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-rline{margin:14px 0 0;font:500 28px/1.3 Geist,sans-serif}.rn-rline b{font-weight:700}
 .rn-tiles{display:flex;gap:14px;margin-top:20px}.rn-tile{flex:1;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:14px 24px;text-align:center}
 .rn-tile b{display:block;font:600 36px/1 Geist,sans-serif}.rn-tile b small{font:600 20px Geist,sans-serif}.rn-tile span{display:block;margin-top:6px;font-size:16px;color:#44544F}
-.rn-t-score b{color:#8A4B00}.rn-t-fit b{color:#0A6B43}.rn-t-red b{color:#B42318}
+.rn-t-score b{color:#10201C}.rn-t-fit b{color:#0A6B43}.rn-t-red b{color:#B42318}
 /* cards, pills */
 .rn-cards{display:flex;gap:16px}
 /* what's exceptional: two cards in a line, so four make two lines (founder, 2 Dec); one card takes the whole line */
@@ -89,15 +89,15 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-dtile[aria-pressed=true] .rn-sn{margin:-2px 0 0 -2px}
 .rn-bars{display:flex;flex-direction:column;gap:3px}.rn-bars u{display:block;height:4px;border-radius:2px;background:rgba(16,32,28,.18)}.rn-bars u:first-child{width:70%}.rn-bars u:last-child{width:45%}
 .rn-dtile[aria-pressed=true] .rn-shot{border:3px solid #10201C;padding:6px 8px}
-.rn-w-r .rn-shot{background:#FDECEA}.rn-w-a .rn-shot{background:#FFF0DC}.rn-w-g .rn-shot{background:#E2F6EC}
+.rn-w-r .rn-shot{background:#FDECEA}.rn-w-a .rn-shot{background:#FFF4CC}.rn-w-g .rn-shot{background:#E2F6EC}
 .rn-cnt{display:flex;gap:8px;justify-content:center;min-height:18px}.rn-cnt i{display:inline-flex;gap:3px;align-items:center;font:500 13px 'Geist Mono',monospace;font-style:normal}
-.rn-cnt i::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.rn-c-r{color:#B42318}.rn-c-a{color:#8A4B00}.rn-c-g{color:#0A6B43}
+.rn-cnt i::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.rn-c-r{color:#B42318}.rn-c-a{color:#10201C}.rn-cnt i.rn-c-a::before{background:#F5B800}.rn-c-g{color:#0A6B43}
 /* as tall as its comments up to 560px (the board's size), then it cuts the line; room at the bottom for the buttons */
 .rn-panel{position:relative;max-height:560px;min-height:180px;box-sizing:border-box;overflow:hidden;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:12px 28px 84px}
 .rn-dg+.rn-dg{margin-top:28px;padding-top:27px;border-top:2px solid #C3D0CA}
 .rn-dg h3{margin:0;font:600 22px/1.2 Geist,sans-serif;padding:8px 0 4px}
 .rn-dc{padding:13px 0}.rn-dh{display:flex;gap:12px;align-items:center;font:600 18px/1.3 Geist,sans-serif}.rn-dh>span{font:600 17px Geist,sans-serif;width:14px;text-align:center;flex:none}
-.rn-m-r{color:#B42318}.rn-m-a{color:#8A4B00}.rn-m-g{color:#0A6B43}
+.rn-m-r{color:#B42318}.rn-m-a{color:#F5B800}.rn-m-g{color:#0A6B43}
 .rn-dc p{margin:6px 0 0 26px;max-width:800px;font:400 16px/1.5 Geist,sans-serif}.rn-grey-t{color:#44544F}
 .rn-fade{position:absolute;left:0;right:0;bottom:0;height:72px;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff);pointer-events:none}
 .rn-dnav{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:12px}
@@ -110,12 +110,13 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-crow{background:#fff;border:1px solid #DDE6E2;border-radius:32px;padding:22px 30px;display:grid;grid-template-columns:230px 1.5fr 1.1fr 1fr;gap:24px;align-items:start}
 .rn-crow p{margin:0}.rn-who{display:flex;gap:10px;align-items:center}.rn-who b{font:600 19px/1.2 Geist,sans-serif}
 .rn-av{width:36px;height:36px;border-radius:50%;background:#10201C;color:#fff;font:600 15px/36px Geist,sans-serif;text-align:center;flex:none}
+.rn-avl,.rp-avl{background:#fff!important;border:1px solid #DDE6E2;object-fit:contain;box-sizing:border-box}.rn-site{margin:6px 0 0!important;font:400 15px Geist,sans-serif}.rp-site{margin:-4px 0 8px}
 .rn-crow .rn-grey-t{font:400 16px/1.5 Geist,sans-serif;margin-top:6px}.rn-who+.rn-grey-t{margin-top:10px}
 .rn-lab-b{margin-bottom:5px}.rn-peer.rn-mine{position:relative;border-color:#0A6B43;box-shadow:inset 0 0 0 1px #0A6B43}.rn-has{position:absolute;top:-12px;right:-12px;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#0A6B43;border:3px solid #fff;color:#fff}.rn-inv a{color:#10201C;text-decoration:underline;text-decoration-color:#B9C6C1;text-underline-offset:3px}.rn-inv a:hover{text-decoration-color:#10201C}.rn-b16{display:block;font:600 16px/1.4 Geist,sans-serif}
 .rn-ul{text-decoration:underline}
 .rn-years{font:500 14px 'Geist Mono',monospace;color:#44544F;margin-top:10px!important}
 .rn-status{display:flex;gap:8px;align-items:center;font:600 16px Geist,sans-serif}.rn-status i{width:10px;height:10px;border-radius:50%;background:currentColor}
-.rn-s-a{color:#44544F}.rn-s-c{color:#8A4B00}.rn-s-s{color:#B42318}
+.rn-s-a{color:#44544F}.rn-s-c{color:#10201C}.rn-status.rn-s-c i{background:#F5B800}.rn-s-s{color:#B42318}
 .rn-links{display:flex;flex-direction:column;gap:6px;font:400 15px Geist,sans-serif;padding-top:2px}
 .rn-sub{display:flex;flex-direction:column}
 .rn-cream>.rn-sub{margin-top:8px}
@@ -269,12 +270,15 @@ html.rn-lock{overflow:hidden}
 .rn-wait{max-width:1040px;margin:80px auto;padding:0 24px}.rn-wait .rn-state,.rn-wait .rp-state{max-width:none;margin:0;padding:0}.rn-wait .rh-bar{max-width:320px;margin:16px 0 0}.rn-ring{display:inline-block;width:18px;height:18px;margin-right:12px;vertical-align:-3px;border-radius:50%;border:2.5px solid #DDE6E2;border-top-color:#F0861E;animation:rh-spin .8s linear infinite}
 /* The summary in the result block: one short paragraph, never more than three lines (founder, 4 Dec) */
 .rn-rsum{margin:16px 0 8px;font:500 clamp(17px,2.2vw,28px)/1.4 Geist,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+/* Report colours (founder, 4 Dec): one red, one yellow, one green, and nothing else stands for them.
+   red mark #B42318 on #FDECEA; yellow mark #F5B800 on #FFF4CC; green mark #0A6B43 on #E2F6EC. Text on a status background is dark (#10201C).
+   Yellow is never text on white: a yellow number or count is dark text with a yellow dot. */
 /* The scores strip (board "Report: the scores strip"): five areas on one white strip that stays on top while the page scrolls; "?" opens "How we score" */
 .rn-ss{position:sticky;top:12px;z-index:30;margin:-2px 0}.rn-ssrow{background:#fff;border:1px solid #DDE6E2;border-radius:28px;padding:12px 8px;display:flex;align-items:center;box-shadow:0 10px 28px rgba(16,32,28,.14)}
 .rn-ssc{flex:1;min-width:0;display:flex;gap:10px;align-items:center;justify-content:center}.rn-ssc+.rn-ssc{border-left:1px solid #DDE6E2}
 .rn-ssi{width:32px;height:32px;border-radius:16px;background:#F3F7F5;color:#10201C;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .rn-ssl{font:500 15px Geist,sans-serif;color:#44544F;white-space:nowrap}.rn-ssc b{font:600 22px/1 Geist,sans-serif}
-.rn-ss-g{color:#0A6B43}.rn-ss-y{color:#E08A00}.rn-ss-r{color:#B42318}.rn-ss-n{color:#7C8C86}
+.rn-ss-g{color:#0A6B43}.rn-ss-y{color:#10201C}.rn-ss-y::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#F5B800;margin-right:6px;vertical-align:2px}.rn-ss-r{color:#B42318}.rn-ss-n{color:#7C8C86}
 .rn-ssq{position:absolute;top:-9px;right:-9px;width:26px;height:26px;border-radius:99px;border:1.5px solid #7C8C86;background:#fff;font:600 15px Geist,sans-serif;color:#44544F;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .rn-ssq:hover,.rn-ssq[aria-expanded="true"]{border-color:#10201C;color:#10201C}.rn-ssq:focus-visible{outline:2px solid #10201C;outline-offset:2px}
 .rn-how{position:absolute;right:0;top:calc(100% + 10px);width:340px;max-width:calc(100vw - 32px);box-sizing:border-box;background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:16px 18px 8px;box-shadow:0 14px 36px rgba(16,32,28,.18);z-index:5}
@@ -317,5 +321,3 @@ html.rn-lock{overflow:hidden}
 
 /* what our own search found about an exceptional thing (a founder's earlier company) */
 .rn-found{margin:10px 0 0;font-size:15px;line-height:1.45;color:#44544F}.rn-found b{color:#10201C;font-weight:600}.rn-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}
-/* the example report: nothing is sent from it, so the feedback box is not drawn */
-.rn-example #rn-fb{display:none}

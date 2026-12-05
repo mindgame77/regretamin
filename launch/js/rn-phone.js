@@ -55,7 +55,7 @@
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rp-small">${esc(W.ask_none)}</p>`;
     // the same drawing as the desktop (rn-report.js askCurve): ring dots, the line of quarterly averages, highest, lowest and latest marked
-    const inside = R.askCurve(rd, { X0: 44, X1: 310, Y0: 186, Y1: 14, lx: 39, ly: 208, cx: 'rp-cx', fx: 11, r: 2.3, sw: 1, lw: 3, big: 6, small: 3.2, fs: 13, max: 5 });
+    const inside = R.askCurve(rd, { X0: 44, X1: 310, Y0: 186, Y1: 14, lx: 39, ly: 208, cx: 'rp-cx', fx: 11, r: 2.3, sw: 1, lw: 3, big: 6, small: 3.2, fs: 13, max: 5, median: W.chart_median });
     return `<svg viewBox="0 0 320 220" role="img" aria-label="${esc(W.ask_title)}" class="rp-chart">${inside}</svg><p class="rp-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p>`;
   }
   const ask = (v, W) => ({ id: 'ask', tone: 'cream', section: 1, html: head('ask', W.ask_title) + white(chart(v.raise.rounds, W)) });
@@ -76,7 +76,8 @@
   const cost = (e) => { if (e.empty) return 52; const it = e.it; return 38 + 20 * Math.ceil(String(it.what).length / 30) + (it.fix ? 6 + 20 * Math.ceil(it.fix.length / 40) : 0) + (it.why ? 4 + 18 * Math.ceil(it.why.length / 44) : 0) + 10; };
   function chunks(items) { const out = []; let cur = [], room = ROOM; items.forEach((e) => { const c = cost(e); if (cur.length && c > room) { out.push(cur); cur = []; room = ROOM; } cur.push(e); room -= c; }); if (cur.length) out.push(cur); return out; }
   const MARK = { red: ['rp-m-r', '●'], amber: ['rp-m-a', '●'], good: ['rp-m-g', '✓'], empty: ['rp-m-g', '✓'] };
-  function deck(v, W) {
+  function deck(v, W, x) {
+    const pics = (x && x.pics) || {};   // the slide's picture on its first card, when we have it (founder, 4 Dec)
     const tiles = v.deck.tiles, line = R.lineOf(tiles), out = [];
     tiles.forEach((t, ti) => {
       const items = line.filter((e) => e.tile === ti && !e.empty); if (!items.length) return;   // a slide with nothing to say gets no card (the board draws none)
@@ -88,14 +89,15 @@
         const entry = (e) => { const m = MARK[e.empty ? 'empty' : e.kind];
           if (e.empty) return white(`<div class="rp-ent"><span class="${m[0]}">${m[1]}</span><div><b>${esc(W.deck_empty)}</b></div></div>`);
           const it = e.it; return white(`<div class="rp-ent"><span class="${m[0]}">${m[1]}</span><div><b>${esc(it.what)}</b>${it.fix ? `<p>${esc(it.fix)}</p>` : ''}${it.why ? `<p class="rp-grey">${esc(it.why)}</p>` : ''}</div></div>`); };
-        out.push({ id: `deck-${ti}-${pi}`, tone: 'blue', section: 2, scroll: true, html: head('', name, parts.length > 1 ? fill(W.page_n, { n: pi + 1, m: parts.length }) : sub) + part.map(entry).join('') });
+        out.push({ id: `deck-${ti}-${pi}`, tone: 'blue', section: 2, scroll: true, html: head('', name, parts.length > 1 ? fill(W.page_n, { n: pi + 1, m: parts.length }) : sub)
+          + (pi === 0 && t.n && pics[t.n] ? `<img class="rp-shot" src="${esc(pics[t.n])}" alt="" loading="lazy">` : '') + part.map(entry).join('') });
       });
     });
     return out;
   }
 
   // 8. Competitors: one card each (at most 5, as the view already limits them).
-  function competitors(v, W) {
+  function competitors(v, W, x) {
     const cs = v.competitors.slice(0, 5);
     if (!cs.length) return [{ id: 'comp-0', tone: 'lilac', section: 3, html: head('', W.fixed.competitors) + white(`<p class="rp-small">${esc(W.comp_none)}</p>`) }];
     return cs.map((c, i) => {
@@ -104,7 +106,7 @@
       const news = c.news.length ? c.news.map((n) => `<p class="rp-text">${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '';
       const back = investors(c.backers.list);
       return { id: 'comp-' + i, tone: 'lilac', section: 3, scroll: true, html: head('', fill(W.comp_n, { n: i + 1 }), fill(W.comp_of, { m: cs.length }))
-        + white(`<div class="rp-who"><span class="rp-av">${esc(initial(c.name))}</span><b>${esc(c.name)}</b></div>${c.line ? `<p class="rp-small">${esc(c.line)}</p>` : ''}`)
+        + white(`<div class="rp-who">${R.avatar(c.name, x && x.clogos, 'rp-av')}<b>${esc(c.name)}</b></div>${c.site ? `<p class="rp-small rp-site">${link(c.site, R.siteName(c.site), W, 'rn-ul')}</p>` : ''}${c.line ? `<p class="rp-small">${esc(c.line)}</p>` : ''}`)
         + (has || news || back ? white(blk(W.comp_has, has) + blk(W.comp_news, news) + blk(W.comp_backed, back)) : '') };
     });
   }
@@ -128,7 +130,7 @@
   // before, the questions, feedback. A card with nothing to show is left out; the card count is the real count.
   function cards(v, W0, x) {
     const W = Object.assign({}, W0.words || W0, { fixed: W0.fixed || (W0.words && W0.words.fixed) });
-    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W), competitors(v, W), tried(v, W), [askf(W), feedback(W, x)]);
+    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W, x), competitors(v, W, x), tried(v, W), x && x.example ? [askf(W)] : [askf(W), feedback(W, x)]);   // the example report ends with the questions: no feedback card (founder, 4 Dec)
   }
 
   // ---- the pager around one card --------------------------------------------------------------------------------------------

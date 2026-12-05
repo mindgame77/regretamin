@@ -24,6 +24,13 @@ test('competitors at most 5, who tried 1 to 3, none gives one card', () => {
   assert.equal(count(make({ tried: 7 }), 'tried'), 3);
   assert.equal(count(make({ tried: 0 }), 'tried'), 1);
 });
+test('the example report has no feedback card: the questions are the last card and Next is off there (founder, 4 Dec)', () => {
+  const real = make(), ex = PH.cards(F.view(), WORDS, { photo: '/p.jpg', example: true });
+  assert.equal(ex.length, real.length - 1); assert.ok(!ids(ex).includes('feedback'));
+  const last = PH.frame(ex, ex.length - 1, WORDS);
+  assert.ok(!last.includes(RN.esc(site.fixed.feedback)) && !last.includes('rn-fb') && !last.includes('/p.jpg'));
+  assert.match(last, /id="rp-next"[^>]*disabled/);
+});
 test('order: result first, feedback last, sections in order', () => {
   const l = make();
   assert.equal(l[0].id, 'result'); assert.equal(l[l.length - 1].id, 'feedback');

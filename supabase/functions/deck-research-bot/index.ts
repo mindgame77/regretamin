@@ -11,6 +11,8 @@
 //   {"action":"fail","job_id":"...","error":"..."}      gives up: the API makes the report instead
 // A job not answered within 15 minutes of being queued is expired: submit then answers 409 not_open and the API makes the report.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { checkReading } from "./reading_check.ts";
+import CHECKLIST_Q from "./checklist_q.json" with { type: "json" };
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const MAX_BYTES = 1_000_000;
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
@@ -54,6 +56,14 @@ Deno.serve(async (req) => {
     return json({ claimed: true, job: { ...r.data, deck_url: s.data?.signedUrl || null, deck_url_error: s.error ? s.error.message : undefined } });
   }
   if (action === "submit") {
+    // The reading is checked at the door (founder, 4 Dec), so the bot can fix it and send it again inside its 15 minutes: every flag and
+    // strength must carry the question of its own checklist row, and something must be said about the deck as a whole. Only for a job
+    // whose questions ask for "q" (the five-part rules); the same check runs again in the report job (launch/functions/api/_ready/rules.js).
+    const asked = await db.from("deck_research_jobs").select("prompts").eq("id", job).maybeSingle();
+    if (String(asked.data?.prompts?.reading_system || "").includes('"flags":[{"n":0,"q":""')) {
+      const reasons = checkReading(body.answers?.reading, (n: number) => (CHECKLIST_Q as Record<string, string>)[String(n)] || "");
+      if (reasons.length) return json({ status: "rejected", error: "reading_rejected", reasons: reasons.slice(0, 40), hint: "Fix these in answers.reading and submit the same job again." }, 422);
+    }
     const r = await db.rpc("deck_bot_submit", { p_job: job, p_bot: bot, p_answers: body.answers ?? null });
     if (r.error) return json({ error: "db", detail: r.error.message }, 500);
     return json(r.data, r.data?.status === "ok" ? 200 : r.data?.status === "not_found" ? 404 : r.data?.status === "bad_request" ? 400 : 409);

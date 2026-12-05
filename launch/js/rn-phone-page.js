@@ -30,7 +30,14 @@
     if (push) { try { history.replaceState(null, '', '#card-' + (at + 1)); } catch (e) {} }
     wire();
   };
-  const build = () => { list = PH.cards(view, WORDS, { photo: C.photo || null, draft }); };
+  // The competitor logos we hold ourselves (startups by name, companies by slug); they arrive after the first draw.
+  const EXPICS = (n) => { const o = {}; for (let k = 1; k <= n; k++) o[k] = '/assets/example/slides/' + k + '.jpg'; return o; };   // the example's slide pictures are public files
+  let PICS = {};
+  let CLOGOS = null;
+  (async () => { const get = async (u) => { try { return await (await fetch(u + (C.flv ? '?v=' + C.flv : ''))).json(); } catch (e) { return null; } };
+    const [startups, companies] = await Promise.all([get('/assets/logos/startups.json'), get('/assets/logos/companies.json')]);
+    CLOGOS = { startups: startups || {}, companies: Array.isArray(companies) ? companies : [] }; if (view) { build(); show(at, false); } })();
+  const build = () => { list = PH.cards(view, WORDS, { photo: C.photo || null, draft, example: EXAMPLE, clogos: CLOGOS, pics: PICS }); };
 
   let lib = null;
   const loadLib = () => (window.pdfMake ? Promise.resolve(window.pdfMake) : (lib = lib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/assets/vendor/pdfmake-0.2.23.min.js'; s.onload = () => ok(window.pdfMake); s.onerror = () => { lib = null; no(new Error('pdfmake')); }; document.head.appendChild(s); })));
@@ -70,7 +77,7 @@
 
   async function start() {
     // The example report (the home page's "Show me a report"): a report made from a famous public deck, stored with the site. No sign-in,
-    // nothing read from the database, nothing sent: the feedback box is not drawn and "See all firms" opens the Investors page.
+    // nothing read from the database, nothing sent: the feedback section is left out and "See all firms" opens the Investors page.
     if (EXAMPLE) {
       let ses = null; try { ses = sb ? ((await sb.auth.getSession()).data || {}).session : null; } catch (e) { ses = null; }
       head.innerHTML = RN.header(W, { signed: !!ses });
@@ -78,7 +85,7 @@
       const q = await fetch('/assets/example/report.json', { cache: 'no-cache' }).catch(() => null);
       const j = q && q.ok ? await q.json().catch(() => null) : null;
       if (!j || !j.view) return say(W.not_found);
-      view = j.view; build(); show(fromHash(), false);
+      view = j.view; PICS = EXPICS(Number(view.deck && view.deck.slides) || 0); build(); show(fromHash(), false);
       return;
     }
     if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) { head.innerHTML = RN.header(W, { signed: false }); return say(W.not_found); }
@@ -94,6 +101,11 @@
     if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // the same words for a switch that is off, a report that is not paid, one that is not yours
     view = (await q.json()).view;
     build(); show(fromHash(), false);
+    try {   // the slide pictures arrive after the first draw (private bucket, the owner only), as on the computer report
+      const row = await sb.from('ready_reports').select('slides').eq('id', id).limit(1), meta = row.data && row.data[0] && row.data[0].slides, n = meta && Number(meta.n);
+      if (n) { const got = await sb.storage.from('deck-slides').createSignedUrls(Array.from({ length: Math.min(60, n) }, (_, k) => `${ses.user.id}/${id}/${k + 1}.jpg`), 3600);
+        const out = {}; (got.data || []).forEach((u, k) => { if (u && u.signedUrl) out[k + 1] = u.signedUrl; }); PICS = out; build(); show(at, false); }
+    } catch (e) { /* no pictures: the cards show without them */ }
   }
   document.getElementById('rn-ft').innerHTML = RN.footer(W);
   start().then(() => RN.wireHeader(document), () => RN.wireHeader(document));

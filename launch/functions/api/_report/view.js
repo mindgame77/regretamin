@@ -7,7 +7,13 @@ import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PA
 const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
 const text = (x, n) => String(x == null ? '' : x).trim().slice(0, n || 400);
 const list = (x) => (Array.isArray(x) ? x : []);
-const https = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : null);
+// A web address for the page. The research stores a site as a bare domain ("vrbo.com"): that becomes https://vrbo.com instead of being
+// dropped (founder, 4 Dec: no competitor showed its website). Anything that is neither an http(s) address nor a plain domain is left out.
+export const https = (u) => {
+  const s = String(u || '').trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(\/[^\s<>"']*)?$/i.test(s) && !/^\d+(\.\d+)+$/.test(s) ? 'https://' + s : null;
+};
 
 // ---- What's exceptional ------------------------------------------------------------------------------------------------------
 // A card the reading marked as a top university, or that names a university from the list.
