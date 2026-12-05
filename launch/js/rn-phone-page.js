@@ -69,6 +69,10 @@
     if (!ses) return say(W.signed_out);
     wait(W.loading);
     const q = await fetch('/api/report-view', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ id }) }).catch(() => null);
+    if (q && q.status === 404) {   // a report of yours that is still being read: the home page picks the run back up
+      const g = await sb.from('ready_reports').select('status,job:result->job').eq('id', id).eq('user_id', ses.user.id).maybeSingle().then((x) => x.data, () => null);
+      if (g && g.status === 'working' && g.job && g.job.kind === 'full') return location.replace('/?follow=' + encodeURIComponent(id));
+    }
     if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // the same words for a switch that is off, a report that is not paid, one that is not yours
     view = (await q.json()).view;
     build(); show(fromHash(), false);

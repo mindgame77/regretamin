@@ -233,6 +233,14 @@
       }
       path = j.path; name = j.name;
     }
+    // One report for one deck (founder, 4 Dec): the same account sending the same deck again within 5 minutes follows the report it
+    // already has (being read, or done) and no second one is made. Another account's report of the same deck is never touched.
+    try {
+      const same = await sb.from('ready_reports').select('id,status').eq('user_id', uid).eq('deck_name', String(name).slice(0, 200)).in('status', ['working', 'done'])
+        .gte('created_at', new Date(Date.now() - 5 * 60 * 1000).toISOString()).order('created_at', { ascending: false }).limit(1);
+      const had = same && !same.error && same.data && same.data[0];
+      if (had) { await hold.clear(); mem = null; return follow(had.id, tok); }
+    } catch (e) { /* the check could not be made: the report is made as before */ }
     const ins = await sb.from('ready_reports').insert({ deck_path: path, deck_name: String(name).slice(0, 200), linkedin: extra.linkedin, note: extra.note }).select('id').single();
     if (ins.error || !ins.data) return fail('err_upload', () => run(ses, extra, release));
     const rid = ins.data.id;
@@ -290,6 +298,14 @@
     if (q.get('signin') === '1' && !ses) { keepNext(nx); S.kind = q.has('i') && invite() ? 'up' : 'in'; return showAuth(S.kind); }
     // Back from Google or the email link: the held deck goes on to the extra information. The sign-in normally returns to /?resume=1; if it
     // returns to the plain home page instead (the address was not on the sign-in allow-list), a deck dropped in the last 30 minutes still goes on.
+    // A report that was left half done (the tab was closed, the page moved on): its owner opening it picks the run back up (founder, 4 Dec).
+    const half = q.get('follow');
+    if (ses && half && /^[0-9a-f-]{36}$/i.test(half)) {
+      try { history.replaceState(null, '', '/'); } catch (e) {}
+      const g = await sb.from('ready_reports').select('status,job:result->job').eq('id', half).eq('user_id', ses.user.id).maybeSingle().then((x) => x.data, () => null);
+      if (g && g.status === 'done') return location.replace('/report-new/?report=' + encodeURIComponent(half));
+      if (g && g.status === 'working' && g.job && g.job.kind === 'full') { sayReading(g.job); return follow(half, ses.access_token); }
+    }
     const back = q.get('resume') === '1';
     const recent = ses && !back && OPEN ? await hold.get() : null;
     if (ses && (back || (recent && Date.now() - recent.at < 30 * 60 * 1000))) {
