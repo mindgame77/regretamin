@@ -245,7 +245,11 @@
     if (ins.error || !ins.data) return fail('err_upload', () => run(ses, extra, release));
     const rid = ins.data.id;
     await hold.clear(); mem = null;                    // from here the deck is in the founder's own private folder: the browser's copy is not needed
-    if (buf) makeSlides(buf, rid, uid);                // the pictures are made while the report is read
+    // The slide pictures are made while the report is read, however the deck came in (founder, 4 Dec): a dropped file is already here;
+    // a deck from a link was fetched by the server, so its PDF is read back from the founder's own folder first. (Until then a link
+    // report had no pictures at all: makeSlides ran only for a dropped file.)
+    if (buf) makeSlides(buf, rid, uid);
+    else sb.storage.from('decks').download(path).then((got) => (got && got.data ? got.data.arrayBuffer() : null)).then((b) => { if (b) makeSlides(b, rid, uid); }).catch(() => {});
     follow(rid, tok);
   }
   // Following a report. The request to /api/report stays open while the report is written; the page reads the progress next to it.

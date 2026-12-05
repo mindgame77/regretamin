@@ -19,11 +19,15 @@
   if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) { location.replace('/report-phone/' + location.search); return; }   // a phone gets the card report (step 5)
   // A window made narrow AFTER the page opened switches too (founder, 4 Dec: a window dragged under 640 wide kept the computer page and its tiles ran off).
   if (window.matchMedia) { const mq = window.matchMedia('(max-width: 640px)'), go = (e) => { if (e.matches) location.replace('/report-phone/' + location.search); }; mq.addEventListener ? mq.addEventListener('change', go) : mq.addListener && mq.addListener(go); }
-  let view = null, back = [], extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null };
+  let view = null, back = [], extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null, example: id === 'example' };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
   // While the report is being fetched the screen moves (founder, 3 Dec: "we need some animation here"): a ring beside the words, a sliding bar under them.
   const wait = (text) => { root.innerHTML = `<div class="rn-wait" role="status" aria-live="polite"><p class="rn-state"><i class="rn-ring" aria-hidden="true"></i>${RN.esc(text)}</p><div class="rh-bar" aria-hidden="true"></div></div>`; };
+  // "Your deck" opens on the first slide that has a comment, not on a run of slides with nothing to say (founder, 4 Dec).
+  const EXPICS = (n) => { const o = {}; for (let k = 1; k <= n; k++) o[k] = '/assets/example/slides/' + k + '.jpg'; return o; };   // the example's slide pictures are public files
+  const startDeck = () => { try { const t = view.deck.tiles, k = t.findIndex((x) => x.n && (x.red.length || x.amber.length || x.good.length)), w = t.findIndex((x) => x.red.length || x.amber.length || x.good.length);
+    const at = w >= 0 && !t[w].n ? w : k; if (at > 0) extras.deck.off = R.firstOf(R.lineOf(t), at); } catch (e) { /* the deck opens at its start */ } };
   const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); R.wireStrip(root); };
 
   // Signed addresses for the slide pictures, as the live report makes them (private bucket, the owner only).
@@ -39,6 +43,12 @@
     } catch (e) { return {}; }
   }
   // The firms that have a logo, the same list the My investors table uses (no hotlinks); a firm without one shows its initials.
+  // The competitor logos we hold ourselves: startups by name, companies by slug (no picture is ever taken from another site).
+  async function clogos() {
+    const get = async (u) => { try { return await (await fetch(u + (C.flv ? '?v=' + C.flv : ''))).json(); } catch (e) { return null; } };
+    const [startups, companies] = await Promise.all([get('/assets/logos/startups.json'), get('/assets/logos/companies.json')]);
+    return { startups: startups || {}, companies: Array.isArray(companies) ? companies : [] };
+  }
   async function logos() {
     try { return new Set(await (await fetch('/assets/logos/firms.json' + (C.flv ? '?v=' + C.flv : ''))).json()); } catch (e) { return new Set(); }
   }
@@ -89,7 +99,7 @@
 
   async function start() {
     // The example report (the home page's "Show me a report"): a report made from a famous public deck, stored with the site. No sign-in,
-    // nothing read from the database, nothing sent: the feedback box is not drawn and "See all firms" opens the Investors page.
+    // nothing read from the database, nothing sent: the feedback section is left out and "See all firms" opens the Investors page.
     if (EXAMPLE) {
       let ses = null; try { ses = sb ? ((await sb.auth.getSession()).data || {}).session : null; } catch (e) { ses = null; }
       head.innerHTML = RN.header(W, { signed: !!ses });
@@ -97,7 +107,7 @@
       const q = await fetch('/assets/example/report.json', { cache: 'no-cache' }).catch(() => null);
       const j = q && q.ok ? await q.json().catch(() => null) : null;
       if (!j || !j.view) return say(W.not_found);
-      view = j.view; paint(); logos().then((lg) => { extras = Object.assign(extras, { logos: lg }); paint(); });
+      view = j.view; extras.pics = EXPICS(Number(view.deck && view.deck.slides) || 0); startDeck(); paint(); Promise.all([logos(), clogos()]).then(([lg, cl]) => { extras = Object.assign(extras, { logos: lg, clogos: cl }); paint(); });
       return;
     }
     if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) { head.innerHTML = RN.header(W, { signed: false }); return say(W.not_found); }
@@ -112,9 +122,9 @@
     }
     if (!q || !q.ok) return say(q && q.status === 401 ? W.signed_out : W.not_found);   // 404 for a switch that is off, a report that is not paid, one that is not yours: the same words
     view = (await q.json()).view;
-    paint();   // the blocks first; the pictures and logos arrive when they are ready
-    const [pics, lg] = await Promise.all([slidePics(id, ses.user.id), logos()]);
-    extras = Object.assign(extras, { pics, logos: lg }); paint();
+    startDeck(); paint();   // the blocks first; the pictures and logos arrive when they are ready
+    const [pics, lg, cl] = await Promise.all([slidePics(id, ses.user.id), logos(), clogos()]);
+    extras = Object.assign(extras, { pics, logos: lg, clogos: cl }); paint();
   }
   document.getElementById('rn-ft').innerHTML = RN.footer(W);
   start().then(() => RN.wireHeader(document), () => RN.wireHeader(document));

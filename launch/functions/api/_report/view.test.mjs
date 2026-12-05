@@ -389,3 +389,11 @@ test('the five area scores and the summary: only when the report holds them, nev
   assert.equal(pre.summary, 'Your numbers carry this raise. Your $10M ask is far above the usual $4M. Fix the revenue numbers that disagree.');   // put together on the page's side, the median from the database   // this deck's stage weights; a bad weight falls back
   assert.equal(buildView('id', { ...base, scores: { deck: 6, areas: { team: 'x', idea: 11 } } }, null, null, null, null).result.areas, null);   // nothing usable: no strip
 });
+
+test('a competitor site stored as a bare domain becomes an https address; junk is left out (founder, 4 Dec)', async () => {
+  const { https } = await import('./view.js');
+  assert.equal(https('vrbo.com'), 'https://vrbo.com');
+  assert.equal(https(' www.homeaway.com/about '), 'https://www.homeaway.com/about');
+  assert.equal(https('https://x.co/a'), 'https://x.co/a');
+  for (const bad of ['', null, 'not a site', 'javascript:alert(1)', 'vrbo', '10.0.0.1', 'a b.com', 'ftp://x.com']) assert.equal(https(bad), null, String(bad));
+});

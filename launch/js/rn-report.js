@@ -65,10 +65,15 @@
     const x = (t) => g.X0 + (g.X1 - g.X0) * (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)), y = (a) => g.Y0 - (g.Y0 - g.Y1) * ((Math.log10(Math.max(a, Math.pow(10, l0))) - l0) / (hi - l0));
     let grid = ''; for (let d = lo; d <= hi; d++) { const yy = y(Math.pow(10, d)).toFixed(1); grid += `<line x1="${g.X0}" x2="${g.X1}" y1="${yy}" y2="${yy}" stroke="#DDE6E2"/><text x="${g.lx}" y="${(+yy + g.fx * 0.35).toFixed(1)}" text-anchor="end" class="${g.cx}">${esc(short(Math.pow(10, d)))}</text>`; }
     const dots = pts.map((p) => `<circle cx="${x(day(p[0])).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${g.r}" fill="#fff" stroke="#C9D2CF" stroke-width="${g.sw}"/>`).join('');
+    // The median of the rounds: one dashed line across the chart with its amount, whenever there are 5 rounds or more (founder, 4 Dec).
+    // It depends on nothing else: not on the quarters, not on the summary. (It was on the chart from 29 Nov and was lost in the 2 Dec rebuild.)
+    const p50 = Number(rd.p50), ym = p50 > 0 ? y(p50) : 0;
+    const med = pts.length >= 5 && p50 > 0 ? `<line x1="${g.X0}" x2="${g.X1}" y1="${ym.toFixed(1)}" y2="${ym.toFixed(1)}" stroke="#10201C" stroke-width="${Math.max(1, g.sw)}" stroke-dasharray="6 5" class="rn-cmed"/>`
+      + `<text x="${g.X1}" y="${(ym - g.fx * 0.5).toFixed(1)}" text-anchor="end" class="${g.cx} rn-cmedt" style="fill:#10201C;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:${(g.fx * 0.3).toFixed(1)}px;stroke-linejoin:round">${esc(fill(g.median || 'Median {a}', { a: short(p50) }))}</text>` : '';
     const P = askQuarters(rd).map((q) => ({ x: x((q.a + q.b) / 2), y: y(q.m), m: q.m, label: q.label }));
     const every = P.length > g.max ? 2 : 1;
     const xl = P.map((q, i) => ((P.length - 1 - i) % every ? '' : `<text x="${q.x.toFixed(1)}" y="${g.ly}" text-anchor="middle" class="${g.cx}">${esc(q.label)}</text>`)).join('');
-    if (P.length < 2) return grid + dots + xl;
+    if (P.length < 2) return grid + dots + xl + med;
     let line = `M${P[0].x.toFixed(1)} ${P[0].y.toFixed(1)}`;
     for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(i - 1, 0)], b = P[i], c = P[i + 1], d = P[Math.min(i + 2, P.length - 1)];
       line += ` C${(b.x + (c.x - a.x) / 6).toFixed(1)} ${(b.y + (c.y - a.y) / 6).toFixed(1)} ${(c.x - (d.x - b.x) / 6).toFixed(1)} ${(c.y - (d.y - b.y) / 6).toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`; }
@@ -79,7 +84,7 @@
     const amount = (i, up) => `<text x="${P[i].x.toFixed(1)}" y="${(P[i].y + (up ? -g.big * 2 : g.big * 2 + g.fs * 0.72)).toFixed(1)}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}" class="rn-cq" style="font-size:${g.fs}px;fill:${col[i]};stroke-width:${g.fs * 0.32}px">${esc(short(P[i].m))}</text>`;
     const labels = Object.keys(col).map(Number).map((i) => amount(i, i !== loI || hiI === loI)).join('');
     const area = `${line} L${P[last].x.toFixed(1)} ${g.Y0} L${P[0].x.toFixed(1)} ${g.Y0} Z`;
-    return grid + dots + xl + `<path d="${area}" fill="${C_LINE}" opacity=".14"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${g.lw * 2}" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${C_LINE}" stroke-width="${g.lw}" stroke-linecap="round"/>` + marks + labels;
+    return grid + dots + xl + `<path d="${area}" fill="${C_LINE}" opacity=".14"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${g.lw * 2}" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${C_LINE}" stroke-width="${g.lw}" stroke-linecap="round"/>` + marks + labels + med;
   }
   // The same three marks askCurve draws, as plain data for Copy for AI and Download PDF: highest, lowest and latest quarterly average.
   // Same rule as the page: a quarter counts with 5 rounds and 25 days; a line needs 2 quarters; the highest and lowest are marked only when
@@ -94,7 +99,7 @@
   function askChart(rd, W) {
     const pts = rd && rd.points ? rd.points : [];
     if (pts.length < 5) return `<p class="rn-small">${esc(W.ask_none)}</p>`;
-    const inside = askCurve(rd, { X0: 64, X1: 904, Y0: 296, Y1: 18, lx: 54, ly: 326, cx: 'rn-cx', fx: 14, r: 4.2, sw: 1.5, lw: 4.5, big: 9.5, small: 5, fs: 20, max: 12 });
+    const inside = askCurve(rd, { X0: 64, X1: 904, Y0: 296, Y1: 18, lx: 54, ly: 326, cx: 'rn-cx', fx: 14, r: 4.2, sw: 1.5, lw: 4.5, big: 9.5, small: 5, fs: 20, max: 12 , median: W.chart_median});
     return `<div class="rn-chart"><svg viewBox="0 0 936 340" role="img" aria-label="${esc(fill(W.ask_title, {}))}">${inside}</svg><p class="rn-cap">${esc(fill(W.ask_line, { n: rd.n, stage: rd.stage, sector: rd.sector || '', months: rd.months }))}</p></div>`;
   }
   // Investor names, at most 5: one we hold is a link to its page in a new window, the others plain text (founder, 3 Dec).
@@ -157,10 +162,19 @@
 
   // ---- Competitors, who tried (one lilac block with the questions to ask), rows of four columns ------------------------------------
   const initial = (n) => String(n || '').trim().slice(0, 1).toUpperCase();
-  function competitors(v, W) {
+  // A competitor's logo: only one we hold ourselves (assets/logos: startups by name, companies by slug), never a picture from another site;
+  // without one, the initial in a circle. Its website: the address the research gave, shown as the bare domain.
+  const logoOf = (name, L) => {
+    if (!L) return null; const k = String(name || '').trim().toLowerCase(); if (!k) return null;
+    const id = L.startups && L.startups[k]; if (id) return '/assets/logos/s-' + encodeURIComponent(id) + '.png';
+    const slug = k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return slug && L.companies && L.companies.indexOf(slug) >= 0 ? '/assets/logos/c-' + slug + '.png' : null;
+  };
+  const avatar = (name, L, cls) => { const src = logoOf(name, L); return src ? `<img class="${cls} ${cls}l" src="${esc(src)}" alt="" width="36" height="36" loading="lazy">` : `<span class="${cls}">${esc(initial(name))}</span>`; };
+  const siteName = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '');
+  function competitors(v, W, L) {
     if (!v.competitors.length) return `<p class="rn-small">${esc(W.comp_none)}</p>`;
     const col = (label, inner) => `<div><div class="rn-lab rn-lab-b">${esc(label)}</div>${inner}</div>`;
-    return `<div class="rn-rows">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who"><span class="rn-av">${esc(initial(c.name))}</span><b>${esc(c.name)}</b></div>${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
+    return `<div class="rn-rows">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who">${avatar(c.name, L, 'rn-av')}<b>${esc(c.name)}</b></div>${c.site ? `<p class="rn-site">${link(c.site, siteName(c.site), W, 'rn-ul')}</p>` : ''}${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
       + col(W.comp_has, c.has.length ? `<b class="rn-b16">${esc(c.has[0])}</b>${c.has.length > 1 ? `<p class="rn-grey-t">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '')
       + col(W.comp_news, c.news.length ? c.news.map((n) => `<p>${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '')
       + col(W.comp_backed, investors(c.backers.list)) + '</div>').join('')}</div>`;
@@ -174,7 +188,7 @@
       + `<div>${(t.backers || []).length ? `<div class="rn-lab rn-lab-b">${esc(W.comp_backed)}</div>${investors(t.backers)}` : ''}</div></div>`).join('')}</div>`;   // investors: blank when we know none
   }
   const askFounders = (W) => `<div class="rn-askf">${P.subhead('askf', W.ask_founders)}<ol>${W.questions.map((q, i) => `<li><span>${i + 1}</span>${esc(q)}</li>`).join('')}</ol></div>`;
-  const lilac = (v, W) => `<div class="rn-block rn-lilac">${competitors(v, W)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${askFounders(W)}</div>`;
+  const lilac = (v, W, L) => `<div class="rn-block rn-lilac">${competitors(v, W, L)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${askFounders(W)}</div>`;
 
   // ---- your feedback: the founder's photo and quote, then the box ----------------------------------------------------------------
   function feedback(W, x) {
@@ -189,8 +203,8 @@
     const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}${button(Ww.upload, { href: '/', id: 'rn-new' })}</span></div>`;   // "Upload a new version" opens the home page's box: a new report, 25 credits (founder, 3 Dec)
     return `${toolbar}<div class="rn-body">${result(v, Ww)}${strip(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
       + section(1, 'raise', Ww, raise(v, Ww, x)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics))
-      + section(3, 'competitors', Ww, lilac(v, Ww))
-      + section(4, 'feedback', Ww, feedback(Ww, x)) + '</div>';
+      + section(3, 'competitors', Ww, lilac(v, Ww, x.clogos))
+      + (x.example ? '' : section(4, 'feedback', Ww, feedback(Ww, x))) + '</div>';   // the example report has no feedback section at all (founder, 4 Dec): nothing can be sent from it
   }
 
   // ---- the scores strip -------------------------------------------------------------------------------------------------------
@@ -285,6 +299,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { avatar, siteName, strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);
