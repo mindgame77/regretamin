@@ -51,7 +51,11 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 /* cards, pills */
 .rn-cards{display:flex;gap:16px}
 /* what's exceptional: two cards in a line, so four make two lines (founder, 2 Dec); one card takes the whole line */
-#exceptional .rn-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#exceptional .rn-cards>:only-child{grid-column:1/-1}
+#exceptional .rn-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:0;margin-bottom:-16px}#exceptional .rn-cards>:only-child{grid-column:1/-1}
+/* each card spans four shared rows (kind, sentence, what we found, slide), so "We found" sits level in two cards side by side */
+#exceptional .rn-exc{display:grid;grid-template-rows:subgrid;grid-row:span 4;row-gap:0;margin-bottom:16px}
+#exceptional .rn-excrow:not(:empty)+.rn-exct{margin-top:14px}#exceptional .rn-excf>.rn-found{margin:24px 0 0}#exceptional .rn-excs:not(:empty){margin-top:14px}
+#exceptional .rn-exct{display:flex;flex-direction:column;gap:14px}#exceptional .rn-excs{display:flex}
 .rn-card{flex:1;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .rn-peer{padding:20px 22px;min-width:0;flex:1}
 .rn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

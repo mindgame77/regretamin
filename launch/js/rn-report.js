@@ -33,7 +33,9 @@
     if (!e.cards.length) return '';   // nothing found: the block is not drawn (rule 0.2); the page goes on with the facts
     // What our own search found about this (a founder's earlier company): the sentence, the amount when a page states one, and the page.
     const found = (c, W) => (c.more ? `<p class="rn-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rn-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : '');
-    const card = (c) => `<div class="rn-card rn-exc">${c.kind ? `<div class="rn-excrow"><span class="rn-pill">${esc(c.kind)}</span></div>` : ''}<p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}${found(c, W)}${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div>`;
+    // Four rows in every card (kind, the sentence, what we found, the slide), empty when there is nothing, so two cards in a line
+    // keep "We found" and the slide pill level with each other (founder, 4 Dec, 23:09; the cards share rows with a CSS subgrid).
+    const card = (c) => `<div class="rn-card rn-exc"><div class="rn-excrow">${c.kind ? `<span class="rn-pill">${esc(c.kind)}</span>` : ''}</div><div class="rn-exct"><p class="rn-h3">${esc(c.what)}</p>${c.why ? `<p class="rn-small">${esc(c.why)}</p>` : ''}</div><div class="rn-excf">${found(c, W)}</div><div class="rn-excs">${c.where ? `<span class="rn-slidepill">${esc(c.where)}</span>` : ''}</div></div>`;
     return `<section class="rn-block rn-green" id="exceptional" aria-label="${esc(W.fixed.exceptional)}">${P.subhead('exceptional', W.fixed.exceptional)}<div class="rn-cards">${e.cards.map(card).join('')}</div></section>`;
   }
 
