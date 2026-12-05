@@ -79,10 +79,16 @@ test('the latest quarter is marked once: when it is the highest, no second line'
   assert.equal([...page(v).matchAll(/class="rn-cq"/g)].length, 2, 'the page marks two quarters');
 });
 
-test('same rule as the page: quarters with under 5 rounds do not count; fewer than two quarters gives only the caption', () => {
-  const v = view({ quarters: [['2024-01-01', 4, 900000], ['2024-04-01', 12, 2400000]] }), c = copy(v);
+test('same rule as the page: a quarter with one round counts; fewer than two quarters gives only the caption', () => {
+  const v = view({ quarters: [['2024-04-01', 12, 2400000]] }), c = copy(v);
   assert.ok(c.includes('rounds in') && !/quarterly average/.test(c));
   assert.equal([...page(v).matchAll(/class="rn-cq"/g)].length, 0);
+});
+
+test('a quarter with one round is a point on the line', () => {
+  const v = view({ quarters: [['2024-01-01', 1, 900000], ['2024-04-01', 1, 2400000]] }), c = copy(v);
+  assert.ok(/Highest quarterly average/.test(c) && /Lowest quarterly average/.test(c));
+  assert.equal([...page(v).matchAll(/class="rn-cq"/g)].length, 2);
 });
 
 test('fewer than 5 rounds: the page says we hold too few, so do the copy and the PDF; no chart words', () => {
