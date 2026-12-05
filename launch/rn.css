@@ -165,6 +165,13 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rh-quote blockquote{margin:0;font:italic 500 18px/1.45 Geist,sans-serif}.rh-quote figcaption{margin-top:6px;font:400 13px 'Geist Mono',monospace;color:#5F6F6A}
 .rh-dr{background:#fff;padding:80px 0;display:flex;justify-content:center}.rh-drin{width:1200px;max-width:100%;display:flex;flex-direction:column;gap:40px}
 .rh-drh{display:flex;flex-direction:column;gap:10px}.rh-drh h2{margin:0;font:600 44px/1.05 Geist,sans-serif;letter-spacing:-.03em}.rh-drh p{margin:0;max-width:640px;font-size:20px;line-height:1.4}.rh-drh h2 .rh-n{color:#F0861E}.rh-br{display:none}
+.rh-get{background:#fff;padding:72px 0 0;display:flex;justify-content:center}.rh-get .rh-drin{gap:24px}
+.rh-geth{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}.rh-geth h2{margin:0;font:600 44px/1.05 Geist,sans-serif;letter-spacing:-.03em}
+.rh-get a.rh-getb{color:#fff}.rh-getb{height:48px;padding:0 28px;border-radius:24px;background:#10201C;color:#fff;display:inline-flex;align-items:center;font:600 17px Geist,sans-serif;white-space:nowrap;text-decoration:none}.rh-getb:focus-visible{outline:2px solid #F0861E;outline-offset:2px}
+.rh-gets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.rh-geta{height:190px;background-color:#F3F7F5;background-image:radial-gradient(#E1E8E5 1.5px,transparent 1.7px);background-size:13px 13px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.rh-geta img{display:block;height:auto;max-width:calc(100% - 24px)}.rh-g1,.rh-g2{border-radius:14px;box-shadow:0 8px 24px rgba(16,32,28,.12)}.rh-g2{-webkit-mask-image:linear-gradient(to right,#000 80%,transparent);mask-image:linear-gradient(to right,#000 80%,transparent)}
+.rh-getl{padding:18px 20px 20px;font:600 20px Geist,sans-serif}
 .rh-mono{font:400 13px 'Geist Mono',monospace;color:#5F6F6A}.rh-tri{color:#5F6F6A;vertical-align:baseline}
 .rh-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
 .rh-tile{border:1px solid #DDE6E2;border-radius:20px;background:#fff;overflow:hidden;display:flex;flex-direction:column}a.rh-tile{color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}a.rh-tile:hover{border-color:#10201C;box-shadow:0 6px 20px rgba(16,32,28,.08)}a.rh-tile:focus-visible{outline:2px solid #EE8A22;outline-offset:2px}
@@ -190,7 +197,7 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 @media (max-width:640px){
  .rh-hin{padding:40px 16px 24px;gap:28px}.rh-h1{font-size:44px}.rh-card{width:100%;padding:20px;gap:16px}.rh-dt{font-size:18px}.rh-ds{font-size:13px}.rh-drop,.rh-linkbox{height:170px}
  .rh-quote{padding:14px 16px;gap:12px}.rh-quote img,.rh-ph{width:44px;height:44px;flex-basis:44px}.rh-quote blockquote{font-size:15px;font-weight:400;line-height:1.5}
- .rh-quote{max-width:100%}.rh-dr{padding:40px 20px 48px}.rh-drh h2{font-size:28px}.rh-br{display:inline}.rh-drh p{font-size:16px}.rh-mono{font-size:12px}
+ .rh-quote{max-width:100%}.rh-dr{padding:40px 20px 48px}.rh-get{padding:40px 20px 0}.rh-geth{flex-direction:column;align-items:flex-start}.rh-geth h2{font-size:28px}.rh-gets{grid-template-columns:1fr;gap:14px}.rh-geta{height:170px}.rh-getl{padding:12px 14px 14px;font-size:17px}.rh-drh h2{font-size:28px}.rh-br{display:inline}.rh-drh p{font-size:16px}.rh-mono{font-size:12px}
  .rh-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.rh-art{height:96px}.rh-num{padding:12px 12px 0;gap:5px}.rh-num b{font-size:24px}.rh-num span{font-size:11px}.rh-lab{padding:10px 14px 12px;font-size:15px}
  .rh-center{padding:40px 20px 48px;align-items:flex-start}.rh-panel,.rh-panel.rh-wide{padding:28px 24px}.rh-h{font-size:34px}.rh-p{font-size:17px}.rh-s{font-size:16px}
 }
@@ -310,3 +317,5 @@ html.rn-lock{overflow:hidden}
 
 /* what our own search found about an exceptional thing (a founder's earlier company) */
 .rn-found{margin:10px 0 0;font-size:15px;line-height:1.45;color:#44544F}.rn-found b{color:#10201C;font-weight:600}.rn-amt{display:inline-block;padding:1px 8px;border-radius:99px;background:#E2F6EC;color:#0A6B43;font-weight:600}
+/* the example report: nothing is sent from it, so the feedback box is not drawn */
+.rn-example #rn-fb{display:none}

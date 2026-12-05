@@ -107,6 +107,8 @@ def build(c):
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(report_new(c))
     if os.path.isdir(os.path.join(HERE, 'assets', 'home')):
         shutil.copytree(os.path.join(HERE, 'assets', 'home'), os.path.join(out, 'assets', 'home'), dirs_exist_ok=True)
+    if os.path.isdir(os.path.join(HERE, 'assets', 'example')):   # the example report's data (the home page's "Show me a report")
+        shutil.copytree(os.path.join(HERE, 'assets', 'example'), os.path.join(out, 'assets', 'example'), dirs_exist_ok=True)
     d = os.path.join(out, 'home-new')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new_redirect())
