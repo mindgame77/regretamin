@@ -162,3 +162,30 @@ test('the scores strip: five areas, colours by number, a dash for a silent area,
   assert.ok(!R.strip({ result: { areas } }, W, { short: true }).includes('rn-ssl'));   // the phone: icons and numbers only
   assert.equal(R.strip({ result: {} }, W), ''); assert.equal(R.strip({ result: { areas: [] } }, W), '');
 });
+
+test('the deck: Next and Previous go one slide at a time; an empty slide is not skipped', () => {
+  const it = (what) => ({ what });
+  const tiles = [   // whole deck (2 comments), slide 1 (1), slide 2 (nothing), slide 3 (nothing), slide 4 (1)
+    { key: 'whole', red: [], amber: [it('a')], good: [it('b')] },
+    { n: 1, red: [it('c')], amber: [], good: [] },
+    { n: 2, red: [], amber: [], good: [] },
+    { n: 3, red: [], amber: [], good: [] },
+    { n: 4, red: [], amber: [], good: [it('d')] },
+  ];
+  const line = R.lineOf(tiles), seen = [];   // line: tile 0, 0, 1, 2, 3, 4
+  let off = 0; seen.push(line[off].tile);
+  while (R.canNext(line, off, 3)) { off = R.nextOff(line, off, 3); seen.push(line[off].tile); }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4], 'every slide in turn, the empty ones too, even though 3 comments fit in the window');
+  const back = [line[off].tile]; while (off > 0) { off = R.prevOff(line, off, 3); back.push(line[off].tile); }
+  assert.deepEqual(back, [4, 3, 2, 1, 0]);
+  assert.equal(R.canNext(line, line.length - 1, 3), false, 'nothing after the last slide');
+});
+
+test('the deck: a slide with more comments than fit is paged inside before the next slide', () => {
+  const many = Array.from({ length: 5 }, (_, i) => ({ what: 'x' + i }));
+  const line = R.lineOf([{ key: 'whole', red: [], amber: [], good: [] }, { n: 1, red: many, amber: [], good: [] }, { n: 2, red: [], amber: [], good: [{ what: 'z' }] }]);
+  // line: slide 1 x5 (index 0..4), slide 2 (index 5)
+  assert.equal(R.nextOff(line, 0, 2), 2); assert.equal(R.nextOff(line, 2, 2), 4);   // 2 at a time inside the slide
+  assert.equal(R.nextOff(line, 4, 2), 5, 'the last comment is in view: on to the next slide');
+  assert.equal(R.prevOff(line, 4, 2), 2); assert.equal(R.prevOff(line, 2, 2), 0); assert.equal(R.prevOff(line, 5, 2), 0, 'back to the start of the slide before');
+});
