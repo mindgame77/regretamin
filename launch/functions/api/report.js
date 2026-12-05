@@ -145,6 +145,10 @@ export async function onRequestPost(ctx) {
     const { got, answers } = read;
     model = got.model; usage = got.usage || {};
 
+    // A deck that does not say where the company is based is read as a US company (founder, 4 Dec 16:41: "If it doesn't show, we assume it's US").
+    // Without a country the investors list is empty.
+    if (!answers.company || typeof answers.company !== 'object') answers.company = {};
+    if (!/^[A-Za-z]{2}$/.test(String(answers.company.country || '').trim())) answers.company.country = 'US';
     const deckCountry = /^[A-Za-z]{2}$/.test(String((answers.company || {}).country || '').trim()) ? String(answers.company.country).trim().toUpperCase() : null;
     const secAnswer = read.sectorCall ? await read.sectorCall : null;
     const secOk = secAnswer && !secAnswer.error ? checkSectors(parseModelJson(secAnswer.text)) : null;
