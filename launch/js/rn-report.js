@@ -57,7 +57,7 @@
     const ds = pts.map((p) => day(p[0])), t0 = Math.min(...ds), t1 = Math.max(...ds);
     return (rd.quarters || []).map((q) => { const s = day(q[0]), d = new Date(s), e = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1);
       return { a: Math.max(s, t0), b: Math.min(e, t1), n: q[1], m: q[2], label: `Q${Math.floor(d.getUTCMonth() / 3) + 1}’${String(d.getUTCFullYear()).slice(2)}` }; })
-      .filter((q) => q.n >= 5 && q.m > 0 && q.b - q.a >= 25 * DAY).sort((u, v) => u.a - v.a);
+      .filter((q) => q.n >= 1 && q.m > 0 && q.b - q.a >= 25 * DAY)   // one round is enough for a quarter (founder, 4 Dec).sort((u, v) => u.a - v.a);
   }
   function askCurve(rd, g) {
     const pts = rd.points, ds = pts.map((p) => day(p[0])), t0 = Math.min(...ds), t1 = Math.max(...ds), amts = pts.map((p) => p[1]);
@@ -82,7 +82,7 @@
     return grid + dots + xl + `<path d="${area}" fill="${C_LINE}" opacity=".14"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${g.lw * 2}" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${C_LINE}" stroke-width="${g.lw}" stroke-linecap="round"/>` + marks + labels;
   }
   // The same three marks askCurve draws, as plain data for Copy for AI and Download PDF: highest, lowest and latest quarterly average.
-  // Same rule as the page: a quarter counts with 5 rounds and 25 days; a line needs 2 quarters; the highest and lowest are marked only when
+  // Same rule as the page: a quarter counts with 1 round and 25 days; a line needs 2 quarters; the highest and lowest are marked only when
   // they are different quarters; the latest is marked once (it takes the highest's or lowest's place when it is one of them).
   function askMarks(rd) {
     const P = askQuarters(rd); if (P.length < 2) return [];
@@ -253,7 +253,7 @@
     out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });
     v.raise.firms.rows.forEach((f, i) => out.push({ k: 'p', t: `${i + 1}. ${f.name}${f.want ? ' — ' + f.want.text + (f.want.have ? ' / ' + f.want.have : '') : ''}` }));
     // The ask chart as words and numbers, in the page's place (after the firms): the caption line, then the highest, lowest and latest
-    // quarterly average with their quarters. Fewer than 5 rounds: the line the page shows instead.
+    // quarterly average with their quarters. Fewer than 5 rounds in all: the line the page shows instead.
     const rd = v.raise.rounds, pts = rd && rd.points ? rd.points : [];
     out.push({ k: 'h3', t: w.ask_title });
     if (pts.length < 5) out.push({ k: 'p', t: w.ask_none });

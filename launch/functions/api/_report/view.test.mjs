@@ -312,9 +312,9 @@ test('the ask chart: every round is a dot, one line of quarterly averages, and o
   assert.ok(!/class="rn-ca"|rn-cbr|not drawn/.test(h));                                                 // no ask band, nothing "not drawn"
   assert.ok(h.includes(`${ROUNDS.n} Seed rounds in AI agents in the last 24 months.`));
 });
-test('the ask chart: a quarter with under 5 rounds or under 25 days in the window is not a point; the latest that is also the highest is marked once', () => {
+test('the ask chart: a quarter with one round counts, one with under 25 days in the window is not a point; the latest that is also the highest is marked once', () => {
   const q = R.askQuarters({ ...ROUNDS, quarters: [['2024-10-01', 9, 5e6], ['2025-01-01', 4, 9e7], ['2025-04-01', 30, 6e6], ['2026-10-01', 30, 9e6]] });
-  assert.deepEqual(q.map((x) => x.label), ['Q4’24', 'Q2’25', 'Q4’26']);
+  assert.deepEqual(q.map((x) => x.label), ['Q4’24', 'Q1’25', 'Q2’25', 'Q4’26']);
   const late = R.askQuarters({ ...ROUNDS, points: ROUNDS.points.filter((p) => p[0] >= '2024-12-20') });
   assert.equal(late[0].label, 'Q1’25');                                                          // 12 days of Q4'24 left: dropped
   const h = R.askChart({ ...ROUNDS, quarters: [['2025-01-01', 30, 5e6], ['2025-04-01', 30, 6e6], ['2026-10-01', 30, 9e6]] }, W);
