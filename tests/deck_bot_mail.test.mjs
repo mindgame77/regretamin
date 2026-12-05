@@ -51,6 +51,7 @@ test('the bot\'s submit sends the email only after the database accepted the ans
 test('no time limit: the migration stops deck_bot_expire from expiring jobs and touches nothing else', () => {
   const sql = read('supabase/migrations/20261204230000_deck_bot_no_time_limit.sql'), low = sql.toLowerCase();
   assert.match(sql, /create or replace function public\.deck_bot_expire\(\) returns integer/);
+  assert.match(sql, /to_regprocedure\('public\.deck_bot_expire\(\)'\) is null/);   // guarded like the migration before it: a fresh test database has no bot tables
   assert.match(sql, /return 0;/);
   for (const bad of ['drop ', 'delete from', 'truncate', 'alter table', 'update deck_research_jobs', 'update ready_reports']) assert.ok(!low.includes(bad), bad);
   assert.equal((low.match(/create or replace function/g) || []).length, 1);
