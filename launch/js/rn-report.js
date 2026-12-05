@@ -137,6 +137,12 @@
     return out;
   }
   const firstOf = (line, ti) => Math.max(0, line.findIndex((e) => e.tile === ti));
+  // Next and Previous go one slide at a time (founder, 4 Dec). `fit` is how many whole comments the window shows. A slide with more comments than fit
+  // is paged inside first; then the next press starts the next slide. A slide with nothing to fix has its one "nothing" line, so it is never skipped.
+  const endOf = (line, off) => { let e = off; while (e < line.length && line[e].tile === line[off].tile) e += 1; return e; };
+  const nextOff = (line, off, fit) => { if (!line.length) return 0; const e = endOf(line, off), n = Math.max(1, fit || 1); return e - off > n ? off + n : (e < line.length ? e : off); };
+  const prevOff = (line, off, fit) => { if (!line.length) return 0; const s = firstOf(line, line[off].tile); if (off > s) return Math.max(s, off - Math.max(1, fit || 1)); return s === 0 ? 0 : firstOf(line, line[s - 1].tile); };
+  const canNext = (line, off, fit) => line.length > 0 && nextOff(line, off, fit) !== off;
   const MARK = { red: ['rn-m-r', '●'], amber: ['rn-m-a', '●'], good: ['rn-m-g', '✓'], empty: ['rn-m-g', '✓'] };
   function deck(v, W, st, pics) {
     const tiles = v.deck.tiles; if (!tiles.length) return '';
@@ -294,6 +300,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { avatar, siteName, strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf };
+  const API = { avatar, siteName, strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf, nextOff, prevOff, canNext };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

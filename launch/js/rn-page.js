@@ -19,7 +19,7 @@
   if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) { location.replace('/report-phone/' + location.search); return; }   // a phone gets the card report (step 5)
   // A window made narrow AFTER the page opened switches too (founder, 4 Dec: a window dragged under 640 wide kept the computer page and its tiles ran off).
   if (window.matchMedia) { const mq = window.matchMedia('(max-width: 640px)'), go = (e) => { if (e.matches) location.replace('/report-phone/' + location.search); }; mq.addEventListener ? mq.addEventListener('change', go) : mq.addListener && mq.addListener(go); }
-  let view = null, back = [], extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null, example: id === 'example' };
+  let view = null, extras = { deck: { off: 0 }, pics: {}, logos: new Set(), photo: C.photo || null, rule: window.RegretActivity || null, example: id === 'example' };
 
   const say = (text) => { root.innerHTML = `<p class="rn-state" role="status">${RN.esc(text)}</p>`; };
   // While the report is being fetched the screen moves (founder, 3 Dec: "we need some animation here"): a ring beside the words, a sliding bar under them.
@@ -73,8 +73,7 @@
 
   function wire() {
     const on = (sel, fn) => { const el = root.querySelector(sel); if (el) el.addEventListener('click', fn); };
-    // The buttons move the comments, not the tiles. The window shows as many comments as fit; Next moves on by exactly that many and
-    // Previous goes back to where Next came from (the same amount). A tile jumps to its slide's comments.
+    // Next and Previous move one slide at a time (a slide with more comments than fit is paged inside first). A tile jumps to its slide's comments.
     const panel = root.querySelector('#rn-panel'), nav = root.querySelector('.rn-dnav');
     const fits = () => {   // how many whole comments the window shows above the buttons
       if (!panel) return R.BATCH;
@@ -83,12 +82,12 @@
       return n || (panel.getBoundingClientRect().height ? 1 : R.BATCH);
     };
     if (panel) {
-      const len = Number(panel.dataset.len) || 0, off = extras.deck.off, nx = root.querySelector('#rn-next');
-      if (nx && off + fits() >= len) nx.disabled = true;   // everything left is already in view
+      const nx = root.querySelector('#rn-next'), line = R.lineOf(view.deck.tiles), off = Math.min(extras.deck.off, Math.max(0, line.length - 1));
+      if (nx && !R.canNext(line, off, fits())) nx.disabled = true;   // the last slide, all its comments in view
     }
-    on('#rn-next', () => { back.push(extras.deck.off); extras.deck.off += fits(); paint(); });
-    on('#rn-prev', () => { extras.deck.off = back.length ? back.pop() : Math.max(0, extras.deck.off - fits()); paint(); });
-    root.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => { back = []; extras.deck.off = R.firstOf(R.lineOf(view.deck.tiles), Number(b.dataset.tile)); paint(); }));
+    on('#rn-next', () => { extras.deck.off = R.nextOff(R.lineOf(view.deck.tiles), extras.deck.off, fits()); paint(); });
+    on('#rn-prev', () => { extras.deck.off = R.prevOff(R.lineOf(view.deck.tiles), extras.deck.off, fits()); paint(); });
+    root.querySelectorAll('[data-tile]').forEach((b) => b.addEventListener('click', () => { extras.deck.off = R.firstOf(R.lineOf(view.deck.tiles), Number(b.dataset.tile)); paint(); }));
     on('#rn-pdf', (e) => savePdf(e.currentTarget));
     // "Download PDF" in the account's list of reports opens the report with ?pdf=1: the download starts by itself, once.
     if (new URLSearchParams(location.search).get('pdf') === '1' && !PDF_ASKED) { PDF_ASKED = true; const b = document.getElementById('rn-pdf'); if (b) setTimeout(() => b.click(), 300); }
