@@ -28,7 +28,11 @@
   const EXPICS = (n) => { const o = {}; for (let k = 1; k <= n; k++) o[k] = '/assets/example/slides/' + k + '.jpg'; return o; };   // the example's slide pictures are public files
   const startDeck = () => { try { const t = view.deck.tiles, k = t.findIndex((x) => x.n && (x.red.length || x.amber.length || x.good.length)), w = t.findIndex((x) => x.red.length || x.amber.length || x.good.length);
     const at = w >= 0 && !t[w].n ? w : k; if (at > 0) extras.deck.off = R.firstOf(R.lineOf(t), at); } catch (e) { /* the deck opens at its start */ } };
-  const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); R.wireStrip(root); };
+  const paint = () => { root.innerHTML = R.render(view, WORDS, SCORES, extras); wire(); R.wireStrip(root); followTile(); };
+  // The strip of slide pictures is wider than the page: after every paint it slides sideways so the selected slide is in view (only the strip moves, not the page).
+  const followTile = () => { const s = root.querySelector('.rn-strip'), t = s && s.querySelector('.rn-dtile[aria-pressed=true]'); if (!s || !t) return;
+    const sr = s.getBoundingClientRect(), tr = t.getBoundingClientRect(), a = tr.left - sr.left + s.scrollLeft, b = a + tr.width, pad = 12;
+    if (a - pad < s.scrollLeft) s.scrollLeft = Math.max(0, a - pad); else if (b + pad > s.scrollLeft + s.clientWidth) s.scrollLeft = b + pad - s.clientWidth; };
 
   // Signed addresses for the slide pictures, as the live report makes them (private bucket, the owner only).
   async function slidePics(rid, uid) {
