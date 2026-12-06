@@ -2,10 +2,10 @@
 // Auth: header x-ingest-key (the bot's own ingest key, checked by ingest_auth like research-ingest-v2), and the key's bot_id must be
 // listed in app_settings deck_bot_ids. verify_jwt = false. Founders never call this; it never returns another founder's data except
 // the deck, note and LinkedIn line of the job the bot is doing. How a bot does one deck: RUNBOOK.md (the bot's box).
-//   {"action":"next","limit":5}                       open jobs (queued, or taken > 10 min ago without an answer), oldest first,
+//   {"action":"next","limit":5}                       open jobs (queued, or taken > 6 hours ago without an answer), oldest first,
 //                                                       each with the questions (prompts) and a 1-hour signed link to the deck PDF
-//   {"action":"claim","job_id":"..."}                   takes one job (10-minute hold, renewed by claiming again); returns it with
-//                                                       the questions and the deck link. 409 when it is not open (taken, done, expired)
+//   {"action":"claim","job_id":"..."}                   takes one job (6-hour hold, renewed by claiming again); returns it with
+//                                                       the questions and the deck link. 409 when it is not open (taken, done)
 //   {"action":"submit","job_id":"...","answers":{...}}  the answers (reading, sectors, research, pages_seen, searches); the founder's
 //                                                       page then puts the report together from them
 //   {"action":"fail","job_id":"...","error":"..."}      gives up on the job (the site makes no research of its own: the founder keeps waiting)
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     return json({ claimed: true, job: { ...r.data, deck_url: s.data?.signedUrl || null, deck_url_error: s.error ? s.error.message : undefined } });
   }
   if (action === "submit") {
-    // The reading is checked at the door (founder, 4 Dec), so the bot can fix it and send it again inside its 15 minutes: every flag and
+    // The reading is checked at the door (founder, 4 Dec), so the bot can fix it and send it again: every flag and
     // strength must carry the question of its own checklist row, and something must be said about the deck as a whole. Only for a job
     // whose questions ask for "q" (the five-part rules); the same check runs again in the report job (launch/functions/api/_ready/rules.js).
     const asked = await db.from("deck_research_jobs").select("prompts,user_id").eq("id", job).maybeSingle();

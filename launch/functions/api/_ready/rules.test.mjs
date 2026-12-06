@@ -158,3 +158,8 @@ test('the deck score to one decimal (score-one-decimal.md): a band under the cei
   assert.ok(a.scores.deck >= 6 && a.scores.deck <= 7 && Math.round(a.scores.deck * 10) === a.scores.deck * 10);
   assert.ok(a.scores.founders == null || Math.round(a.scores.founders * 10) === a.scores.founders * 10);
 });
+
+test('advisors and backers never count toward the founder signals (founder, 6 Dec 2026)', () => {
+  const p = systemPrompt({ rules: 5 });
+  assert.match(p, /Only the founders and the hired leaders shown on the team slide count: never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide/);
+});

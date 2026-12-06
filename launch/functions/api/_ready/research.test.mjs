@@ -40,7 +40,7 @@ test('a looked-up row is kept only with a source the search really returned', ()
   assert.deepEqual(rows.competitors[0].news, [{ what: 'Raised a $100M Series D in 2025', src: 'https://www.news.example/halter-raises-100m/' }]);   // the news item with an invented page is gone
   assert.equal(rows.tried[0].outcome, 'Shut down');
   assert.deepEqual(rows.competitors[0].strong, [{ what: 'Collars on 300,000 cows in three countries', src: 'https://www.news.example/halter-raises-100m/' }]);
-  assert.equal(rows.competitors[0].move, 'Say your collars cost a third as much and need no base station.');
+  assert.equal(rows.competitors[0].move, undefined);   // no "Your move" any more (founder, 6 Dec 2026): the answer's your_move is ignored
 });
 
 test('our data replaces looked-up funding where we hold the company, and firms that hold a competitor are not offered', () => {
@@ -145,7 +145,14 @@ test('ten competitors at most (founder, 28 Nov 19:34), and only real ones', () =
   const rows = vetted({ competitors: Array.from({ length: 14 }, (_, i) => ({ name: 'C' + i, source: 'https://site.example/c' + i })) }, seen);
   assert.equal(rows.competitors.length, 10);
   assert.ok(/10 at most and only real ones/.test(researchPrompt()) && /never pad/.test(researchPrompt()));
-  assert.ok(/Use at most 25 searches/.test(researchPrompt()));
+  assert.ok(!/at most \d+ searches/i.test(researchPrompt()) && !/your_move/.test(researchPrompt()));
+});
+test('coverage instead of limits, competitors still operating, news per competitor (founder, 6 Dec 2026)', () => {
+  const q = researchPrompt();
+  assert.ok(/no limit on searches, turns or time/.test(q) && /every competitor you keep/.test(q) && /every founder and hired leader named on the team slide/.test(q) && /who tried this idea before/.test(q));
+  assert.ok(/Only companies that still operate/.test(q) && /put it under 2 \(TRIED BEFORE\) with that source/.test(q) && /HomeAway/.test(q));
+  assert.ok(/search the news of every competitor you keep/.test(q) && /an item without a source is dropped/.test(q));
+  assert.ok(!/Your move/i.test(q));
 });
 test('the question carries the founder\'s note and up to 20 named competitors', () => {
   const q = researchAsk({ company: { name: 'X' }, competitors_named: Array.from({ length: 25 }, (_, i) => 'Rival' + i) }, 'We sell to dentists, not hospitals.');

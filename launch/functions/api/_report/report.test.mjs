@@ -329,3 +329,24 @@ test('bot path, a job the bot gave up on or that has waited a long time: the pag
   assert.ok(!w.calls.some((c) => c.includes('anthropic') || c.includes('report_charge') || c.includes('report_claim') || c.includes('report_bot_fallback') || c.includes('report_bot_claim')));
   assert.equal(w.st.row.status, 'new'); assert.deepEqual(w.st.pings, []);
 });
+
+test('founders and coverage (founder, 6 Dec 2026): every team-slide founder is searched, advisors and backers never, each fact needs a source', async () => {
+  const { founderNote, SCORE_NOTE, founderFacts, foundersBefore, FOUNDER_FACT_KINDS } = await import('./job.js');
+  assert.ok(!/up to 5 of your searches|6 rows at most|3 rows at most/.test(founderNote('') + SCORE_NOTE));
+  assert.match(founderNote(''), /every founder and hired leader named on the team slide, with no limit on searches/);
+  assert.match(founderNote(''), /Advisors, board members, angels and other backers are not searched and never counted/);
+  assert.match(SCORE_NOTE, /for every founder and hired leader named on the team slide \(never an advisor, board member, angel or other backer/);
+  assert.match(SCORE_NOTE, /"education" for each school attended/); assert.match(SCORE_NOTE, /"past_employer" for each employer/);
+  assert.match(SCORE_NOTE, /or when no page gives it a source/);
+  const seen = new Set(['https://news.io/ann']), check = (src, name, s) => (s.has(src) ? src : '');
+  const rows = [];
+  for (const k of ['education', 'past_employer', 'top_university', 'top_company']) rows.push({ founder: 'Ann Lee', kind: k, what: 'Fact ' + k, source: 'https://news.io/ann' });
+  rows.push({ founder: 'Ann Lee', kind: 'education', what: 'no page', source: 'https://not.returned/x' });            // no source the search returned: dropped
+  rows.push({ founder: 'Ann Lee', kind: 'advisor', what: 'Advises X', source: 'https://news.io/ann' });                // not a kind: dropped
+  for (let i = 0; i < 40; i++) rows.push({ founder: 'Bob ' + i, kind: 'education', what: 'School ' + i, source: 'https://news.io/ann' });
+  const got = founderFacts({ founder_facts: rows }, seen, check).facts;
+  assert.deepEqual(got.slice(0, 4).map((f) => f.kind), ['education', 'past_employer', 'top_university', 'top_company']);
+  assert.equal(got.length, 30); assert.ok(FOUNDER_FACT_KINDS.includes('education') && FOUNDER_FACT_KINDS.includes('past_employer'));
+  const fb = foundersBefore({ founders_before: Array.from({ length: 15 }, (_, i) => ({ founder: 'Ann Lee', company: 'Co' + i, outcome: 'Acquired', what: 'Bought.', amount: '', source: 'https://news.io/ann' })) }, seen, check);
+  assert.equal(fb.length, 12);
+});
