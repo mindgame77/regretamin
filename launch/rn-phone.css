@@ -13,15 +13,14 @@
 .rp-head .rn-subh{display:flex;align-items:center;gap:10px;margin:0}.rp-head .rn-chip{flex:none;width:36px;height:36px;border-radius:18px;background:#fff;border:1px solid #DDE6E2;display:flex;align-items:center;justify-content:center}
 .rp-head .rn-subh h3,.rp-head .rn-subh span:last-child{font:600 19px/1.2 Geist,sans-serif;letter-spacing:-.01em;margin:0}
 .rp-box{background:#fff;border:1px solid #DDE6E2;border-radius:20px;padding:14px 16px;flex:none}
-/* The first card never scrolls inside (founder, 4 Dec): the picture takes the height that is left after the words, tiles and buttons,
-   from 210px down to 56px; everything else keeps its size. Only when even that does not fit does the card scroll. */
+/* The first card does not scroll inside (founder, 4 Dec). Since 6 Dec the picture has a fixed size (108px, see .rp-hero below) and the rest of the card gives way, not the picture. */
 .rp-pic{display:block;aspect-ratio:1;width:auto;height:auto;flex:0 1 210px;min-height:56px;max-height:210px;max-width:60%;border-radius:20px;object-fit:cover;align-self:center}
-@media (min-height:801px){.rp-card>.rp-hero~.rp-line{}.rp-hero .rp-phrase{font-size:clamp(34px,5.2dvh,56px)}.rp-hero .rp-ph2{font-size:clamp(28px,4dvh,40px)}.rp-hero .rp-ph3{font-size:clamp(22px,3dvh,28px)}}
-.rp-hero{display:contents}.rp-card>.rp-label,.rp-phrase,.rp-card>.rp-line,.rp-card>.rp-tiles,.rp-card>.rp-acts{flex:none}
+.rp-card>.rp-label,.rp-phrase,.rp-card>.rp-line,.rp-card>.rp-tiles,.rp-card>.rp-acts{flex:none}
+/* the score card on every phone height (founder, 6 Dec): the picture sits beside the phrase at 108px; before, a tall screen gave the phrase the room and the picture shrank to 56px */
+.rp-hero{display:flex;align-items:center;gap:14px;flex:none}.rp-hero .rp-pic{flex:none;width:108px;height:108px;min-height:0;max-width:none;max-height:none}
+.rp-hero .rp-phrase{flex:1;min-width:0;font-size:30px;line-height:1.04;letter-spacing:-.04em}.rp-hero .rp-ph2{font-size:23px;letter-spacing:-.03em}.rp-hero .rp-ph3{font-size:19px;letter-spacing:-.02em}
 /* a short screen (most phones with the browser bars showing, a small laptop window): the picture sits beside the phrase and everything is a little tighter */
 @media (max-height:800px){
- .rp-hero{display:flex;align-items:center;gap:14px;flex:none}.rp-hero .rp-pic{flex:none;width:112px;height:112px;min-height:0;max-width:none}
- .rp-hero .rp-phrase{flex:1;min-width:0;font-size:30px;line-height:1.04;letter-spacing:-.04em}.rp-hero .rp-ph2{font-size:23px;letter-spacing:-.03em}.rp-hero .rp-ph3{font-size:19px;letter-spacing:-.02em}
  .rp-card:has(>.rp-hero){gap:10px;padding-top:16px;padding-bottom:16px}.rp-card:has(>.rp-hero) .rp-tile{padding:8px 6px}.rp-card:has(>.rp-hero) .rp-acts .rn-btn{height:42px}
 }
 @media (max-height:620px){.rp-hero .rp-pic{width:84px;height:84px}.rp-hero .rp-phrase{font-size:26px}}
@@ -67,7 +66,7 @@
 .rp-sum{flex:none;margin:0;font:400 clamp(13px,3.9vw,16px)/1.4 Geist,sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .rp-after{flex:none;margin:12px 20px 0;position:relative}.rp-after .rn-ss{position:relative;top:auto;margin:0}.rp-after .rn-how{top:auto;bottom:calc(100% + 10px)}
 /* with the strip under it, card 1 has less height: on a short screen the picture is smaller and the tiles lose their spare line */
-@media (max-height:800px){.rp-card:has(+.rp-after){margin-top:10px}.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:84px;height:84px}.rp-card:has(+.rp-after) .rp-tile span{min-height:0}.rp-card:has(+.rp-after) .rp-acts .rn-btn{height:40px}.rp-after{margin-top:10px}.rp-after+.rp-nav{padding-top:10px}}
+@media (max-height:800px){.rp-card:has(+.rp-after){margin-top:10px}.rp-card:has(+.rp-after) .rp-tile span{min-height:0}.rp-card:has(+.rp-after) .rp-acts .rn-btn{height:40px}.rp-after{margin-top:10px}.rp-after+.rp-nav{padding-top:10px}}
 @media (max-height:620px){.rp-card:has(+.rp-after) .rp-hero .rp-pic{width:60px;height:60px}.rp-card:has(+.rp-after){gap:8px;padding-top:12px;padding-bottom:12px}}
 /* the slide's picture on its deck card */
 .rp-shot{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #DDE6E2;margin:0 0 10px;background:#fff}
