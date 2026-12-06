@@ -6,19 +6,18 @@
 // Rules that hold whatever the model says:
 //   - a looked-up row is shown only with a source address that the search really returned (no invented sources);
 //   - nothing here says the founder will or will not raise, and nothing tells them to drop the idea;
-//   - "your move" is built on the founder's own deck, never a claim that a competitor lacks something;
 //   - every part ends with one thing to do next (founder, 26 Nov: "We're not providing information. We are empowering
 //     people with the actionable map. So they know, okay, this is what's going on, this is what I should do next.").
 
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
 
 // Limits of one research (founder, 28 Nov 19:34: "lift the limits that hold the full research back"; quality before cost).
-export const SEARCHES = 25;        // the most web searches one research may run (was 8)
+export const SEARCHES = 25;        // NOT sent to the bot any more (6 Dec 2026: no search cap). Only the closed legacy handler (api/research.js, answers 410) still reads it.
 export const COMPETITORS = 10;     // the most competitors kept (was 5); only real ones, no padding. All of them exclude firms.
-export const SHOWN = { min: 5, max: 7 };   // competitors listed on the page (founder, 28 Nov 21:36): the strongest 5 to 7, never padded
+export const SHOWN = { min: 0, max: 5 };   // competitors listed on the page (founder, 6 Dec 2026): up to 5, fewer or zero after a full search, never padded
 export const NAMED = 20;           // competitors the deck names, passed to the research (was 10)
 export const MAX_TOKENS = 16000;   // the longest answer (was 8000)
-export const TURNS = 10;           // how often a paused search is carried on (was 5)
+export const TURNS = 10;           // NOT a limit on the bot (6 Dec 2026). Only the closed legacy handler (api/research.js) still reads it.
 
 // What the model is told.
 export function researchPrompt() {
@@ -26,11 +25,12 @@ export function researchPrompt() {
 
 You get a complete written record of the startup's pitch deck (every slide, claim and number as the deck states them), what the report found, and sometimes a note from the founder. Read the record, search the web, then answer.
 
-1. COMPETITORS: the top competitors, ${COMPETITORS} at most and only real ones (fewer is a correct answer; never pad): the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
-   For each: "name"; "website" (its domain, for example acme.com); "direct" (how directly it competes: 2 = the same buyer AND the same problem; 1 = the same buyer or the same problem, not both; 0 = adjacent, or an incumbent buyers use today); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "your_move" (what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts below; never claim the competitor lacks something; "" when the facts give nothing); "source" (the address of a page from your search results that states the funding or describes the company).
+1. COMPETITORS: the top competitors, 5 at most and only real ones that still operate. Fewer or zero is a correct answer only after a full search for live companies a buyer would compare this startup with (same buyer, same problem); never pad with a weak match to reach a number. Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
+   Only companies that still operate: a company that has shut down is not a competitor. If a source says it shut down, put it under 2 (TRIED BEFORE) with that source, not here. A company that was bought and still operates under its own name or as a product (for example HomeAway, bought by Expedia) stays a competitor. When you cannot tell whether a company still operates, check its own site or a recent page before keeping it.
+   For each: "name"; "website" (its domain, for example acme.com); "direct" (how directly it competes: 2 = the same buyer AND the same problem; 1 = the same buyer or the same problem, not both; 0 = adjacent, or an incumbent buyers use today); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "source" (the address of a page from your search results that states the funding or describes the company).
    Also "strengths": up to 3 things that make this competitor strong, as a page reports them: who its founders are and where they worked or studied, its customers or revenue, its technology, the weight of its backers. For each: "what" (16 words or fewer, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
-   Also "news": up to 2 things from the last 10 years (nothing older) that a founder should know about this competitor, each with its own page: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. For each: "what" (14 words or fewer, with the year, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
-2. TRIED BEFORE: up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so.
+   Also "news": search the news of every competitor you keep. Give up to 2 things from the last 10 years (nothing older) that a founder should know about this competitor, each with its own page: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. For each: "what" (14 words or fewer, with the year, only what the page reports) and "source" (the address of that page, from your search results); an item without a source is dropped. [] when you found none. Never write a line about what the founder should do.
+2. TRIED BEFORE: up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so. Every company that shut down and that you found as a possible competitor goes here, with its source.
    For each: "name"; "years" (for example "2016 to 2020"); "outcome" (exactly one of: Shut down, Acquired, Changed direction); "what_happened" (one sentence, only what the source reports, no judgement; when it was acquired, say by whom); "founders" (names as the source gives them, 3 at most; [] when it names none); "source" (the address of the page that reports it).
 
 Rules:
@@ -38,10 +38,10 @@ Rules:
 - Never invent a company, a number, a person or an address. When you are not sure, leave the row out. Empty lists are a correct answer.
 - Report facts about companies only. No opinions about people. No quotes.
 - Never say the startup will or will not raise money. Never advise dropping the idea.
-- Use at most ${SEARCHES} searches.
+- There is no limit on searches, turns or time. You are not finished until you have searched for every competitor you keep (its funding, its strengths, its news), every founder and hired leader named on the team slide (their education, past employers and companies built), and who tried this idea before. A search that finds nothing is a finished search: leave the row empty, never pad a row to look covered.
 
 When you have finished searching, answer with ONE JSON object and nothing else, in exactly this shape:
-{"competitors":[{"name":"","website":"","direct":2,"what":"","raised":"","backers":[""],"strengths":[{"what":"","source":""}],"news":[{"what":"","source":""}],"your_move":"","source":""}],
+{"competitors":[{"name":"","website":"","direct":2,"what":"","raised":"","backers":[""],"strengths":[{"what":"","source":""}],"news":[{"what":"","source":""}],"source":""}],
 "tried_before":[{"name":"","years":"","outcome":"","what_happened":"","founders":[""],"source":""}]}`;
 }
 
@@ -139,7 +139,7 @@ export function vetted(model, seen) {
     names.add(name.toLowerCase());
     const direct = [0, 1, 2].includes(Number(c.direct)) ? Number(c.direct) : 1;   // not given: counted as partly direct
     return { name, site: domainOf(c.website), direct, what: clip(c.what, 130), raised: clip(c.raised, 60),
-      backers: (Array.isArray(c.backers) ? c.backers : []).map((b) => clip(b, 50)).filter(Boolean).slice(0, 5), move: clip(c.your_move || c.you_have, 150), src,
+      backers: (Array.isArray(c.backers) ? c.backers : []).map((b) => clip(b, 50)).filter(Boolean).slice(0, 5), src,
       strong: linked(c.strengths, name, seen, 3),
       // What a founder should know about this competitor (an acquisition, a shutdown, a large round), each with its own page.
       news: linked((Array.isArray(c.news) ? c.news : []).filter((n) => !tooOld(n && n.what)), name, seen, 2) };
@@ -254,15 +254,13 @@ export function moneyOf(text) {
   return Math.round(n * (/^b/.test(u) ? 1e9 : /^m/.test(u) ? 1e6 : /^(k|t)/.test(u) ? 1e3 : 1));
 }
 
-// The competitors the page lists (founder, 28 Nov 21:36): the strongest, ordered by how directly they compete (same buyer and
-// same problem first), then by funding. Every direct one is listed up to SHOWN.max; the others only fill up to SHOWN.min.
-// Fewer real ones means fewer listed: no padding. The ones not listed still exclude firms and still name the competitor a
-// firm holds ("Holds a competitor: ...").
+// The competitors the page lists (founder, 6 Dec 2026): up to 5, ordered by how directly they compete (same buyer and
+// same problem first), then by funding. Fewer or zero real ones means fewer listed: never pad with a weak match.
+// The ones not listed still exclude firms and still name the competitor a firm holds ("Holds a competitor: ...").
 export function strongest(list) {
   const all = (Array.isArray(list) ? list : []).map((c, i) => ({ c, i }))
     .sort((a, b) => (b.c.direct - a.c.direct) || ((b.c.funding || 0) - (a.c.funding || 0)) || (a.i - b.i)).map((x) => x.c);
-  const direct = all.filter((c) => c.direct === 2).length;
-  const n = Math.min(all.length, SHOWN.max, Math.max(SHOWN.min, direct));
+  const n = Math.min(all.length, SHOWN.max);
   return { shown: all.slice(0, n), more: all.length - n };
 }
 
@@ -284,7 +282,7 @@ export function buildResearch(rows, ours, report, meta, tips, signals, peers) {
       const end = e.outcome === 'acquired' ? (e.acquirer ? `acquired by ${e.acquirer}` : 'acquired') : e.outcome === 'ipo' ? 'went public' : e.outcome === 'shut_down' ? 'shut down' : '';
       if (e.name) facts.push({ k: 'built', v: e.name, n: `A founder built it before${end ? ', ' + end : ''}` });
     }
-    return { name: c.name, site: c.site, what: c.what, move: c.move, src: c.src, facts, strong: c.strong || [], news: c.news || [],
+    return { name: c.name, site: c.site, what: c.what, src: c.src, facts, strong: c.strong || [], news: c.news || [],
       raised: mine ? { ours: true, text: `${usd(Number(h.amount))} ${h.round && h.round !== 'Other' ? h.round : 'round'}`, date: h.date || null } : c.raised ? { ours: false, text: c.raised } : null,
       backers, direct: c.direct == null ? 1 : c.direct, funding: mine ? Number(h.amount) : moneyOf(c.raised) };
   });

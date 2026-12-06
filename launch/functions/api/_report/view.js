@@ -2,6 +2,7 @@
 // A pure function of the saved report and the numbers the database added. It copies out only what a block shows, so anything a
 // block does not show (the deck record, the firm groups the page hides, a draft, a heartbeat) cannot reach the page.
 import { summaryOf } from '../_ready/score5.js';
+import { advisorItem, advisorLabel } from '../_ready/special.js';
 import { RAISE_FIRMS, EXCEPTIONAL, TOP_UNIVERSITIES, TRUST_READING, INVESTORS_PATH, LEAD_KIND, SCORE_AREAS, weightsFor, SUMMARY_MAX } from './view_rules.js';
 
 const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
@@ -38,9 +39,13 @@ export function isTopUniversity(it, listOfNames = TOP_UNIVERSITIES, trust = TRUS
 // report a founder's sold company was in `lead` and the page showed one card about a patent.
 // Shown: 1, 2 or 4 cards, never 3, never more than 4. With three found, the first two. Always shown and never the one dropped (they go
 // first): the lead, a company a founder built before, and a top university.
+function asCard(s, extra) {
+  const adv = advisorItem(s);
+  return { ...s, ...(extra || {}), kind: adv ? 'Advisor' : s.kind, what: adv ? advisorLabel(s.what || s.text || '') : (s.what || s.text || ''), advisor: adv, top_university: adv ? false : s.top_university };
+}
 export function exceptionalOf(report, opt = {}) {
-  const lead = report && report.lead && text(report.lead.text) ? [{ kind: text(report.lead.kind, 60) || LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true }] : [];
-  const all = lead.concat(list(report && report.special).filter((s) => s && text(s.what)));
+  const lead = report && report.lead && text(report.lead.text) ? [asCard({ kind: text(report.lead.kind, 60) || LEAD_KIND, what: report.lead.text, why: '', where: report.lead.where, lead: true })] : [];
+  const all = lead.concat(list(report && report.special).filter((s) => s && text(s.what)).map((s) => asCard(s)));
   // What the research found on the web about the founders' earlier companies (research.founders_before, each with its source page).
   // A company a card already names: the finding is added under that card ("We found", with the amount when a page states one).
   // A company the deck did not mention: it gets a card of its own, kind "Earlier company".
@@ -50,13 +55,13 @@ export function exceptionalOf(report, opt = {}) {
     const on = all.find((c) => `${c.what || ''} ${c.text || ''}`.toLowerCase().includes(text(f.company).toLowerCase()));
     if (on) { if (!on.more) on.more = more; } else all.push({ kind: 'Earlier company', what: `${text(f.founder, 60)} built ${text(f.company, 60)}`, why: '', where: null, more, found: true });
   }
-  const keep = (s) => !!s.lead || /^earlier company$/i.test(String(s.kind || '')) || isTopUniversity(s, opt.names, opt.trust);
+  const keep = (s) => !!s.lead || !!s.advisor || /^advisor$/i.test(String(s.kind || '')) || /^earlier company$/i.test(String(s.kind || '')) || isTopUniversity(s, opt.names, opt.trust);
   const pinned = all.filter(keep), rest = all.filter((s) => !pinned.includes(s));
   const ordered = pinned.concat(rest);
   const found = ordered.length;
   const show = found >= 4 ? 4 : found === 3 ? 2 : found;
   const cards = ordered.slice(0, Math.min(show, EXCEPTIONAL.max)).map((s) => ({
-    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: isTopUniversity(s, opt.names, opt.trust), lead: !!s.lead, more: s.more || null }));
+    kind: text(s.kind, 60), what: text(s.what, 240), why: text(s.why, 300), where: text(s.where, 60) || null, top_university: !s.advisor && isTopUniversity(s, opt.names, opt.trust), lead: !!s.lead, advisor: !!s.advisor, more: s.more || null }));
   return { found, cards, short: cards.length === 0 };   // one found shows one; none found: the founder's words (waiting)
 }
 
@@ -121,10 +126,28 @@ export function backerNames(report) {
 // have it). Only from what the reading or the founder lookup found: a special thing or the strongest thing of that kind, a top university,
 // a company the lookup found. True or null (not known); never a guess, never "they lack it".
 export function founderHas(report) {
-  const r = report || {}, kinds = new Set(list(r.special).map((x) => String(x && x.kind || '').toLowerCase()));
-  if (r.lead && r.lead.kind) kinds.add(String(r.lead.kind).toLowerCase());
+  const r = report || {};
+  const cards = list(r.special).concat(r.lead && r.lead.kind ? [r.lead] : []).filter((x) => !advisorItem(x));
+  const kinds = new Set(cards.map((x) => String(x && x.kind || '').toLowerCase()));
   const before = list(r.research && r.research.founders_before).length > 0;
   return { uni: kinds.has('university') || null, co: kinds.has('past employer') || null, built: kinds.has('earlier company') || before || null };
+}
+// Schooling and past jobs under each founder's name (education and past_employer facts, each with its source). 6 Dec 2026.
+export function foundersOf(report) {
+  const rows = list(report && report.research && report.research.founder_facts)
+    .filter((f) => f && (f.kind === 'education' || f.kind === 'past_employer') && text(f.founder) && text(f.name || f.what) && https(f.src));
+  const order = [], by = new Map();
+  for (const f of rows) {
+    const name = text(f.founder, 60);
+    if (!by.has(name)) { by.set(name, []); order.push(name); }
+    const raw = text(f.name || f.what, 40);
+    const label = f.kind === 'past_employer' ? (/^ex[-\s]/i.test(raw) ? raw.replace(/^ex\s+/i, 'ex-') : 'ex-' + raw) : raw;
+    const line = by.get(name);
+    if (line.some((x) => x.text.toLowerCase() === label.toLowerCase())) continue;
+    line.push({ text: label, src: https(f.src), kind: f.kind });
+  }
+  for (const line of by.values()) line.sort((a, b) => (a.kind === 'education' && b.kind !== 'education' ? -1 : a.kind !== 'education' && b.kind === 'education' ? 1 : 0));
+  return order.map((name) => ({ name, line: by.get(name) })).filter((x) => x.line.length);
 }
 // ---- Competitors, who tried, the rest ----------------------------------------------------------------------------------------
 export function competitorsOf(research, slugs) {
@@ -191,6 +214,7 @@ export function buildView(id, report, numbers, phrase, firms, slugs) {
     v: 1, id,
     result: { areas, summary, score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
     exceptional: exceptionalOf(r),
+    founders: foundersOf(r),
     facts: { stage: text(rs.stage || co.stage, 30) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },
     raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },

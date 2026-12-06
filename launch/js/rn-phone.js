@@ -33,6 +33,13 @@
     return cs.map((c, i) => ({ id: 'exc-' + i, tone: 'green', section: null, html: head('exceptional', W.fixed.exceptional)
       + white(`${c.kind ? `<div class="rp-row rp-excrow">${pill(c.kind, 'rp-pill-g')}</div>` : ''}<p class="rp-big">${esc(c.what)}</p>${c.why ? `<p class="rp-small">${esc(c.why)}</p>` : ''}${c.more ? `<p class="rp-small rp-found"><b>${esc(W.exc_found)}</b> ${c.more.amount ? `<span class="rp-amt">${esc(c.more.amount)}</span> ` : ''}${link(c.more.src, c.more.text, W, 'rn-ul')}</p>` : ''}${c.where ? `<div class="rp-foot">${pill(c.where)}</div>` : ''}`) }));
   }
+  // 3b. Schooling and past jobs under each founder's name (founder, 6 Dec 2026): one card, same name style as a competitor.
+  function founders(v, W) {
+    const list = v.founders || [];
+    if (!list.length) return null;
+    const bits = (f) => f.line.map((x) => (x.src ? link(x.src, x.text, W, 'rn-ul') : esc(x.text))).join(' · ');
+    return { id: 'founders', tone: 'grey', section: null, html: white(list.map((f) => `<div class="rp-frow"><div class="rp-who"><span class="rp-av">${esc(initial(f.name))}</span><b>${esc(f.name)}</b></div>${f.line.length ? `<p class="rp-small rp-site">${bits(f)}</p>` : ''}</div>`).join('')) };
+  }
   // 3. The four facts, always the same four.
   function facts(v, W) {
     const f = v.facts, none = W.fact_empty, usd = (n) => (n >= 1e6 ? '$' + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M' : n >= 1e3 ? '$' + Math.round(n / 1e3) + 'K' : '$' + Math.round(n));
@@ -131,7 +138,7 @@
   // before, the questions, feedback. A card with nothing to show is left out; the card count is the real count.
   function cards(v, W0, x) {
     const W = Object.assign({}, W0.words || W0, { fixed: W0.fixed || (W0.words && W0.words.fixed) });
-    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W, x), competitors(v, W, x), tried(v, W), v.tried.length ? [askf(W)] : [], x && x.example ? [] : [feedback(W, x)]);   // the questions only when someone tried before   // the example report ends with the questions: no feedback card (founder, 4 Dec)
+    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), founders(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W, x), competitors(v, W, x), tried(v, W), v.tried.length ? [askf(W)] : [], x && x.example ? [] : [feedback(W, x)]);   // the questions only when someone tried before   // the example report ends with the questions: no feedback card (founder, 4 Dec)
   }
 
   // ---- the pager around one card --------------------------------------------------------------------------------------------

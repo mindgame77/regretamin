@@ -141,3 +141,13 @@ test('the research check: founder facts, registered users and a booming field co
   assert.equal(founderFacts({ industry_booming: { yes: true, what: 'Hot.', source: 'https://made-up.example/x' } }, null, seen).booming, null);
   assert.equal(founderFacts({ industry_booming: { yes: false, what: 'Flat.', source: 'https://ok.example/x' } }, null, seen).booming, null);
 });
+
+
+test('an advisor\'s achievement does not raise floors or super-greens (founder, 6 Dec 2026)', () => {
+  const a = sig({ founder: [{ kind: 'exit', evidence: 'Michael Seibel, an advisor, sold Justin.tv' }] });
+  assert.equal(a.founder.length, 0);
+  assert.equal(floorFor(a), 0);
+  assert.ok(!greensOf(a).some((g) => /exit/i.test(g.flag)));
+  const m = mergeSignals(sig(), { founders_before: [{ founder: 'A mentor', company: 'OldCo', outcome: 'Acquired', what: 'The advisor sold OldCo.', src: 'https://x.example/a' }] });
+  assert.ok(!m.founder.some((f) => f.kind === 'exit'));
+});

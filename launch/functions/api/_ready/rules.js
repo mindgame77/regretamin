@@ -1,7 +1,7 @@
 // "Am I ready to pitch?": the fixed rules. The model only answers the checklist; everything here is plain arithmetic,
 // so the same answers always give the same verdict and the same importance numbers (founder, 26 Nov 2026).
 import { CHECKLIST } from './checklist.js';
-import { SPECIAL, SPECIAL_BY } from './special.js';
+import { SPECIAL, SPECIAL_BY, advisorItem, advisorLabel } from './special.js';
 import { signalsOf, mergeSignals, score5, softer, caseOf, readParts } from './score5.js';
 import { NARROW, narrowOf, tractionOf, stageCheck, pickStage, askCheck, nextStep, arrange, isOutstanding, GROUPS_AT, readyOf, barOf } from './pick.js';
 
@@ -116,8 +116,9 @@ export function assemble(model, firms, o) {
       by: /^(proof|achieve)/i.test(String(f.fix_by || '')) ? 'proof' : /^word/i.test(String(f.fix_by || '')) ? 'words' : null };
   }).filter(Boolean).sort((x, y) => y.matters - x.matters || x.n - y.n);
   const reds = flags.filter((f) => f.level === 'red').slice(0, LIMIT), yellows = flags.filter((f) => f.level === 'yellow').slice(0, LIMIT);
-  const leadKind = m.lead_with && SPECIAL_BY.get(String(m.lead_with.kind || '').toLowerCase().trim());
-  const lead = m.lead_with && m.lead_with.text ? { text: clip(m.lead_with.text, 220), where: clip(m.lead_with.where || '', 24), kind: leadKind ? leadKind[0] : null } : null;
+  const leadAdv = !!(m.lead_with && m.lead_with.text && advisorItem({ kind: m.lead_with.kind, what: m.lead_with.text }));
+  const leadKind = m.lead_with && (leadAdv ? SPECIAL_BY.get('advisor') : SPECIAL_BY.get(String(m.lead_with.kind || '').toLowerCase().trim()));
+  const lead = m.lead_with && m.lead_with.text ? { text: clip(leadAdv ? advisorLabel(m.lead_with.text) : m.lead_with.text, 220), where: clip(m.lead_with.where || '', 24), kind: leadKind ? leadKind[0] : (leadAdv ? 'Advisor' : null), advisor: leadAdv } : null;
   const good = (Array.isArray(m.strengths) ? m.strengths : []).map((g) => {
     const n = Number(g && g.n), it = BY_N.get(n);
     if (!it || FROM_OUR_DATA.has(n) || seen.has(n) || !g.what) return null;
@@ -128,13 +129,14 @@ export function assemble(model, firms, o) {
   // What is special in this field (the fire): rare, at most three, each of a kind from the Secret sauce list.
   const kinds = new Set();
   const special = (Array.isArray(m.special) ? m.special : []).map((x) => {
-    const row = SPECIAL_BY.get(String(x && x.kind || '').toLowerCase());
+    const adv = advisorItem(x);
+    const row = SPECIAL_BY.get(adv ? 'advisor' : String(x && x.kind || '').toLowerCase());
     if (!row || kinds.has(row[0]) || !x.what) return null;
     kinds.add(row[0]);
-    return { kind: row[0], founders: row[4], what: clip(x.what, 120), where: clip(x.where || '', 24), why: clip(x.why || '', 150), score: 12 };   // founder, 26 Nov: the fire is 12 out of 10
+    return { kind: row[0], founders: adv ? false : row[4], advisor: adv, what: clip(adv ? advisorLabel(x.what) : x.what, 120), where: clip(x.where || '', 24), why: clip(x.why || '', 150), score: 12 };   // founder, 26 Nov: the fire is 12 out of 10
   }).filter(Boolean).slice(0, 3);
-  const judged = [...reds, ...yellows, ...good, ...(lead ? [{ area: 'Founders and team', score: 10 }] : []),
-    ...special.map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // the two overall scores still stop at 10
+  const judged = [...reds, ...yellows, ...good, ...(lead && !lead.advisor ? [{ area: 'Founders and team', score: 10 }] : []),
+    ...special.filter((x) => !x.advisor).map((x) => ({ area: x.founders ? 'Founders and team' : 'Solution and product', score: x.score }))];   // advisor cards are shown, never scored as a founder win; the two overall scores still stop at 10
   const f = firms && typeof firms === 'object' ? firms : {};
   const avg = overall(judged, stage, false);
   const fAvg = overall(judged, stage, true);
@@ -238,7 +240,7 @@ export function sayTo(x, stage, sector, ready = true) {
 
 // What the reading is also asked under the five-part rules of 4 Dec 2026 (o.rules === 5). Every other report gets the prompt as it was.
 const SIGNALS_ASK = `8. Report "signals": facts an investor weighs first, each ONLY with its evidence from the deck or the founder's note, in the deck's own words. Never guess; leave out anything the deck does not show. These are checked against fixed lists afterwards.
-   - "founder": a list, one entry per thing that is true of a founder (or of hired leadership shown on the team slide), each {"kind","evidence","where"}. Kinds: "exit" (built a company that was acquired or went public); "top_university" (name the university exactly as written); "top_company" (worked at a company every investor knows, for example Google; name it); "known_product" (held a senior role building a product people know; name it); "repeat_raise" (founded a company before that raised outside money); "niche" (years of deep, specific experience in this exact field).
+   - "founder": a list, one entry per thing that is true of a founder (or of hired leadership shown on the team slide), each {"kind","evidence","where"}. Only the founders and the hired leaders shown on the team slide count: never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide. Leave out their exits, schools and employers from this list (those never count as the founders' achievements). An advisor may be named elsewhere, clearly labeled as an advisor. Kinds: "exit" (built a company that was acquired or went public); "top_university" (name the university exactly as written); "top_company" (worked at a company every investor knows, for example Google; name it); "known_product" (held a senior role building a product people know; name it); "repeat_raise" (founded a company before that raised outside money); "niche" (years of deep, specific experience in this exact field).
    - "traction": {"level","evidence","registered_users"}. "level" is "strong" when the deck shows real demand that would impress an investor at this stage: sales, users, downloads or a waitlist always count; any other number (views, impressions, transactions, events) counts ONLY when it is the core metric of this business (transactions for a payments company, views for a media company). "super" only for demand far beyond what this stage normally shows. Otherwise "none". "registered_users" is the number of registered or signed-up users (accounts or email subscribers) when the deck states it, else null; never visitors or page views.
    - "moat": {"usp","kinds","evidence","super"}. "usp": the one sentence that says why buyers pick them over the alternatives, only if the deck actually makes that clear, else "". "kinds": only the moats the deck really shows, from: "technology" (technology, IP or patents), "network effects", "own data", "switching costs", "exclusive contracts", "brand or community", "regulation" (regulation or licences). "evidence": where the deck shows it. "super": true only for a moat that is exceptional on its own.
    - "angels": named angel investors already in this round who are known in this field, as written, else "".
@@ -268,7 +270,7 @@ Work in this order:
 3. Go through the checklist below. Raise a flag ONLY where the deck gives real evidence that the RED or YELLOW description applies. Skip rows that the deck gives you no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped. Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
 4. List what is good: up to 10 checklist rows where the deck clearly does well, with the evidence on a slide. Be as strict as with the flags. If the deck has fewer real strengths, list fewer; never pad.
 Every report says something about the deck as a whole (founder, 3 Dec): at least one flag or one strength must carry "where": "Whole deck". Judge the deck as a whole honestly: when it is fine as a whole, give that as a strength; never invent a problem.
-5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths. Give it a "kind": the exact name from the SPECIAL list below when one fits (for example "Earlier company" for a founder who built a company before, "University", "Past employer"), otherwise "".
+5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths. Give it a "kind": the exact name from the SPECIAL list below when one fits (for example "Earlier company" for a founder who built a company before, "University", "Past employer"), otherwise "". University, Past employer and Earlier company count only for founders and hired leaders on the team slide, never for an advisor. If the exceptional thing is that a well-known advisor is involved, use kind "Advisor" and start the text with "Advisor: " (for example "Advisor: Michael Seibel, YC"). An advisor's own exit, school or job is never a founder win.
 
 For every flag write, about THIS deck, in plain words:
 - "what": what is wrong, in 12 words or fewer.
@@ -276,7 +278,7 @@ For every flag write, about THIS deck, in plain words:
 - "why": one sentence on why an investor cares.
 - "fix_by": "words" when rewriting or rearranging the deck fixes it; "proof" when no wording can fix it and the founder first needs something real (paying customers, a signed pilot, a co-founder, a working product, a registered company). Be honest: do not call it "words" when the deck would only be hiding the gap.
 - "fix": one concrete instruction the founder can act on today.
-6. Look for what is SPECIAL in this field: at most three things from the SPECIAL list below, and only where the deck or the note shows what the "counts" column asks for. This is rare; most decks have none or one, and an empty list is the normal answer. Never list what the "does not count" column describes. Never guess a founder's age, and never treat age, sex, origin or nationality as special or as a flag. The thing chosen for "lead_with" is not repeated here.
+6. Look for what is SPECIAL in this field: at most three things from the SPECIAL list below, and only where the deck or the note shows what the "counts" column asks for. This is rare; most decks have none or one, and an empty list is the normal answer. Never list what the "does not count" column describes. Never guess a founder's age, and never treat age, sex, origin or nationality as special or as a flag. The thing chosen for "lead_with" is not repeated here. Advisors may appear here, only with kind "Advisor" and text that starts with "Advisor: ". Never put an advisor's exit, school or job under University, Past employer or Earlier company.
 
 For every special thing write "kind" (the exact name from the list), "what" (what it is, 14 words or fewer), "where" and "why" (one sentence on why it is rare in this field).
 For every strength write "what" (what is good, 12 words or fewer), "where" and "why" (one sentence on why an investor likes it).

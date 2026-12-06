@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { onRequestPost } from '../report-view.js';
-import { buildView, exceptionalOf, isTopUniversity, raiseFirms, deckOf } from './view.js';
+import { buildView, exceptionalOf, isTopUniversity, raiseFirms, deckOf, foundersOf } from './view.js';
 import { rangeKey, choose, valid, show, PHRASES, idOf } from './phrases.js';
 import { PICS } from './phrase_pics.js';
 
@@ -406,4 +406,30 @@ test('competitors: each "They have" line keeps its own source, only https addres
   assert.deepEqual(c.has, ['$250M round, 2008', 'Bought for $3.9B', 'No page for this', 'Bad page']);
   assert.deepEqual(c.hasSrc, ['https://t.example/round', 'https://t.example/bought', null, null]);
   assert.equal(c.hasSrc.length, c.has.length);
+});
+
+
+test('schooling and past jobs sit under each founder\'s name, each with its source (founder, 6 Dec 2026)', () => {
+  const got = foundersOf({ research: { founder_facts: [
+    { founder: 'Brian Chesky', kind: 'education', what: 'Rhode Island School of Design', src: 'https://risd.example/b' },
+    { founder: 'Brian Chesky', kind: 'past_employer', what: 'Google', src: 'https://work.example/g' },
+    { founder: 'Joe Gebbia', kind: 'education', name: 'RISD', what: 'Attended RISD', src: 'https://risd.example/j' },
+    { founder: 'Someone', kind: 'top_university', what: 'Harvard', src: 'https://harvard.example/x' },   // scored kind, not the short line
+    { founder: 'No source', kind: 'education', what: 'MIT', src: '' },
+  ] } });
+  assert.deepEqual(got.map((f) => f.name), ['Brian Chesky', 'Joe Gebbia']);
+  assert.deepEqual(got[0].line.map((x) => x.text), ['Rhode Island School of Design', 'ex-Google']);
+  assert.equal(got[0].line[0].src, 'https://risd.example/b');
+  assert.equal(got[0].line[1].src, 'https://work.example/g');
+  assert.deepEqual(got[1].line.map((x) => x.text), ['RISD']);
+});
+
+test('an advisor card is shown labeled Advisor and does not count as a founder win (founder, 6 Dec 2026)', () => {
+  const e = exceptionalOf({ lead: { text: 'Advisor: Michael Seibel, YC', kind: 'Earlier company', where: 'Slide 4' }, special: [{ kind: 'University', what: 'The advisor studied at Stanford', why: '', where: 'Slide 4' }] });
+  assert.ok(e.cards.length >= 1);
+  assert.equal(e.cards[0].kind, 'Advisor');
+  assert.ok(/^Advisor:/.test(e.cards[0].what));
+  assert.equal(e.cards[0].advisor, true);
+  assert.equal(e.cards[0].top_university, false);
+  assert.deepEqual(founderHas({ special: [{ kind: 'University', what: 'Advisor: studied at Stanford' }], lead: { text: 'Advisor: Michael Seibel sold a company', kind: 'Earlier company' } }), { uni: null, co: null, built: null });
 });
