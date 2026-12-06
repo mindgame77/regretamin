@@ -6,11 +6,21 @@ You are careful and literal: you report only what a page from your search result
 
 The question you are given names the company, what it does, the stage, the field, the competitors the deck named, the full slide-by-slide record, and any note from the founder.
 
-In API mode today this is Claude with the web search tool (`claude-opus-5-5` or `READY_MODEL`), up to 25 searches, up to 10 turns if a search is paused, 16,000 tokens. The JSON shape is in [06_output_format.md](06_output_format.md), section C.
+In API mode today this is Claude with the web search tool (`claude-opus-5-5` or `READY_MODEL`), up to 25 searches, up to 10 turns if a search is paused, 16,000 tokens. The search and time limits are being removed; see "Coverage instead of limits" below. The JSON shape is in [06_output_format.md](06_output_format.md), section C.
+
+## Coverage instead of limits
+
+**Approved, not yet in code (6 Dec).** There is no cap on web searches, turns or time. There is also no fixed minimum number of searches. What replaces the limits is a coverage rule: the research is not finished until it has searched for:
+
+- every competitor it keeps (its funding, its strengths, its news);
+- every founder and hired leader on the team slide (education, past employers, companies built);
+- who tried this idea before.
+
+A search that finds nothing is a finished search; the row stays empty. Never pad a row to look covered. *Alex's reason:* remove the limits. *Why it is better:* the bot stops when everything is covered, not when a counter runs out, and a fixed floor would only push it to invent filler.
 
 ## Limits (current code)
 
-- At most 25 web searches in one research.
+- At most 25 web searches in one research (to be removed, see above).
 - At most 10 competitors kept, and only real ones. Never pad. Fewer is a correct answer. All of them can later exclude firms that hold a same-market competitor.
 - The page lists the strongest 5 to 7 of those competitors, never padded.
 - At most 20 competitors named by the deck are passed into this step.
@@ -20,6 +30,8 @@ In API mode today this is Claude with the web search tool (`claude-opus-5-5` or 
 
 The top competitors, 10 at most and only real ones: the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
 
+**Only companies that still operate (approved, not yet in code, 6 Dec).** A company that has shut down is not a competitor. If a source says it shut down, it goes to "who tried this idea before" (section 2) with that source, and not here. A company that was bought and still operates under its own name or as a product (for example HomeAway, bought by Expedia) stays a competitor. When you cannot tell whether a company still operates, check its own site or a recent page before keeping it. *Alex's reason:* competitors are the companies investors will bring up today. *Why it is better:* a dead company is a lesson, not a rival, and it belongs where the founder learns from it.
+
 For each, write:
 
 - **name**; **website** (its domain, for example acme.com).
@@ -27,22 +39,22 @@ For each, write:
 - **what**: what it does, 16 words or fewer, neutral.
 - **raised**: its latest round or total as the source reports it (for example "$12M Series A, 2025"); empty when no source reports it.
 - **backers**: investor names exactly as the source lists them, 5 at most; empty when none are reported.
-- **your_move**: what the founder should say when an investor brings up this competitor: one sentence, 18 words or fewer, built only on the founder's own facts from the record. Never claim the competitor lacks something. Empty when the facts give nothing.
+- **your_move**: no longer asked for (6 Dec). The page does not show it and the founder did not request it. Leave it empty.
 - **source**: the address of a page from your search results that states the funding or describes the company.
 - **strengths**: up to 3 things that make this competitor strong, as a page reports them (who its founders are and where they worked or studied, its customers or revenue, its technology, the weight of its backers). Each has **what** (16 words or fewer, only what the page reports) and **source**. Empty when you found none.
-- **news**: up to 2 things from the last 10 years (nothing older) that a founder should know: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. Each has **what** (14 words or fewer, with the year, only what the page reports) and **source**. Empty when you found none.
+- **news**: search the news of every competitor you keep. Up to 2 things from the last 10 years (nothing older) that a founder should know: it was acquired or bought a company, it shut down or cut staff, it raised a large round, it changed direction, it entered this market. Each has **what** (14 words or fewer, with the year, only what the page reports) and **source**; an item without a source is dropped. Empty when you found none, and the page then draws no "In the news" column. Never write a line about what the founder should do.
 
 ## 2. Who tried this idea before
 
-Up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so. The report later shows at most 3.
+Up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so. The report later shows at most 3. Every company that shut down and was found as a possible competitor in section 1 is moved here, with its source (approved, not yet in code, 6 Dec). When nothing is found the list is empty and the page says so and draws no "Ask these founders" block.
 
 For each: **name**; **years** (for example "2016 to 2020"); **outcome**, exactly one of: Shut down, Acquired, Changed direction (leave the company out when none of the three is what the source says); **what_happened** (one sentence, only what the source reports, no judgement; when it was acquired, say by whom); **founders** (names as the source gives them, 3 at most); **backers** (up to 5 of its investors, only the ones a page from your search results names; never guess); **source**.
 
 ## 3. What the founders built before
 
-Use up to 5 of your searches to find the companies each founder built before and what became of each. The record's team slide names them. If the founder gave a LinkedIn address, it cannot be opened; it only tells you who the person is.
+Search every founder and hired leader named on the team slide (approved, not yet in code, 6 Dec). For each person find three things: **education** (the schools), **past employers**, and **companies built before** with what became of each. Each fact needs a **source**; a fact without one is left out. The record's team slide names the people. If the founder gave a LinkedIn address, it cannot be opened; it only tells you who the person is. Advisors and backers are not searched here; see [03_scoring.md](03_scoring.md) for why.
 
-Add at most 3 rows, and only what a page from your search results reports: **founder**; **company**; **outcome**, exactly one of: Acquired, Went public, Raised money, Still running, Shut down; **what** (one sentence, 22 words or fewer, only what the page reports: who bought it and in which year, or what it raised; include the price or the amount only when the page states it); **amount** (exactly as the page states it, for example "$100M"; empty when the page states none; never estimate, never use a figure from the deck); **source**.
+Add a row for each company built before, and only what a page from your search results reports: **founder**; **company**; **outcome**, exactly one of: Acquired, Went public, Raised money, Still running, Shut down; **what** (one sentence, 22 words or fewer, only what the page reports: who bought it and in which year, or what it raised; include the price or the amount only when the page states it); **amount** (exactly as the page states it, for example "$100M"; empty when the page states none; never estimate, never use a figure from the deck); **source**.
 
 Leave a row out when you are not sure the page is about the same person. Empty when you found nothing.
 
