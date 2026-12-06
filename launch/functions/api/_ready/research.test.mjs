@@ -144,7 +144,7 @@ test('ten competitors at most (founder, 28 Nov 19:34), and only real ones', () =
   const seen = new Map(Array.from({ length: 14 }, (_, i) => ['site.example/c' + i, { url: 'https://site.example/c' + i, title: 'C' + i }]));
   const rows = vetted({ competitors: Array.from({ length: 14 }, (_, i) => ({ name: 'C' + i, source: 'https://site.example/c' + i })) }, seen);
   assert.equal(rows.competitors.length, 10);
-  assert.ok(/10 at most and only real ones/.test(researchPrompt()) && /never pad/.test(researchPrompt()));
+  assert.ok(/5 at most and only real ones/.test(researchPrompt()) && /never pad/.test(researchPrompt()) && /Fewer or zero is a correct answer only after a full search/.test(researchPrompt()));
   assert.ok(!/at most \d+ searches/i.test(researchPrompt()) && !/your_move/.test(researchPrompt()));
 });
 test('coverage instead of limits, competitors still operating, news per competitor (founder, 6 Dec 2026)', () => {
@@ -332,9 +332,9 @@ test('not charged yet: the credit check still stops an empty balance before any 
   } finally { globalThis.fetch = real; }
 });
 
-test('5 to 7 competitors are listed (founder, 28 Nov 21:36): most direct first, then by funding, never padded', async () => {
+test('up to 5 competitors are listed (founder, 6 Dec 2026): most direct first, then by funding; fewer or zero is fine, never padded', async () => {
   const { strongest, moneyOf, SHOWN } = await import('./research.js');
-  assert.deepEqual(SHOWN, { min: 5, max: 7 });
+  assert.deepEqual(SHOWN, { min: 0, max: 5 });
   assert.equal(moneyOf('$12M Series A, 2025'), 12e6); assert.equal(moneyOf('raised $850K seed'), 850e3); assert.equal(moneyOf('$1.2B total'), 1.2e9);
   assert.equal(moneyOf('Series A, amount not disclosed'), 0);
   const c = (name, direct, funding) => ({ name, direct, funding });
@@ -342,16 +342,21 @@ test('5 to 7 competitors are listed (founder, 28 Nov 21:36): most direct first, 
   const ten = [c('a', 1, 5e6), c('b', 2, 1e6), c('c', 0, 9e9), c('d', 2, 20e6), c('e', 1, 0), c('f', 1, 30e6), c('g', 2, 3e6), c('h', 0, 1e6), c('i', 1, 2e6), c('j', 0, 0)];
   let out = strongest(ten);
   assert.deepEqual(out.shown.map((x) => x.name), ['d', 'g', 'b', 'f', 'a']); assert.equal(out.more, 5);
-  // 9 direct: never more than 7
+  // 9 direct: never more than 5
   out = strongest(Array.from({ length: 9 }, (_, i) => c('x' + i, 2, i)));
-  assert.equal(out.shown.length, 7); assert.equal(out.shown[0].name, 'x8'); assert.equal(out.more, 2);
-  // 6 direct of 8: all 6 direct listed, the others left off
-  out = strongest([...Array.from({ length: 6 }, (_, i) => c('d' + i, 2, 0)), c('o1', 1, 9e9), c('o2', 0, 9e9)]);
-  assert.equal(out.shown.length, 6); assert.ok(out.shown.every((x) => x.direct === 2));
-  // only 3 real ones: 3, no padding
+  assert.equal(out.shown.length, 5); assert.equal(out.shown[0].name, 'x8'); assert.equal(out.more, 4);
+  // 6 direct of 8: the 5 strongest direct listed, the others left off
+  out = strongest([...Array.from({ length: 6 }, (_, i) => c('d' + i, 2, i)), c('o1', 1, 9e9), c('o2', 0, 9e9)]);
+  assert.equal(out.shown.length, 5); assert.ok(out.shown.every((x) => x.direct === 2));
+  // only 3 real ones: 3, no padding; two: 2; none: none
   out = strongest([c('a', 0, 0), c('b', 1, 0), c('c', 2, 0)]);
   assert.deepEqual(out.shown.map((x) => x.name), ['c', 'b', 'a']); assert.equal(out.more, 0);
+  out = strongest([c('a', 1, 0), c('b', 0, 0)]);
+  assert.deepEqual(out.shown.map((x) => x.name), ['a', 'b']); assert.equal(out.more, 0);
+  out = strongest([]);
+  assert.equal(out.shown.length, 0); assert.equal(out.more, 0);
   assert.ok(/"direct"/.test(researchPrompt()) && /same buyer AND the same problem/.test(researchPrompt()));
+  assert.ok(/Fewer or zero is a correct answer only after a full search/.test(researchPrompt()) && /never pad with a weak match/.test(researchPrompt()));
 });
 
 test('all the competitors found still exclude firms; only the strongest are listed', () => {

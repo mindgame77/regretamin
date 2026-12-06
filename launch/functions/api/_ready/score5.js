@@ -9,6 +9,7 @@
 //
 // Where the rulebook leaves a number open, the choice made here is marked ASSUMED and listed in the pull request.
 import { weightsFor, TOP_UNIVERSITIES } from '../_report/view_rules.js';
+import { advisorWords } from './special.js';
 
 const one = (v) => Math.round(v * 10) / 10;
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
@@ -37,7 +38,7 @@ export function signalsOf(raw) {
   const seen = new Set();
   const founder = (Array.isArray(s.founder) ? s.founder : []).map((x) => {
     const kind = String(x && x.kind || '').toLowerCase().trim(), evidence = clip(x && x.evidence, 160);
-    if (!FOUNDER_KINDS.includes(kind) || !evidence || seen.has(kind)) return null;
+    if (!FOUNDER_KINDS.includes(kind) || !evidence || seen.has(kind) || advisorWords(evidence)) return null;   // an advisor's achievement never counts as a founder's
     if (kind === 'top_university' && !onUniversityList(evidence)) return null;   // the list decides, not the reading's opinion
     seen.add(kind);
     return { kind, evidence, where: clip(x && x.where, 24) };
@@ -68,7 +69,7 @@ export function signalsOf(raw) {
 export function mergeSignals(sig, research) {
   const base = sig || signalsOf({}), rs = research && typeof research === 'object' ? research : {};
   const founder = base.founder.slice(), has = (k) => founder.some((f) => f.kind === k);
-  const add = (kind, evidence, where) => { if (FOUNDER_KINDS.includes(kind) && evidence && !has(kind) && (kind !== 'top_university' || onUniversityList(evidence))) founder.push({ kind, evidence: clip(evidence, 160), where: where || 'Research' }); };
+  const add = (kind, evidence, where) => { if (FOUNDER_KINDS.includes(kind) && evidence && !has(kind) && !advisorWords(evidence) && (kind !== 'top_university' || onUniversityList(evidence))) founder.push({ kind, evidence: clip(evidence, 160), where: where || 'Research' }); };
   for (const f of Array.isArray(rs.founders_before) ? rs.founders_before : []) {
     if (!f || !f.src) continue;
     if (/^(acquired|went public)$/i.test(f.outcome)) add('exit', `${f.founder}: ${f.company}. ${f.what}`);

@@ -1,4 +1,5 @@
 import { NARROW_NAMES } from './sectors.js';
+import { advisorItem } from './special.js';
 // Firm suggestions and next-step advice, step 1 (claude/plans/firm-suggestions.md, founder 28 Nov 2026).
 // No AI at pick time. The database (v2_ready_firms_v3) applies the hard filters and gives every candidate its points; this file
 // does the rest with fixed rules: rotation, the slots, the plain-word reasons, the ask check, the stage check and the next step.
@@ -76,7 +77,7 @@ export function isOutstanding(deck, traction, special) {
   if (!(Number(deck) >= PICK.OUTSTANDING)) return false;
   const t = tractionOf(traction);
   const real = t.mrr_usd > 0 || t.paying_customers > 0 || t.users >= 1000;
-  const known = (Array.isArray(special) ? special : []).some((x) => /^(university|past employer)$/i.test(String(x && x.kind || '')));
+  const known = (Array.isArray(special) ? special : []).some((x) => /^(university|past employer)$/i.test(String(x && x.kind || '')) && !advisorItem(x));
   return real || known;
 }
 

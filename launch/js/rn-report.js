@@ -45,6 +45,13 @@
     const cell = (label, val, red) => `<div class="rn-fact"><span class="rn-lab">${esc(label)}</span><b${red ? ' class="rn-redv"' : ''}>${esc(val)}</b></div>`;
     return `<section class="rn-facts" aria-label="Facts">${cell(W.fact_stage, f.stage || none)}${cell(W.fact_country, f.country || none)}${cell(W.fact_sectors, f.sectors.length ? f.sectors.join(', ') : none)}${cell(W.fact_ask, f.ask != null ? usd(f.ask) : W.ask_missing, f.ask == null)}</section>`;
   }
+  // Schooling and past jobs under each founder's name (founder, 6 Dec 2026): a short line, each part a link to its source, same style as a competitor name + site.
+  function founders(v, W) {
+    const list = v.founders || [];
+    if (!list.length) return '';
+    const bits = (f) => f.line.map((x) => (x.src ? link(x.src, x.text, W, 'rn-ul') : esc(x.text))).join(' · ');
+    return `<section class="rn-founders" aria-label="Founders">${list.map((f) => `<div class="rn-frow"><div class="rn-who"><span class="rn-av">${esc(initial(f.name))}</span><b>${esc(f.name)}</b></div>${f.line.length ? `<p class="rn-site">${bits(f)}</p>` : ''}</div>`).join('')}</section>`;
+  }
 
   // ---- Your raise -----------------------------------------------------------------------------------------------------------
   const day = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
@@ -207,7 +214,7 @@
     x = x || {}; const st = x.deck || { off: 0 };
     const Ww = Object.assign({}, W.words, { fixed: W.fixed });
     const toolbar = `<div class="rn-tool"><span class="rn-tt">${esc(Ww.toolbar_title)}</span><span class="rn-acts">${button(Ww.pdf, { kind: 'dark', id: 'rn-pdf' })}${button(Ww.ai, { id: 'rn-ai' })}${button(Ww.upload, { href: '/', id: 'rn-new' })}</span></div>`;   // "Upload a new version" opens the home page's box: a new report, 25 credits (founder, 3 Dec)
-    return `${toolbar}<div class="rn-body">${result(v, Ww)}${strip(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}`
+    return `${toolbar}<div class="rn-body">${result(v, Ww)}${strip(v, Ww)}${exceptional(v, Ww)}${facts(v, Ww)}${founders(v, Ww)}`
       + section(1, 'raise', Ww, raise(v, Ww, x)) + section(2, 'deck', Ww, deck(v, Ww, st, x.pics))
       + section(3, 'competitors', Ww, lilac(v, Ww, x.clogos))
       + (x.example ? '' : section(4, 'feedback', Ww, feedback(Ww, x))) + '</div>';   // the example report has no feedback section at all (founder, 4 Dec): nothing can be sent from it
@@ -262,6 +269,8 @@
       if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });
     });
     out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });
+    (v.founders || []).forEach((f) => out.push({ k: 'p', t: `${f.name}${f.line && f.line.length ? ': ' + f.line.map((x) => x.text).join(' · ') : ''}` }));
+
     v.raise.firms.rows.forEach((f, i) => out.push({ k: 'p', t: `${i + 1}. ${f.name}${f.want ? ' — ' + f.want.text + (f.want.have ? ' / ' + f.want.have : '') : ''}` }));
     // The ask chart as words and numbers, in the page's place (after the firms): the caption line, then the highest, lowest and latest
     // quarterly average with their quarters. Fewer than 5 rounds in all: the line the page shows instead.
@@ -284,6 +293,7 @@
     // the founders, and their investors when we know any.
     const names = (l) => (l || []).slice(0, 5).map((x) => x.name).filter(Boolean).join(', ');
     out.push({ k: 'h2', t: w.fixed.competitors });
+    if (!v.competitors.length) out.push({ k: 'p', t: w.comp_none });
     v.competitors.forEach((c) => {
       out.push({ k: 'p', t: `${c.name}${c.line ? ': ' + c.line : ''}` });
       if ((c.has || []).length) out.push({ k: 'p', t: `${w.comp_has}: ${c.has.join('; ')}` });
@@ -305,6 +315,6 @@
       pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0 };
   }
 
-  const API = { avatar, siteName, strip, wireStrip, investors, render, result, exceptional, facts, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf, nextOff, prevOff, canNext };
+  const API = { avatar, siteName, strip, wireStrip, investors, render, result, exceptional, facts, founders, raise, deck, competitors, tried, lilac, feedback, askChart, askCurve, askQuarters, askMarks, blocksOf, aiText, pdfDoc, BATCH, lineOf, firstOf, nextOff, prevOff, canNext };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.RNReport = API;
 })(typeof window !== 'undefined' ? window : this);

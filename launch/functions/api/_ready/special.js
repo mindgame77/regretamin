@@ -26,5 +26,21 @@ export const SPECIAL = [
   ['University', 'Did a founder study or do research somewhere that keeps producing funded founders in this field?', 'A degree or research at a university known for this field, named on the team slide', 'A short course, an online certificate, or a famous name with an unrelated degree', true],
   ['Past employer', 'Did a founder work somewhere that taught exactly this?', 'Years in a senior or technical role at a company known in this field', 'An internship, or a famous logo with an unrelated job', true],
   ['Earlier company', 'Has a founder built a company before, and what happened to it?', 'A named company with its outcome: sold, raised money, or still running with customers', 'A project that never had users', true],
+  ['Advisor', 'Is a well-known advisor involved?', 'A named advisor, clearly labeled as an advisor (for example "Advisor: Michael Seibel, YC")', "An advisor's own exit, school or job treated as a founder's achievement", false],
 ];
 export const SPECIAL_BY = new Map(SPECIAL.map((r) => [r[0].toLowerCase(), r]));
+
+// An advisor may appear on the report, labeled as an advisor. Their own achievements never count as a founder's
+// (signals, floors, super-greens, exceptional / lead-with as founder wins). 6 Dec 2026.
+export const advisorWords = (s) => /(?:^|[^a-z])(advis(?:o|e)rs?|advisory|mentor|board member|member of the board|board of directors|angel investors?)(?:$|[^a-z])/i.test(String(s || ''));
+export const advisorLabeled = (s) => /^\s*advis(?:o|e)rs?\s*:/i.test(String(s || '')) || /^advis(?:o|e)r$/i.test(String(s || '').trim());
+export function advisorItem(x) {
+  if (!x || typeof x !== 'object') return advisorLabeled(x) || advisorWords(x);
+  const kind = String(x.kind || ''), what = String(x.what || x.text || ''), why = String(x.why || '');
+  return advisorLabeled(kind) || advisorLabeled(what) || advisorWords(`${kind} ${what} ${why}`);
+}
+export function advisorLabel(what) {
+  const t = String(what == null ? '' : what).replace(/\s+/g, ' ').trim();
+  if (!t) return t;
+  return advisorLabeled(t) ? t.replace(/^\s*advis(?:o|e)rs?\s*:\s*/i, 'Advisor: ') : `Advisor: ${t}`;
+}

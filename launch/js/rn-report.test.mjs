@@ -208,3 +208,22 @@ test('"Ask these founders" is drawn only when someone is listed under who tried 
   v.tried = [{ name: 'OldCo', years: '2016 to 2020', status: 'Shut down', happened: 'Ran out of money.', src: 'https://b.example/x', founders: [], backers: [] }];
   assert.ok(page(v).includes('rn-askf'));
 });
+
+
+test('zero competitors: the page and the PDF say "We found no live competitors." (founder, 6 Dec 2026)', () => {
+  const v = view(); v.competitors = [];
+  assert.ok(page(v).includes('We found no live competitors.'));
+  assert.ok(pdf(v).includes('We found no live competitors.'));
+  assert.equal(words.comp_none, 'We found no live competitors.');
+});
+
+test('schooling and past jobs show under each founder name, each a link to its source (founder, 6 Dec 2026)', () => {
+  const v = view();
+  v.founders = [{ name: 'Brian Chesky', line: [{ text: 'Harvard', src: 'https://edu.example/h', kind: 'education' }, { text: 'ex-Google', src: 'https://work.example/g', kind: 'past_employer' }] }];
+  const html = page(v);
+  assert.ok(html.includes('Brian Chesky'));
+  assert.ok(html.includes('Harvard') && html.includes('ex-Google'));
+  assert.ok(html.includes('href="https://edu.example/h"') && html.includes('href="https://work.example/g"'));
+  assert.ok(html.includes('Harvard') && html.indexOf('Brian Chesky') < html.indexOf('Harvard'));
+  assert.ok(pdf(v).includes('Brian Chesky') && pdf(v).includes('Harvard') && pdf(v).includes('ex-Google'));
+});

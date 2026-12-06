@@ -163,3 +163,22 @@ test('advisors and backers never count toward the founder signals (founder, 6 De
   const p = systemPrompt({ rules: 5 });
   assert.match(p, /Only the founders and the hired leaders shown on the team slide count: never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide/);
 });
+
+
+test('advisors may appear labeled, but never count as founder wins in special, lead-with or signals (founder, 6 Dec 2026)', () => {
+  const p = systemPrompt({ rules: 5 });
+  assert.match(p, /use kind "Advisor" and start the text with "Advisor:/);
+  assert.match(p, /An advisor's own exit, school or job is never a founder win/);
+  const r = assemble({
+    company: { stage: 'Pre-seed' }, flags: [], strengths: [],
+    lead_with: { kind: 'Earlier company', text: 'Advisor: Michael Seibel sold a company', where: 'Slide 4' },
+    special: [{ kind: 'University', what: 'Advisor to the team, studied at Stanford', where: 'Slide 4', why: 'Famous advisor' },
+              { kind: 'Advisor', what: 'Michael Seibel, YC', where: 'Slide 4', why: 'Well-known advisor' }],
+    signals: { founder: [{ kind: 'exit', evidence: 'Paul Graham, an advisor, sold Viaweb to Yahoo', where: 'Slide 4' }], parts: { team: 8, idea: 7, competition: 6, traction: 5 } },
+  }, {}, { rules: 5 });
+  assert.equal(r.lead && r.lead.kind, 'Advisor');
+  assert.ok(/^Advisor:/.test(r.lead.text));
+  assert.equal(r.lead.advisor, true);
+  assert.ok(r.special.every((s) => s.kind === 'Advisor' && s.founders === false && /^Advisor:/.test(s.what)));
+  assert.ok(!(r.scores && r.scores.founders > 9));   // not a 10 or 12 from an advisor card
+});

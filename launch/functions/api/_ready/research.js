@@ -14,7 +14,7 @@ const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').tri
 // Limits of one research (founder, 28 Nov 19:34: "lift the limits that hold the full research back"; quality before cost).
 export const SEARCHES = 25;        // NOT sent to the bot any more (6 Dec 2026: no search cap). Only the closed legacy handler (api/research.js, answers 410) still reads it.
 export const COMPETITORS = 10;     // the most competitors kept (was 5); only real ones, no padding. All of them exclude firms.
-export const SHOWN = { min: 5, max: 7 };   // competitors listed on the page (founder, 28 Nov 21:36): the strongest 5 to 7, never padded
+export const SHOWN = { min: 0, max: 5 };   // competitors listed on the page (founder, 6 Dec 2026): up to 5, fewer or zero after a full search, never padded
 export const NAMED = 20;           // competitors the deck names, passed to the research (was 10)
 export const MAX_TOKENS = 16000;   // the longest answer (was 8000)
 export const TURNS = 10;           // NOT a limit on the bot (6 Dec 2026). Only the closed legacy handler (api/research.js) still reads it.
@@ -25,7 +25,7 @@ export function researchPrompt() {
 
 You get a complete written record of the startup's pitch deck (every slide, claim and number as the deck states them), what the report found, and sometimes a note from the founder. Read the record, search the web, then answer.
 
-1. COMPETITORS: the top competitors, ${COMPETITORS} at most and only real ones (fewer is a correct answer; never pad): the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
+1. COMPETITORS: the top competitors, 5 at most and only real ones that still operate. Fewer or zero is a correct answer only after a full search for live companies a buyer would compare this startup with (same buyer, same problem); never pad with a weak match to reach a number. Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
    Only companies that still operate: a company that has shut down is not a competitor. If a source says it shut down, put it under 2 (TRIED BEFORE) with that source, not here. A company that was bought and still operates under its own name or as a product (for example HomeAway, bought by Expedia) stays a competitor. When you cannot tell whether a company still operates, check its own site or a recent page before keeping it.
    For each: "name"; "website" (its domain, for example acme.com); "direct" (how directly it competes: 2 = the same buyer AND the same problem; 1 = the same buyer or the same problem, not both; 0 = adjacent, or an incumbent buyers use today); "what" (what it does, 16 words or fewer, neutral); "raised" (its latest round or total as the source reports it, for example "$12M Series A, 2025"; "" when no source reports it); "backers" (investor names exactly as the source lists them, 5 at most; [] when none are reported); "source" (the address of a page from your search results that states the funding or describes the company).
    Also "strengths": up to 3 things that make this competitor strong, as a page reports them: who its founders are and where they worked or studied, its customers or revenue, its technology, the weight of its backers. For each: "what" (16 words or fewer, only what the page reports) and "source" (the address of that page, from your search results). [] when you found none.
@@ -254,15 +254,13 @@ export function moneyOf(text) {
   return Math.round(n * (/^b/.test(u) ? 1e9 : /^m/.test(u) ? 1e6 : /^(k|t)/.test(u) ? 1e3 : 1));
 }
 
-// The competitors the page lists (founder, 28 Nov 21:36): the strongest, ordered by how directly they compete (same buyer and
-// same problem first), then by funding. Every direct one is listed up to SHOWN.max; the others only fill up to SHOWN.min.
-// Fewer real ones means fewer listed: no padding. The ones not listed still exclude firms and still name the competitor a
-// firm holds ("Holds a competitor: ...").
+// The competitors the page lists (founder, 6 Dec 2026): up to 5, ordered by how directly they compete (same buyer and
+// same problem first), then by funding. Fewer or zero real ones means fewer listed: never pad with a weak match.
+// The ones not listed still exclude firms and still name the competitor a firm holds ("Holds a competitor: ...").
 export function strongest(list) {
   const all = (Array.isArray(list) ? list : []).map((c, i) => ({ c, i }))
     .sort((a, b) => (b.c.direct - a.c.direct) || ((b.c.funding || 0) - (a.c.funding || 0)) || (a.i - b.i)).map((x) => x.c);
-  const direct = all.filter((c) => c.direct === 2).length;
-  const n = Math.min(all.length, SHOWN.max, Math.max(SHOWN.min, direct));
+  const n = Math.min(all.length, SHOWN.max);
   return { shown: all.slice(0, n), more: all.length - n };
 }
 

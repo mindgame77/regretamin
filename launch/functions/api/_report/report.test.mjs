@@ -334,7 +334,8 @@ test('founders and coverage (founder, 6 Dec 2026): every team-slide founder is s
   const { founderNote, SCORE_NOTE, founderFacts, foundersBefore, FOUNDER_FACT_KINDS } = await import('./job.js');
   assert.ok(!/up to 5 of your searches|6 rows at most|3 rows at most/.test(founderNote('') + SCORE_NOTE));
   assert.match(founderNote(''), /every founder and hired leader named on the team slide, with no limit on searches/);
-  assert.match(founderNote(''), /Advisors, board members, angels and other backers are not searched and never counted/);
+  assert.match(founderNote(''), /Advisors, board members, angels and other backers are not searched for founder facts/);
+  assert.match(founderNote(''), /their own achievements never count as the founders'/);
   assert.match(SCORE_NOTE, /for every founder and hired leader named on the team slide \(never an advisor, board member, angel or other backer/);
   assert.match(SCORE_NOTE, /"education" for each school attended/); assert.match(SCORE_NOTE, /"past_employer" for each employer/);
   assert.match(SCORE_NOTE, /or when no page gives it a source/);

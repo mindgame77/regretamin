@@ -63,6 +63,8 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 .rn-big{font:600 28px Geist,sans-serif}.rn-h3{margin:0;font:600 19px/1.35 Geist,sans-serif}.rn-small{margin:0;font-size:14px;color:#44544F}
 .rn-slidepill{align-self:flex-start;border:1px solid #C9D6D1;border-radius:99px;padding:6px 14px;font:500 14px/1.2 Geist,sans-serif;background:#fff}
 .rn-facts{display:flex;gap:12px}
+.rn-founders{display:flex;flex-wrap:wrap;gap:16px 28px;margin:16px 0 0;padding:0}
+.rn-frow .rn-site{margin-top:6px!important;margin-left:46px}
 .rn-fact{flex:1;background:#fff;border:1px solid #DDE6E2;border-radius:24px;padding:14px 20px;display:flex;flex-direction:column;gap:4px}
 .rn-lab{font:500 12px 'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:#44544F}.rn-fact b{font:600 18px/1.3 Geist,sans-serif}.rn-redv{color:#B42318}
 /* numbered sections */

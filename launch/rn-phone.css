@@ -47,7 +47,7 @@
 .rp-ent{display:flex;gap:10px;align-items:flex-start}.rp-ent>div{flex:1;min-width:0}.rp-ent b{display:block;font:600 16px/1.25 Geist,sans-serif}.rp-ent p{margin:5px 0 0;font:400 14px/1.4 Geist,sans-serif}.rp-ent p.rp-grey{font-size:13px;margin-top:4px}
 .rp-m-r,.rp-m-a,.rp-m-g{flex:none;width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font:700 12px Geist,sans-serif}
 .rp-m-r{background:#FDECEA;color:#B42318}.rp-m-a{background:#FFF4CC;color:#F5B800}.rp-m-g{background:#E2F6EC;color:#0A6B43;font-size:14px}
-.rp-who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.rp-who b{font:600 21px Geist,sans-serif;letter-spacing:-.02em}.rp-who>div{display:flex;flex-direction:column}.rp-who span.rp-grey{font:400 13px Geist,sans-serif}
+.rp-frow+.rp-frow{margin-top:14px}.rp-frow .rp-site{margin-top:4px}.rp-who{display:flex;align-items:center;gap:12px;margin-bottom:10px}.rp-who b{font:600 21px Geist,sans-serif;letter-spacing:-.02em}.rp-who>div{display:flex;flex-direction:column}.rp-who span.rp-grey{font:400 13px Geist,sans-serif}
 .rp-av{flex:none;width:44px;height:44px;border-radius:12px;background:#10201C;color:#fff;display:flex;align-items:center;justify-content:center;font:600 18px Geist,sans-serif}
 .rp-gap{height:10px}.rp-gap:last-child{display:none}.rp-links{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px;font:600 15px Geist,sans-serif}.rp-links a{color:#10201C}
 .rp-q{display:flex;gap:12px;align-items:flex-start}.rp-q span{flex:none;width:28px;height:28px;border-radius:14px;background:#10201C;color:#F0861E;font:600 13px 'Geist Mono',monospace;display:flex;align-items:center;justify-content:center}
