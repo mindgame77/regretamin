@@ -93,3 +93,12 @@ test('the ask card draws the same line of quarterly averages as the desktop: thr
   assert.equal((a.match(/class="rn-cq"/g) || []).length, 3); assert.ok(a.includes('$9M') && a.includes('$4M') && a.includes('$6M'));
   assert.ok(!a.includes('class="rp-ca"') && a.includes('class="rp-chart"'));
 });
+
+test('phone: "They have" lines link to their source; the questions card only when someone tried before (6 Dec)', () => {
+  const v = F.view({ comps: 1, tried: 1 }); v.competitors[0].has = ['$10M round', '900 customers']; v.competitors[0].hasSrc = ['https://n.example/round', null];
+  const all = PH.cards(v, WORDS, { photo: '/p.jpg' }).map((c) => c.html).join('');
+  assert.ok(all.includes('href="https://n.example/round"') && !all.includes('900 customers</a>'));
+  assert.ok(ids(PH.cards(v, WORDS, { photo: '/p.jpg' })).includes('askf'));
+  v.tried = [];
+  assert.ok(!ids(PH.cards(v, WORDS, { photo: '/p.jpg' })).includes('askf'));
+});

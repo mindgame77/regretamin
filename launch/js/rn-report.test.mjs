@@ -189,3 +189,22 @@ test('the deck: a slide with more comments than fit is paged inside before the n
   assert.equal(R.nextOff(line, 4, 2), 5, 'the last comment is in view: on to the next slide');
   assert.equal(R.prevOff(line, 4, 2), 2); assert.equal(R.prevOff(line, 2, 2), 0); assert.equal(R.prevOff(line, 5, 2), 0, 'back to the start of the slide before');
 });
+
+// ---- 6 Dec: competitors' "They have" lines link to their source; no news anywhere = no "In the news" column; nobody tried = no "Ask these founders" ----
+test('competitors: a looked-up line is a link, and the news column is drawn only when some competitor has news', () => {
+  const v = view(), comp = (o) => Object.assign({ name: 'Comp', line: 'Makes things', has: ['$10M round', '900 customers'], hasSrc: ['https://n.example/round', null], news: [], backers: { ours: false, list: [] } }, o);
+  v.competitors = [comp()];
+  const h = page(v), rows = h.slice(h.indexOf('rn-rows'));
+  assert.ok(rows.includes('href="https://n.example/round"') && rows.includes('$10M round'));          // linked
+  assert.ok(!rows.includes('900 customers</a>'));                                                     // no source: plain text
+  assert.ok(rows.includes('rn-nonews') && !h.includes(`>${W.words.comp_news}<`));                      // nothing in the news: no empty label
+  v.competitors = [comp(), comp({ name: 'Other', news: [{ text: 'Raised again.', src: 'https://n.example/n' }] })];
+  const h2 = page(v);
+  assert.ok(!h2.includes('rn-nonews') && h2.includes(`>${W.words.comp_news}<`));                       // some news: the column is back, the others get a blank cell
+});
+test('"Ask these founders" is drawn only when someone is listed under who tried this before', () => {
+  const v = view(); v.tried = [];
+  assert.ok(!page(v).includes('rn-askf'));
+  v.tried = [{ name: 'OldCo', years: '2016 to 2020', status: 'Shut down', happened: 'Ran out of money.', src: 'https://b.example/x', founders: [], backers: [] }];
+  assert.ok(page(v).includes('rn-askf'));
+});

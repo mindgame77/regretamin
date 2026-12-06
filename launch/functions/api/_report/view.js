@@ -127,12 +127,16 @@ export function founderHas(report) {
   return { uni: kinds.has('university') || null, co: kinds.has('past employer') || null, built: kinds.has('earlier company') || before || null };
 }
 // ---- Competitors, who tried, the rest ----------------------------------------------------------------------------------------
-function competitorsOf(research, slugs) {
+export function competitorsOf(research, slugs) {
   // The research writes news and strong points as { what, src } (seen on the first real report, 3 Dec); older shapes stay readable.
   const str = (x) => (typeof x === 'string' ? x : x && (x.what || x.text || x.v || x.t) || '');
+  // "They have" lines come with the page each was read from (the competitor's own source for its round, each strength's source): a link on the page
+  // (founder's design of 26 Nov: every looked-up line is a link). `has` stays the plain text list; `hasSrc` is the same list, an https address or null.
+  const hasOf = (c) => [[c.raised && c.raised.text ? c.raised.text : '', c.src], ...list(c.strong).map((s) => [str(s), s && s.src]), ...list(c.facts).map((f) => [f && f.v, f && f.src])]
+    .map(([t, u]) => [text(t, 200), u ? https(u) : null]).filter(([t]) => t).slice(0, 4);
   return list(research && research.competitors).slice(0, 5).map((c) => ({
     name: text(c.name, 80), line: text(c.what, 240) || null, site: https(c.site), move: text(c.move, 200) || null,
-    has: [c.raised && c.raised.text ? c.raised.text : '', ...list(c.strong).map(str), ...list(c.facts).map((f) => f && f.v)].map((x) => text(x, 200)).filter(Boolean).slice(0, 4),
+    has: hasOf(c).map((x) => x[0]), hasSrc: hasOf(c).map((x) => x[1]),
     news: list(c.news).slice(0, 2).map((n) => ({ text: text(str(n), 220), src: https(n && n.src) })).filter((n) => n.text),
     backers: { ours: !!(c.backers && c.backers.ours), list: backersOf(c.backers && c.backers.list, slugs) } }));
 }
