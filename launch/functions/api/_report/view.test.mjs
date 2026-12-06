@@ -397,3 +397,13 @@ test('a competitor site stored as a bare domain becomes an https address; junk i
   assert.equal(https('https://x.co/a'), 'https://x.co/a');
   for (const bad of ['', null, 'not a site', 'javascript:alert(1)', 'vrbo', '10.0.0.1', 'a b.com', 'ftp://x.com']) assert.equal(https(bad), null, String(bad));
 });
+
+// ---- 6 Dec: a "They have" line comes with the page it was read from (founder: every looked-up line is a link) ---------------------
+test('competitors: each "They have" line keeps its own source, only https addresses, in step with the text', () => {
+  const rep = REPORT({ research: { competitors: [{ name: 'Linked Co', src: 'https://t.example/round', what: 'x', raised: { text: '$250M round, 2008' },
+    strong: [{ what: 'Bought for $3.9B', src: 'https://t.example/bought' }, { what: 'No page for this' }, { what: 'Bad page', src: 'javascript:alert(1)' }], news: [] }] } });
+  const c = buildView(ID, rep, NUMS).competitors[0];
+  assert.deepEqual(c.has, ['$250M round, 2008', 'Bought for $3.9B', 'No page for this', 'Bad page']);
+  assert.deepEqual(c.hasSrc, ['https://t.example/round', 'https://t.example/bought', null, null]);
+  assert.equal(c.hasSrc.length, c.has.length);
+});

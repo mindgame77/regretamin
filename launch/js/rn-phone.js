@@ -102,7 +102,8 @@
     if (!cs.length) return [{ id: 'comp-0', tone: 'lilac', section: 3, html: head('', W.fixed.competitors) + white(`<p class="rp-small">${esc(W.comp_none)}</p>`) }];
     return cs.map((c, i) => {
       const blk = (label, inner) => inner ? `<div class="rp-lab">${esc(label)}</div>${inner}<div class="rp-gap"></div>` : '';
-      const has = c.has.length ? `<p class="rp-mid">${esc(c.has[0])}</p>${c.has.length > 1 ? `<p class="rp-small">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '';
+      const hl = (i) => (c.hasSrc && c.hasSrc[i] ? link(c.hasSrc[i], c.has[i], W, 'rn-ul') : esc(c.has[i]));   // a "They have" line links to the page it was read from
+      const has = c.has.length ? `<p class="rp-mid">${hl(0)}</p>${c.has.length > 1 ? `<p class="rp-small">${c.has.slice(1).map((_, k) => hl(k + 1)).join('. ')}</p>` : ''}` : '';
       const news = c.news.length ? c.news.map((n) => `<p class="rp-text">${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '';
       const back = investors(c.backers.list);
       return { id: 'comp-' + i, tone: 'lilac', section: 3, scroll: true, html: head('', fill(W.comp_n, { n: i + 1 }), fill(W.comp_of, { m: cs.length }))
@@ -130,7 +131,7 @@
   // before, the questions, feedback. A card with nothing to show is left out; the card count is the real count.
   function cards(v, W0, x) {
     const W = Object.assign({}, W0.words || W0, { fixed: W0.fixed || (W0.words && W0.words.fixed) });
-    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W, x), competitors(v, W, x), tried(v, W), x && x.example ? [askf(W)] : [askf(W), feedback(W, x)]);   // the example report ends with the questions: no feedback card (founder, 4 Dec)
+    return [result(v, W)].concat(exceptional(v, W), [facts(v, W), firms(v, W), ask(v, W), peers(v, W)].filter(Boolean), deck(v, W, x), competitors(v, W, x), tried(v, W), v.tried.length ? [askf(W)] : [], x && x.example ? [] : [feedback(W, x)]);   // the questions only when someone tried before   // the example report ends with the questions: no feedback card (founder, 4 Dec)
   }
 
   // ---- the pager around one card --------------------------------------------------------------------------------------------

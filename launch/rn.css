@@ -112,6 +112,7 @@ html.au-wait .rn-nav #signin,html.au-wait .rn-nav #acct{visibility:hidden}
 /* competitors, who tried: one row each, four columns */
 .rn-rows{display:flex;flex-direction:column;gap:12px}
 .rn-crow{background:#fff;border:1px solid #DDE6E2;border-radius:32px;padding:22px 30px;display:grid;grid-template-columns:230px 1.5fr 1.1fr 1fr;gap:24px;align-items:start}
+.rn-nonews>.rn-crow{grid-template-columns:230px 1.5fr 1fr}   /* no competitor has news: no empty column */
 .rn-crow p{margin:0}.rn-who{display:flex;gap:10px;align-items:center}.rn-who b{font:600 19px/1.2 Geist,sans-serif}
 .rn-av{width:36px;height:36px;border-radius:50%;background:#10201C;color:#fff;font:600 15px/36px Geist,sans-serif;text-align:center;flex:none}
 .rn-avl,.rp-avl{background:#fff!important;border:1px solid #DDE6E2;object-fit:contain;box-sizing:border-box}.rn-site{margin:6px 0 0!important;font:400 15px Geist,sans-serif}.rp-site{margin:-4px 0 8px}
@@ -297,7 +298,7 @@ html.rn-lock{overflow:hidden}
 @media (max-width:1100px){
  .rn-tool{gap:12px;flex-wrap:wrap}.rn-tool .rn-btn{white-space:nowrap}
  .rn-sh h2{font-size:36px}
- .rn-crow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn-crow>:first-child{grid-column:1/-1}
+ .rn-crow,.rn-nonews>.rn-crow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rn-crow>:first-child{grid-column:1/-1}
  .rn-crow>*{min-width:0;overflow-wrap:anywhere}
  .rn-peer .rn-row{flex-wrap:wrap;gap:8px}.rn-peer .rn-pill{white-space:normal}.rn-peer{padding:16px}
 }

@@ -177,9 +177,12 @@
   function competitors(v, W, L) {
     if (!v.competitors.length) return `<p class="rn-small">${esc(W.comp_none)}</p>`;
     const col = (label, inner) => `<div><div class="rn-lab rn-lab-b">${esc(label)}</div>${inner}</div>`;
-    return `<div class="rn-rows">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who">${avatar(c.name, L, 'rn-av')}<b>${esc(c.name)}</b></div>${c.site ? `<p class="rn-site">${link(c.site, siteName(c.site), W, 'rn-ul')}</p>` : ''}${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
-      + col(W.comp_has, c.has.length ? `<b class="rn-b16">${esc(c.has[0])}</b>${c.has.length > 1 ? `<p class="rn-grey-t">${esc(c.has.slice(1).join('. '))}</p>` : ''}` : '')
-      + col(W.comp_news, c.news.length ? c.news.map((n) => `<p>${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('') : '')
+    // "In the news" is drawn only when some competitor has news; a competitor without news then gets a blank cell so the columns line up.
+    const anyNews = v.competitors.some((c) => (c.news || []).length);
+    const hl = (c, i) => (c.hasSrc && c.hasSrc[i] ? link(c.hasSrc[i], c.has[i], W, 'rn-ul') : esc(c.has[i]));   // a "They have" line links to the page it was read from
+    return `<div class="rn-rows${anyNews ? '' : ' rn-nonews'}">${v.competitors.map((c) => `<div class="rn-crow"><div><div class="rn-who">${avatar(c.name, L, 'rn-av')}<b>${esc(c.name)}</b></div>${c.site ? `<p class="rn-site">${link(c.site, siteName(c.site), W, 'rn-ul')}</p>` : ''}${c.line ? `<p class="rn-grey-t">${esc(c.line)}</p>` : ''}</div>`
+      + col(W.comp_has, c.has.length ? `<b class="rn-b16">${hl(c, 0)}</b>${c.has.length > 1 ? `<p class="rn-grey-t">${c.has.slice(1).map((_, k) => hl(c, k + 1)).join('. ')}</p>` : ''}` : '')
+      + (c.news.length ? col(W.comp_news, c.news.map((n) => `<p>${n.src ? link(n.src, n.text, W, 'rn-ul') : esc(n.text)}</p>`).join('')) : anyNews ? '<div></div>' : '')
       + col(W.comp_backed, investors(c.backers.list)) + '</div>').join('')}</div>`;
   }
   const STATUS = { 'Acquired': 'rn-s-a', 'Changed direction': 'rn-s-c', 'Shut down': 'rn-s-s' };
@@ -191,7 +194,7 @@
       + `<div>${(t.backers || []).length ? `<div class="rn-lab rn-lab-b">${esc(W.comp_backed)}</div>${investors(t.backers)}` : ''}</div></div>`).join('')}</div>`;   // investors: blank when we know none
   }
   const askFounders = (W) => `<div class="rn-askf">${P.subhead('askf', W.ask_founders)}<ol>${W.questions.map((q, i) => `<li><span>${i + 1}</span>${esc(q)}</li>`).join('')}</ol></div>`;
-  const lilac = (v, W, L) => `<div class="rn-block rn-lilac">${competitors(v, W, L)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${askFounders(W)}</div>`;
+  const lilac = (v, W, L) => `<div class="rn-block rn-lilac">${competitors(v, W, L)}<div class="rn-sub" id="tried">${P.subhead('tried', W.fixed.tried)}${tried(v, W)}</div>${v.tried.length ? askFounders(W) : ''}</div>`;   // the questions are for the founders of those companies: nobody listed, no block
 
   // ---- your feedback: the founder's photo and quote, then the box ----------------------------------------------------------------
   function feedback(W, x) {
