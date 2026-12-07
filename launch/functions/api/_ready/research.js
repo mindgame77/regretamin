@@ -38,7 +38,7 @@ Rules:
 - Never invent a company, a number, a person or an address. When you are not sure, leave the row out. Empty lists are a correct answer.
 - Report facts about companies only. No opinions about people. No quotes.
 - Never say the startup will or will not raise money. Never advise dropping the idea.
-- There is no limit on searches, turns or time. You are not finished until you have searched for every competitor you keep (its funding, its strengths, its news), every founder and hired leader named on the team slide (their education, past employers and companies built), and who tried this idea before. A search that finds nothing is a finished search: leave the row empty, never pad a row to look covered.
+- There is no limit on searches, turns or time. You are not finished until you have searched for every competitor you keep (its funding, its strengths, its news), every person the deck calls a founder (their education, past employers and companies built; never a hired leader who is not called a founder), and who tried this idea before. A search that finds nothing is a finished search: leave the row empty, never pad a row to look covered.
 
 When you have finished searching, answer with ONE JSON object and nothing else, in exactly this shape:
 {"competitors":[{"name":"","website":"","direct":2,"what":"","raised":"","backers":[""],"strengths":[{"what":"","source":""}],"news":[{"what":"","source":""}],"source":""}],

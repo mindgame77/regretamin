@@ -53,12 +53,13 @@ test('super-green flags cancel red flags before the cap; the red flags are still
 
 test('floors lift the score after the cap: 9.5 founders and traction together, 9.0 massive users, 8.5 one super-impressive signal', () => {
   const f = [{ kind: 'top_company', evidence: 'Eight years at Google' }];
-  assert.equal(floorFor(sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } })), 9.5);
+  const both = sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } });
+  assert.equal(floorFor(both), 8.5);   // founders and traction together are no longer 9.5 on their own (7 Dec 2026): the 8.5 floor stands
   assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '175,000 registered creatives', registered_users: 175000 } })), 9);
   assert.equal(floorFor(sig({ founder: f })), 8.5); assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '2,000 users' } })), 0);
   assert.equal(floorFor(sig({ founder: [{ kind: 'niche', evidence: '10 years in the field' }] })), 0);   // niche experience cancels a red; it is not a floor
   const r = score5(all(6), 9, 'Seed', sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } }));
-  assert.equal(r.deck, 9.5); assert.equal(r.reds_left, 6); assert.equal(r.verdict, 'Fix 6 things first.'); assert.equal(r.ready, false);   // the red flags left still block "Ready"
+  assert.equal(r.deck, 8.5); assert.equal(r.reds_left, 6); assert.equal(r.verdict, 'Fix 6 things first.'); assert.equal(r.ready, false);   // red flags block the 9.5 floor; 8.5 still lifts
 });
 
 test('research is part of the score: the founder lookup and the traction check add signals, each with its page', () => {
@@ -67,7 +68,9 @@ test('research is part of the score: the founder lookup and the traction check a
     traction_found: { registered_users: 250000, what: '250,000 sign-ups', src: 'https://news.example/users' } };
   const m = mergeSignals(sig({ traction: { level: 'strong', evidence: '40,000 users on slide 5' } }), research);
   assert.deepEqual(m.founder.map((f) => f.kind), ['exit', 'top_university']); assert.equal(m.traction.users, 250000);
-  assert.equal(floorFor(m), 9.5);
+  assert.deepEqual(m.founder.map((f) => f.checked), [true, true]); assert.equal(m.traction.checked, true);
+  assert.equal(floorFor(m), 9);   // without the parts and the red-flag count the 9.5 floor is never given; 250,000 users is the 9.0 floor
+  assert.equal(floorFor(m, { parts: { team: 8, traction: 8 }, reds: 0 }), 9.5);
   assert.equal(mergeSignals(sig(), { traction_found: { registered_users: 250000, what: 'x', src: '' } }).traction.users, null);   // no page: it does not count
   assert.deepEqual(mergeSignals(null, {}).founder, []);
   // booming industry: only from the research, with its page; it cancels one red flag and gives the summary its niche line
@@ -150,4 +153,34 @@ test('an advisor\'s achievement does not raise floors or super-greens (founder, 
   assert.ok(!greensOf(a).some((g) => /exit/i.test(g.flag)));
   const m = mergeSignals(sig(), { founders_before: [{ founder: 'A mentor', company: 'OldCo', outcome: 'Acquired', what: 'The advisor sold OldCo.', src: 'https://x.example/a' }] });
   assert.ok(!m.founder.some((f) => f.kind === 'exit'));
+});
+
+test('the 9.5 floor needs all four: both signals, both parts at 7.5, no red flags, both checked by the research (founder, 7 Dec 2026)', async () => {
+  const { stackedOk, founderChecked, tractionChecked, STACK_BAR } = await import('./score5.js');
+  assert.equal(STACK_BAR, 7.5);
+  const deck = sig({ founder: [{ kind: 'top_company', evidence: 'Eight years at Google' }], traction: { level: 'strong', evidence: '40,000 users on slide 5' } });
+  const page = { founder_facts: [{ founder: 'Ann Lee', kind: 'top_company', what: 'Eight years at Google', src: 'https://news.example/ann' }],
+    traction_found: { registered_users: 40000, what: '40,000 sign-ups', src: 'https://news.example/users' } };
+  const ok = mergeSignals(deck, page), good = { team: 8, traction: 7.5 };
+  assert.ok(founderChecked(ok) && tractionChecked(ok)); assert.equal(ok.founder.length, 1);   // the deck's own signal, now marked checked
+  assert.equal(floorFor(ok, { parts: good, reds: 0 }), 9.5);
+  // each condition on its own takes the 9.5 away; the 8.5 floor (a strong founder) still stands
+  assert.equal(floorFor(ok, { parts: { team: 7.4, traction: 9 }, reds: 0 }), 8.5);    // team part under 7.5
+  assert.equal(floorFor(ok, { parts: { team: 9, traction: 6.5 }, reds: 0 }), 8.5);    // traction part under 7.5
+  assert.equal(floorFor(ok, { parts: { team: 9, traction: null }, reds: 0 }), 8.5);   // a part with no number
+  assert.equal(floorFor(ok, { parts: good, reds: 1 }), 8.5);                          // one red flag
+  assert.equal(floorFor(deck, { parts: good, reds: 0 }), 8.5);                        // nothing checked: the deck's claims alone
+  assert.equal(floorFor(mergeSignals(deck, { founder_facts: page.founder_facts }), { parts: good, reds: 0 }), 8.5);    // traction not checked
+  assert.equal(floorFor(mergeSignals(deck, { traction_found: page.traction_found }), { parts: good, reds: 0 }), 8.5);  // founder not checked
+  assert.equal(floorFor(mergeSignals(deck, { ...page, founder_facts: [{ ...page.founder_facts[0], src: '' }] }), { parts: good, reds: 0 }), 8.5);   // a row with no page checks nothing
+  assert.ok(!stackedOk(null, good, 0));
+  // a red flag that a super-green flag cancelled still blocks the 9.5 (PR 687 let reds through)
+  const read = { team: 9, idea: 8, competition: 8, traction: 9 };
+  const withRed = score5(read, 1, 'Seed', ok); assert.equal(withRed.reds_left, 0); assert.equal(withRed.floor, 8.5); assert.ok(withRed.deck < 9.5);
+  const clean = score5(read, 0, 'Seed', ok); assert.equal(clean.floor, 9.5); assert.equal(clean.deck, 9.5);
+  // before the research is in, a deck never gets 9.5
+  assert.equal(score5(read, 0, 'Seed', deck).floor, 8.5);
+  // 9.0 and 8.5 are as they were
+  assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '175,000 registered', registered_users: 175000 } }), { parts: good, reds: 3 }), 9);
+  assert.equal(floorFor(sig({ founder: [{ kind: 'exit', evidence: 'Sold Lunch Co' }] }), { parts: { team: 3, traction: 2 }, reds: 5 }), 8.5);
 });

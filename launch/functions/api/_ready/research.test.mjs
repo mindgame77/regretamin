@@ -149,7 +149,7 @@ test('ten competitors at most (founder, 28 Nov 19:34), and only real ones', () =
 });
 test('coverage instead of limits, competitors still operating, news per competitor (founder, 6 Dec 2026)', () => {
   const q = researchPrompt();
-  assert.ok(/no limit on searches, turns or time/.test(q) && /every competitor you keep/.test(q) && /every founder and hired leader named on the team slide/.test(q) && /who tried this idea before/.test(q));
+  assert.ok(/no limit on searches, turns or time/.test(q) && /every competitor you keep/.test(q) && /every person the deck calls a founder/.test(q) && !/hired leader named on the team slide/.test(q) && /who tried this idea before/.test(q));
   assert.ok(/Only companies that still operate/.test(q) && /put it under 2 \(TRIED BEFORE\) with that source/.test(q) && /HomeAway/.test(q));
   assert.ok(/search the news of every competitor you keep/.test(q) && /an item without a source is dropped/.test(q));
   assert.ok(!/Your move/i.test(q));

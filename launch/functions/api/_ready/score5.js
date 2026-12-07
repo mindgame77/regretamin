@@ -5,7 +5,7 @@
 //   final = max(floor, min(base, cap))
 //   base  = sum(part x weight) / sum(weights), over the parts that have a number
 //   cap   = from the red flags left after the super-green flags cancelled some
-//   floor = from exceptional signals (they lift the score even when red flags remain; the red flags are still shown)
+//   floor = from exceptional signals (8.5 and 9.0 lift the score even when red flags remain; 9.5 needs no red flags, see floorFor)
 //
 // Where the rulebook leaves a number open, the choice made here is marked ASSUMED and listed in the pull request.
 import { weightsFor, TOP_UNIVERSITIES } from '../_report/view_rules.js';
@@ -68,8 +68,14 @@ export function signalsOf(raw) {
 // Research only adds: it never removes what the deck showed.
 export function mergeSignals(sig, research) {
   const base = sig || signalsOf({}), rs = research && typeof research === 'object' ? research : {};
-  const founder = base.founder.slice(), has = (k) => founder.some((f) => f.kind === k);
-  const add = (kind, evidence, where) => { if (FOUNDER_KINDS.includes(kind) && evidence && !has(kind) && !advisorWords(evidence) && (kind !== 'top_university' || onUniversityList(evidence))) founder.push({ kind, evidence: clip(evidence, 160), where: where || 'Research' }); };
+  const founder = base.founder.map((f) => ({ ...f }));
+  // A row with a page the search returned: it adds the signal when the deck did not show it, and marks it "checked" either way
+  // (the 9.5 floor needs a checked founder signal; a deck's own claim alone is not enough for it).
+  const add = (kind, evidence, where) => {
+    if (!FOUNDER_KINDS.includes(kind) || !evidence || advisorWords(evidence) || (kind === 'top_university' && !onUniversityList(evidence))) return;
+    const have = founder.find((f) => f.kind === kind);
+    if (have) have.checked = true; else founder.push({ kind, evidence: clip(evidence, 160), where: where || 'Research', checked: true });
+  };
   for (const f of Array.isArray(rs.founders_before) ? rs.founders_before : []) {
     if (!f || !f.src) continue;
     if (/^(acquired|went public)$/i.test(f.outcome)) add('exit', `${f.founder}: ${f.company}. ${f.what}`);
@@ -77,7 +83,8 @@ export function mergeSignals(sig, research) {
   }
   for (const f of Array.isArray(rs.founder_facts) ? rs.founder_facts : []) if (f && f.src) add(String(f.kind || '').toLowerCase(), `${f.founder}: ${f.what}`);
   const tf = rs.traction_found && rs.traction_found.src ? rs.traction_found : null, users = tf && Number(tf.registered_users) > 0 ? Math.round(Number(tf.registered_users)) : null;
-  const traction = { ...base.traction, users: Math.max(base.traction.users || 0, users || 0) || null };
+  // traction is "checked" when a page the search returned reports it (today the research checks registered users only)
+  const traction = { ...base.traction, users: Math.max(base.traction.users || 0, users || 0) || null, checked: !!base.traction.checked || !!users };
   const boom = rs.industry_booming && rs.industry_booming.src && rs.industry_booming.what ? clip(rs.industry_booming.what, 160) : '';   // granted by the research only, with its page
   return { ...base, founder, traction, booming: base.booming || boom };
 }
@@ -101,11 +108,27 @@ export const strongTraction = (sig) => !!sig && sig.traction.level !== 'none';
 
 // The cap from the red flags that are left: 1 -> 7.5, 2 -> 6.5, 3 or 4 -> 5.5, 5 or more -> 4.5. A ceiling only, never a squeeze.
 export const capFor = (left) => (left >= 5 ? 4.5 : left >= 3 ? 5.5 : left === 2 ? 6.5 : left === 1 ? 7.5 : 10);
-// Floors: strong founders and strong traction together 9.5; massive traction 9.0 (users only, registered); one super-impressive signal 8.5.
+// Floors: massive traction 9.0 (users only, registered); one super-impressive signal 8.5. Both as they were.
+// The stacked 9.5 floor (founder, 7 Dec 2026: "everything has 9.5 score, which is not fair") needs ALL of these:
+//   1. strong founders and strong traction together (as before);
+//   2. the team part and the traction part each read at STACK_BAR (7.5) or more;
+//   3. no red flags on the deck at all (a red that a super-green flag cancelled still blocks it);
+//   4. both signals checked: a strong-founder signal and the traction each confirmed by a page the research returned.
+// When any of the four is missing the 9.0 and 8.5 floors still apply, so nothing else moves.
 export const MASSIVE_USERS = 100000;   // "hundreds of thousands of users or more" starts at 100,000 registered users (founder, 4 Dec 12:47)
-export function floorFor(sig) {
+export const STACK_BAR = 7.5;
+const STRONG_FOUNDER_KINDS = ['exit', 'top_university', 'top_company', 'known_product'];
+export const founderChecked = (sig) => !!sig && sig.founder.some((f) => STRONG_FOUNDER_KINDS.includes(f.kind) && f.checked === true);
+export const tractionChecked = (sig) => !!sig && sig.traction.level !== 'none' && sig.traction.checked === true;
+export function stackedOk(sig, parts, reds) {
+  const p = parts && typeof parts === 'object' ? parts : {}, at = (v) => v != null && Number(v) >= STACK_BAR;
+  return strongFounder(sig) && strongTraction(sig) && at(p.team) && at(p.traction) && Number(reds) === 0 && founderChecked(sig) && tractionChecked(sig);
+}
+// ctx: { parts: the five part scores, reds: the red flags shown }. Without it the 9.5 floor is never given.
+export function floorFor(sig, ctx) {
   if (!sig) return 0;
-  if (strongFounder(sig) && strongTraction(sig)) return 9.5;
+  const c = ctx && typeof ctx === 'object' ? ctx : null;
+  if (c && stackedOk(sig, c.parts, c.reds)) return 9.5;
   if (sig.traction.users != null && sig.traction.users >= MASSIVE_USERS) return 9;
   if (strongFounder(sig) || sig.traction.level === 'super' || sig.moat.super) return 8.5;
   return 0;
@@ -133,7 +156,7 @@ export function score5(read, nReds, stage, sig) {
   for (const k of PARTS) if (areas[k] != null) { sum += areas[k] * weights[k]; wsum += weights[k]; }
   const base = wsum ? sum / wsum : null;
   const greens = greensOf(sig), cancelled = Math.min(nReds, greens.reduce((n, g) => n + g.cancels, 0)), left = nReds - cancelled;
-  const cap = capFor(left), floor = floorFor(sig);
+  const cap = capFor(left), floor = floorFor(sig, { parts: areas, reds: nReds });
   const deck = base == null ? (floor ? floor : null) : one(Math.max(floor, Math.min(base, cap)));
   const verdict = left > 0 ? `Fix ${left} thing${left === 1 ? '' : 's'} first.` : deck == null || deck >= READY_BAR ? 'Ready to send.' : deck >= 5 ? 'Almost ready.' : 'Not ready yet.';
   return { rules: 5, deck, dp: 1, areas, weights, base: base == null ? null : one(base), cap: cap === 10 ? null : cap, floor: floor || null,
