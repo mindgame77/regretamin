@@ -104,9 +104,9 @@ export const TRIED_NOTE = `\n\nFor "tried_before": set "outcome" to exactly one 
 export const FOUNDER_OUTCOMES = ['Acquired', 'Went public', 'Raised money', 'Still running', 'Shut down'];
 export function founderNote(linkedin) {
   const li = String(linkedin || '').trim().slice(0, 200);
-  return `\n\nAlso look up the founders. The record's team slide names them${li ? `, and the founder gave this LinkedIn address (you cannot open it; it only tells you who the person is): ${li}` : ''}. Search every founder and hired leader named on the team slide, with no limit on searches, and find the companies each built before and what became of each. Advisors, board members, angels and other backers are not searched for founder facts. They may be named on the report as advisors; their own achievements never count as the founders'.`
-    + ` Add a third list to your answer, "founders_before", one row for each company a team-slide founder built before, and only what a page from your search results reports:`
-    + ` "founder" (the name); "company"; "outcome" (exactly one of: ${FOUNDER_OUTCOMES.join(', ')});`
+  return `\n\nAlso look up the founders. The record's team slide names them${li ? `, and the founder gave this LinkedIn address (you cannot open it; it only tells you who the person is): ${li}` : ''}. Search every person the deck calls a founder (founder, co-founder, founding CEO and the like), with no limit on searches, and find the companies each built before and what became of each. Hired leaders (a CEO, CTO, VP or head of something who joined later and is not called a founder), advisors, board members, angels and other backers are not searched for founder facts. They may be named on the report as what they are; their own achievements never count as the founders'.`
+    + ` Add a third list to your answer, "founders_before", one row for each company one of those founders built before, and only what a page from your search results reports:`
+    + ` "founder" (the name); "role" (that person's title exactly as the deck writes it, for example "Co-founder & CEO"); "company"; "outcome" (exactly one of: ${FOUNDER_OUTCOMES.join(', ')});`
     + ` "what" (one sentence, 22 words or fewer, only what the page reports: who bought it and in which year, or what it raised; include the price or the amount ONLY when the page states it);`
     + ` "amount" (the price or the amount exactly as the page states it, for example "$100M"; "" when the page states none; never estimate, never use a figure from the deck);`
     + ` "source" (the address of that page, copied exactly from your search results).`
@@ -115,15 +115,19 @@ export function founderNote(linkedin) {
 // The five-part rules (4 Dec 2026): the research also checks what lifts a score: where the founders studied and worked, and how many
 // registered users the company has. Asked only for a report on the new rules. Every row needs a page the search returned.
 export const FOUNDER_FACT_KINDS = ['education', 'past_employer', 'top_university', 'top_company', 'known_product', 'niche'];   // education and past_employer are shown under the founder's name (6 Dec 2026) and are not scored
-export const SCORE_NOTE = ` Also add "founder_facts": for every founder and hired leader named on the team slide (never an advisor, board member, angel or other backer, even when the person is famous), one row for each thing a page from your search results reports:`
-  + ` "founder" (the name); "kind" (exactly one of: "education" for each school attended; "past_employer" for each employer;`
+export const SCORE_NOTE = ` Also add "founder_facts": for every person the deck calls a founder (never a hired leader who is not called a founder, and never an advisor, board member, angel or other backer, even when the person is famous), one row for each thing a page from your search results reports:`
+  + ` "founder" (the name); "role" (that person's title exactly as the deck writes it); "kind" (exactly one of: "education" for each school attended; "past_employer" for each employer;`
   + ` "top_university" for a degree from a university everyone knows, with the university named exactly, in addition to its "education" row; "top_company" for a job at a company every investor knows, for example Google, with the company named;`
   + ` "known_product" for a senior role building a product people know, with the product named; "niche" for many years of specific experience in this exact field);`
   + ` "what" (for "education" or "past_employer": only the short school or employer name, for example "Harvard" or "Google"; for the other kinds: one sentence, 20 words or fewer, only what the page reports); "source" (the address of that page, copied exactly from your search results). Leave a row out when you are not sure it is the same person, or when no page gives it a source.`
   + ` And add "traction_found": {"registered_users": the number of registered or signed-up users a page reports for this company (never visitors or page views), or null; "what": one sentence; "source": the page}, or null when no page reports it.`
   + ` And add "industry_booming": {"yes": true only when recent pages from your search results show that THIS exact field (not a vague wider trend) is booming right now, for example a clear jump in funding or demand this year; "what": one sentence with the figure the page gives; "source": that page}. When the evidence is thin, set "yes" to false.`;
+// Only people the deck calls founders get founder facts (founder, 7 Dec 2026). Each row carries the person's "role" as the deck writes
+// it; a row whose role does not say founder (a hired CEO, a VP, an advisor) is dropped. A row with no role (asked before this rule) is kept.
+export const calledFounder = (role) => /\bfounder|\bfounding\b/i.test(String(role || ''));
+export const founderRow = (f) => !!f && (f.role == null || String(f.role).trim() === '' || calledFounder(f.role));
 export function founderFacts(answer, seen, check) {
-  const rows = answer && Array.isArray(answer.founder_facts) ? answer.founder_facts : [];
+  const rows = (answer && Array.isArray(answer.founder_facts) ? answer.founder_facts : []).filter(founderRow);
   const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
   const facts = rows.map((f) => {
     const founder = cut(f && f.founder, 60), kind = cut(f && f.kind, 30).toLowerCase(), what = cut(f && f.what, 200);
@@ -140,7 +144,7 @@ export function founderFacts(answer, seen, check) {
 // What survives: a named founder and company, one of the fixed outcomes, a sentence, and a source the search really returned.
 // `check` is research.js checkSource(src, name, seen).
 export function foundersBefore(answer, seen, check) {
-  const rows = answer && Array.isArray(answer.founders_before) ? answer.founders_before : [];
+  const rows = (answer && Array.isArray(answer.founders_before) ? answer.founders_before : []).filter(founderRow);
   const cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
   const names = new Set();
   return rows.map((f) => {

@@ -25,10 +25,20 @@ export const SECTORS = ['Enterprise software', 'Fintech', 'Consumer', 'Biotech',
   'Digital health', 'Cybersecurity', 'Crypto', 'AI models', 'Media', 'Medtech', 'Hardware', 'Education', 'Cloud & Data', 'AI infrastructure',
   'Marketing', 'Manufacturing', 'Mobility', 'Logistics', 'Other'];
 
+// The stage is the round the deck asks for (founder, 6 and 7 Dec 2026), never the company's age. Pre-seed and Seed are the two stages
+// the rules are written for. A later round keeps its real name ("Series A", "Series B", "Later stage") and is marked LATER_NOTE: it is
+// still scored, with the seed rules (scoreStage), until the later-stage rules are written. Unknown or empty reads as Seed, as before.
+export const LATER_NOTE = 'later-stage rules to come';
 export function normStage(s) {
-  const t = String(s || '').toLowerCase();
-  return /pre/.test(t) ? 'Pre-seed' : /seed/.test(t) ? 'Seed' : 'Seed';
+  const t = String(s || '').toLowerCase().replace(/[\s_‐-―-]+/g, ' ').trim();
+  const series = t.match(/\bseries ([a-k])\b/);
+  if (series) return /\bpre series a\b/.test(t) ? 'Seed' : 'Series ' + series[1].toUpperCase();   // "pre-Series A" is a seed extension
+  if (/\b(growth|late stage|later stage|pre ipo|ipo|mezzanine)\b/.test(t)) return 'Later stage';
+  return /pre/.test(t) ? 'Pre-seed' : 'Seed';
 }
+export const isLater = (stage) => !/^(pre-seed|seed)$/i.test(normStage(stage));
+// The stage the arithmetic uses (weights, checklist rows, importance): Pre-seed, or Seed for everything else.
+export const scoreStage = (stage) => (normStage(stage) === 'Pre-seed' ? 'Pre-seed' : 'Seed');
 
 // Importance of one raised flag, 1 to 10. Red: 7 to 10. Yellow: 3 to 6.
 export function importance(n, level, stage) {
@@ -87,13 +97,23 @@ export function parseModelJson(text) {
   try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
 }
 
+// Only people the deck calls founders get founder signals (founder, 7 Dec 2026): not a hired CEO or other hired leader, not an
+// advisor. The reading gives each founder signal the person's "role" as the deck writes it; a signal whose role does not say founder is
+// left out. A signal with no role at all (a reading asked before this rule) is kept: the advisor check in score5.js still applies.
+export const calledFounder = (role) => /\bfounder|\bfounding\b/i.test(String(role || ''));
+export function foundersOnly(signals) {
+  const s = signals && typeof signals === 'object' ? signals : null;
+  if (!s || !Array.isArray(s.founder)) return signals;
+  return { ...s, founder: s.founder.filter((x) => !x || x.role == null || String(x.role).trim() === '' || calledFounder(x.role)) };
+}
+
 // Model answers + matched firms -> the report the page draws.
 // o.rules === 5: the five-part scoring of 4 Dec 2026 (score5.js; docs/deck-research/03_scoring.md). Without it: the scoring as it was.
 export function assemble(model, firms, o) {
   const five = !!(o && Number(o.rules) === 5);
   const m = model && typeof model === 'object' ? model : {};
   const co = m.company && typeof m.company === 'object' ? m.company : {};
-  const stage = normStage(co.stage);
+  const stage = normStage(co.stage), later = isLater(stage);
   const seen = new Set();
   // The five-part reading gives "q" (the checklist question) with every flag and strength; one whose q is not the question of its row
   // is left out. A reading that gives no q at all (asked with the prompt of before this rule) is not thrown away for it: it is marked.
@@ -104,7 +124,7 @@ export function assemble(model, firms, o) {
     const n = Number(f && f.n), it = BY_N.get(n), level = f && f.level === 'red' ? 'red' : f && f.level === 'yellow' ? 'yellow' : null;
     if (!it || !level || FROM_OUR_DATA.has(n) || seen.has(n)) return null;
     if (checkQ && !qOk(f, qOf)) { wrongRow += 1; return null; }   // the comment must sit on its own checklist row (founder, 4 Dec; reading_check.js)
-    if (it.stage !== 'Both' && it.stage !== stage) return null;
+    if (it.stage !== 'Both' && it.stage !== scoreStage(stage)) return null;
     seen.add(n);
     // the five-part rules: a missing thing and a long deck are improvements, never red flags
     if (five && softer({ n, level, where: f.where })) return { n, level: 'yellow', area: it.area, what: clip(f.what || it.yellow || it.red, 110), where: clip(f.where || '', 24),
@@ -141,7 +161,8 @@ export function assemble(model, firms, o) {
   const avg = overall(judged, stage, false);
   const fAvg = overall(judged, stage, true);
   // dp: 1 marks a score kept to one decimal ("7.0" is stored as 7); reports from before keep their whole number, shown as it is.
-  const sig = five ? signalsOf(m.signals) : null;
+  const sig0 = five ? signalsOf(foundersOnly(m.signals)) : null;
+  const sig = sig0 && later ? { ...sig0, later_stage: true } : sig0;   // a later round is marked even when the reading did not tick the box
   // Five parts, each scored as a whole by the reading (not an average of the comments). This first score is from the deck alone;
   // rescore() finishes it once the research is in (the founder lookup and the traction check feed the super-green flags and the floors).
   const read = five ? readParts(m.signals && m.signals.parts) : null;
@@ -154,7 +175,7 @@ export function assemble(model, firms, o) {
   const summaryParts = s5 ? { case: caseOf(sig), niche: !!(sig && sig.booming), fix: (sig && sig.biggest_fix) || (reds[0] || yellows[0] || {}).what || '' } : null;
   return {
     v: 2,
-    company: { name: clip(co.name, 60), one_line: clip(co.one_line, 140), stage, stage_stated: !!co.stage && !/unknown/i.test(String(co.stage)),
+    company: { name: clip(co.name, 60), one_line: clip(co.one_line, 140), stage, ...(later ? { stage_note: LATER_NOTE } : {}), stage_stated: !!co.stage && !/unknown/i.test(String(co.stage)),
       sector: SECTORS.includes(co.sector) ? co.sector : 'Other', ask_usd: Number(co.ask_usd) > 0 ? Math.round(Number(co.ask_usd)) : null,
       story: clip(co.story, 260), blurb: blurbOf(co.blurb), sectors: narrowOf(co.sectors), traction: tractionOf(co.traction),
       based_in: clip(co.based_in, 60), country: /^[A-Za-z]{2}$/.test(String(co.country || '').trim()) ? String(co.country).trim().toUpperCase() : null, slides: Number(co.slides) > 0 ? Math.round(Number(co.slides)) : null },
@@ -190,6 +211,8 @@ export function rescore(report) {
   const scores = { ...rest, read: r.scores.read, researched: true, founders: r.scores.founders == null ? null : r.scores.founders };
   const out = { ...r, scores, verdict, signals: sig,
     summary_parts: { case: caseOf(sig), niche: !!sig.booming, fix: sig.biggest_fix || ((r.reds || [])[0] || (r.yellows || [])[0] || {}).what || '' } };
+  // A later round keeps its real name where the page reads the stage (the database answers "Seed" for every round that is not pre-seed).
+  if (isLater(co.stage) && out.research && typeof out.research === 'object') out.research = { ...out.research, stage: normStage(co.stage) };
   if (r.next && r.read) out.next = nextStep(scores.deck, stageCheck(co.stage, co.traction), r.checks && r.checks.ask, scores.reds_left, barOf(scores));
   return out;
 }
@@ -240,7 +263,7 @@ export function sayTo(x, stage, sector, ready = true) {
 
 // What the reading is also asked under the five-part rules of 4 Dec 2026 (o.rules === 5). Every other report gets the prompt as it was.
 const SIGNALS_ASK = `8. Report "signals": facts an investor weighs first, each ONLY with its evidence from the deck or the founder's note, in the deck's own words. Never guess; leave out anything the deck does not show. These are checked against fixed lists afterwards.
-   - "founder": a list, one entry per thing that is true of a founder (or of hired leadership shown on the team slide), each {"kind","evidence","where"}. Only the founders and the hired leaders shown on the team slide count: never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide. Leave out their exits, schools and employers from this list (those never count as the founders' achievements). An advisor may be named elsewhere, clearly labeled as an advisor. Kinds: "exit" (built a company that was acquired or went public); "top_university" (name the university exactly as written); "top_company" (worked at a company every investor knows, for example Google; name it); "known_product" (held a senior role building a product people know; name it); "repeat_raise" (founded a company before that raised outside money); "niche" (years of deep, specific experience in this exact field).
+   - "founder": a list, one entry per thing that is true of a founder, each {"kind","evidence","where","role"}. Only the people the deck itself calls founders count (founder, co-founder, founding CEO and the like): never a hired leader (a CEO, CTO, VP or head of something who joined later and is not called a founder), and never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide. "role" is that person's title exactly as the deck writes it (for example "Co-founder & CTO"). Leave out their exits, schools and employers from this list (those never count as the founders' achievements). An advisor may be named elsewhere, clearly labeled as an advisor. Kinds: "exit" (built a company that was acquired or went public); "top_university" (name the university exactly as written); "top_company" (worked at a company every investor knows, for example Google; name it); "known_product" (held a senior role building a product people know; name it); "repeat_raise" (founded a company before that raised outside money); "niche" (years of deep, specific experience in this exact field).
    - "traction": {"level","evidence","registered_users"}. "level" is "strong" when the deck shows real demand that would impress an investor at this stage: sales, users, downloads or a waitlist always count; any other number (views, impressions, transactions, events) counts ONLY when it is the core metric of this business (transactions for a payments company, views for a media company). "super" only for demand far beyond what this stage normally shows. Otherwise "none". "registered_users" is the number of registered or signed-up users (accounts or email subscribers) when the deck states it, else null; never visitors or page views.
    - "moat": {"usp","kinds","evidence","super"}. "usp": the one sentence that says why buyers pick them over the alternatives, only if the deck actually makes that clear, else "". "kinds": only the moats the deck really shows, from: "technology" (technology, IP or patents), "network effects", "own data", "switching costs", "exclusive contracts", "brand or community", "regulation" (regulation or licences). "evidence": where the deck shows it. "super": true only for a moat that is exceptional on its own.
    - "angels": named angel investors already in this round who are known in this field, as written, else "".
@@ -252,7 +275,7 @@ Conflicting numbers (two figures in the deck that cannot both be true) are ALWAY
 `;
 // Every flag and strength names its checklist row twice: the number and the question, so a comment cannot sit on the wrong row (founder, 4 Dec).
 const Q_ASK = ` "q" is the question of that checklist row, copied exactly from the CHECKLIST below (the third column). Choose the row whose question the comment answers, then copy its number and its question; a flag or strength whose "q" is not the question of its "n" is thrown away. Never number the comments 1, 2, 3 in order.`;
-const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N"}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"parts":{"team":null,"idea":null,"competition":null,"traction":null},"biggest_fix":""},
+const SIGNALS_SHAPE = `"signals":{"founder":[{"kind":"","evidence":"","where":"Slide N","role":""}],"traction":{"level":"none|strong|super","evidence":"","registered_users":null},"moat":{"usp":"","kinds":[""],"evidence":"","super":false},"angels":"","later_stage":false,"parts":{"team":null,"idea":null,"competition":null,"traction":null},"biggest_fix":""},
 `;
 // What the model is told. The checklist rows for the other stage and the "our data" rows are left out.
 export function systemPrompt(o) {
@@ -263,14 +286,15 @@ export function systemPrompt(o) {
 You get the deck as a PDF, and sometimes a note from the founder and a LinkedIn link (you cannot open links).
 
 Work in this order:
-1. Read every slide. Work out the company, its stage (Pre-seed or Seed; if the deck does not say, judge from the ask and traction and say "unknown" only if you truly cannot tell), its sector, the ask in US dollars, and where it is based.
+1. Read every slide. Work out the company, its stage, its sector, the ask in US dollars, and where it is based.
+   The stage is the round the deck asks for: the round it names and the size of the ask. Never take it from the company's age, how long it has existed or how much it raised before. Write "Pre-seed" or "Seed"; when the deck asks for a later round, write that round's real name ("Series A", "Series B" and so on), never "Seed". If the deck names no round, judge from the size of the ask, and say "unknown" only if you truly cannot tell.
    Also write "story": the deck's story in one or two plain sentences (what they claim, for whom, why now). And write "blurb": our own one-sentence description of the company, at most 30 words, clearer than the deck says it: what it is, for whom, and how it makes money if the deck says. Plain words, no hype, no adjectives like "revolutionary", nothing the deck does not support. Pick "sectors": 1 to 5 names from the NARROW SECTORS list below, as many as truly apply, most important first (use "Other" only when none fits). Fill "traction" with what the deck shows: monthly revenue in US dollars ("mrr_usd"), paying customers, users, whether the product is live, and how many people work on it full time; use null for anything the deck does not show.
    The founder's note comes first: when it corrects how a deck could be read (the sector, the stage, the country, the ask, what the company does), follow the note.
 2. List the main factual claims and how well each is proven: "proven" (a document, a named customer, a public source shown), "shown" (a screenshot, chart or link), "claimed" (the deck says so, nothing more), "assumed" (a forecast or a guess).
 3. Go through the checklist below. Raise a flag ONLY where the deck gives real evidence that the RED or YELLOW description applies. Skip rows that the deck gives you no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped. Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
 4. List what is good: up to 10 checklist rows where the deck clearly does well, with the evidence on a slide. Be as strict as with the flags. If the deck has fewer real strengths, list fewer; never pad.
 Every report says something about the deck as a whole (founder, 3 Dec): at least one flag or one strength must carry "where": "Whole deck". Judge the deck as a whole honestly: when it is fine as a whole, give that as a strength; never invent a problem.
-5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths. Give it a "kind": the exact name from the SPECIAL list below when one fits (for example "Earlier company" for a founder who built a company before, "University", "Past employer"), otherwise "". University, Past employer and Earlier company count only for founders and hired leaders on the team slide, never for an advisor. If the exceptional thing is that a well-known advisor is involved, use kind "Advisor" and start the text with "Advisor: " (for example "Advisor: Michael Seibel, YC"). An advisor's own exit, school or job is never a founder win.
+5. Find at most one truly exceptional strength (the kind an investor repeats to a partner, for example a founder who built and sold a company in this field). If there is none, use null. Ordinary good things are not exceptional, and the exceptional one is not repeated among the strengths. Give it a "kind": the exact name from the SPECIAL list below when one fits (for example "Earlier company" for a founder who built a company before, "University", "Past employer"), otherwise "". University, Past employer and Earlier company count only for the people the deck calls founders, never for an advisor. If the exceptional thing is that a well-known advisor is involved, use kind "Advisor" and start the text with "Advisor: " (for example "Advisor: Michael Seibel, YC"). An advisor's own exit, school or job is never a founder win.
 
 For every flag write, about THIS deck, in plain words:
 - "what": what is wrong, in 12 words or fewer.
@@ -291,7 +315,7 @@ Row 217 judges only proof the deck actually shows: when there is no proof at all
 Never say the company will or will not raise money. Never tell the founder to drop the idea. Do not flatter.
 
 Answer with ONE JSON object and nothing else, in exactly this shape:
-{"company":{"name":"","one_line":"","story":"","blurb":"","stage":"Pre-seed|Seed|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
+{"company":{"name":"","one_line":"","story":"","blurb":"","stage":"Pre-seed|Seed|Series A|Series B|...|unknown","sector":"one of: ${SECTORS.join(', ')}","sectors":[""],"ask_usd":0,"based_in":"","country":"","slides":0,
   "traction":{"mrr_usd":null,"paying_customers":null,"users":null,"product_live":null,"full_time_team":null}},
 "facts":[{"claim":"","proof":"proven|shown|claimed|assumed","where":"Slide N"}],
 "flags":[{"n":0,${five ? '"q":"",' : ''}"level":"red|yellow","what":"","where":"","why":"","fix":"","fix_by":"words|proof"}],

@@ -161,7 +161,9 @@ test('the deck score to one decimal (score-one-decimal.md): a band under the cei
 
 test('advisors and backers never count toward the founder signals (founder, 6 Dec 2026)', () => {
   const p = systemPrompt({ rules: 5 });
-  assert.match(p, /Only the founders and the hired leaders shown on the team slide count: never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide/);
+  assert.match(p, /Only the people the deck itself calls founders count \(founder, co-founder, founding CEO and the like\): never a hired leader/);
+  assert.match(p, /never an advisor, board member, angel or other backer, even when the person is famous or the deck names them on another slide/);
+  assert.ok(!/hired leaders (shown )?on the team slide/.test(p));
 });
 
 
@@ -181,4 +183,37 @@ test('advisors may appear labeled, but never count as founder wins in special, l
   assert.equal(r.lead.advisor, true);
   assert.ok(r.special.every((s) => s.kind === 'Advisor' && s.founders === false && /^Advisor:/.test(s.what)));
   assert.ok(!(r.scores && r.scores.founders > 9));   // not a 10 or 12 from an advisor card
+});
+
+test('stage is the round the deck asks for: a later round keeps its real name and is marked (founder, 7 Dec 2026)', async () => {
+  const { normStage, isLater, scoreStage, LATER_NOTE, rescore } = await import('./rules.js');
+  assert.equal(normStage('Series A'), 'Series A'); assert.equal(normStage('$10M series-a'), 'Series A'); assert.equal(normStage('Series B'), 'Series B');
+  assert.equal(normStage('Growth'), 'Later stage'); assert.equal(normStage('pre-Series A'), 'Seed');
+  assert.equal(normStage('Pre-seed'), 'Pre-seed'); assert.equal(normStage('preseed'), 'Pre-seed'); assert.equal(normStage('Seed'), 'Seed');
+  assert.equal(normStage('unknown'), 'Seed'); assert.equal(normStage(''), 'Seed');   // as before
+  assert.ok(isLater('Series A') && !isLater('Seed') && !isLater('Pre-seed'));
+  assert.equal(scoreStage('Series A'), 'Seed'); assert.equal(scoreStage('Pre-seed'), 'Pre-seed');   // scored with the seed rules until the later-stage rules exist
+  const signals = { founder: [], traction: { level: 'none' }, moat: {}, parts: { team: 7, idea: 7, competition: 7, traction: 7 } };
+  const a = assemble({ company: { name: 'Front', stage: 'Series A', ask_usd: 10000000 }, flags: [], strengths: [], signals }, null, { rules: 5 });
+  assert.equal(a.company.stage, 'Series A'); assert.equal(a.company.stage_note, LATER_NOTE); assert.equal(a.scores.later_stage, true);
+  assert.deepEqual(a.scores.weights, assemble({ company: { stage: 'Seed' }, flags: [], strengths: [], signals }, null, { rules: 5 }).scores.weights);
+  const seed = assemble({ company: { name: 'X', stage: 'Seed' }, flags: [], strengths: [], signals }, null, { rules: 5 });
+  assert.equal(seed.company.stage, 'Seed'); assert.equal(seed.company.stage_note, undefined); assert.equal(seed.scores.later_stage, false);
+  // the database answers "Seed" for every round that is not pre-seed: the finished report keeps the real name
+  assert.equal(rescore({ ...a, research: { stage: 'Seed' } }).research.stage, 'Series A');
+  assert.equal(rescore({ ...seed, research: { stage: 'Seed' } }).research.stage, 'Seed');
+  assert.match(systemPrompt({ rules: 5 }), /The stage is the round the deck asks for: the round it names and the size of the ask\. Never take it from the company's age/);
+  assert.match(systemPrompt({ rules: 5 }), /write that round's real name \("Series A", "Series B" and so on\), never "Seed"/);
+});
+test('only people the deck calls founders get founder signals: a hired leader does not (founder, 7 Dec 2026)', async () => {
+  const { foundersOnly, calledFounder } = await import('./rules.js');
+  assert.ok(calledFounder('Co-founder & CTO') && calledFounder('Founder') && calledFounder('Founding CEO'));
+  assert.ok(!calledFounder('CEO') && !calledFounder('VP Engineering') && !calledFounder('Advisor'));
+  const founder = [{ kind: 'top_company', evidence: 'Ann: eight years at Google', where: 'Slide 9', role: 'Co-founder & CEO' },
+    { kind: 'exit', evidence: 'Bo sold Lunch Co to Big Co', where: 'Slide 9', role: 'CEO (joined 2025)' },
+    { kind: 'known_product', evidence: 'Cy led Gmail', where: 'Slide 9' }];   // no role: a reading from before the rule, kept
+  assert.deepEqual(foundersOnly({ founder }).founder.map((f) => f.kind), ['top_company', 'known_product']);
+  const a = assemble({ company: { stage: 'Seed' }, flags: [], strengths: [], signals: { founder, traction: { level: 'none' }, moat: {}, parts: {} } }, null, { rules: 5 });
+  assert.deepEqual(a.signals.founder.map((f) => f.kind), ['top_company', 'known_product']);
+  assert.match(systemPrompt({ rules: 5 }), /"role" is that person's title exactly as the deck writes it/);
 });

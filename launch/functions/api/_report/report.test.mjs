@@ -333,10 +333,11 @@ test('bot path, a job the bot gave up on or that has waited a long time: the pag
 test('founders and coverage (founder, 6 Dec 2026): every team-slide founder is searched, advisors and backers never, each fact needs a source', async () => {
   const { founderNote, SCORE_NOTE, founderFacts, foundersBefore, FOUNDER_FACT_KINDS } = await import('./job.js');
   assert.ok(!/up to 5 of your searches|6 rows at most|3 rows at most/.test(founderNote('') + SCORE_NOTE));
-  assert.match(founderNote(''), /every founder and hired leader named on the team slide, with no limit on searches/);
-  assert.match(founderNote(''), /Advisors, board members, angels and other backers are not searched for founder facts/);
+  assert.match(founderNote(''), /Search every person the deck calls a founder \(founder, co-founder, founding CEO and the like\), with no limit on searches/);
+  assert.match(founderNote(''), /Hired leaders \(a CEO, CTO, VP or head of something who joined later and is not called a founder\), advisors, board members, angels and other backers are not searched for founder facts/);
   assert.match(founderNote(''), /their own achievements never count as the founders'/);
-  assert.match(SCORE_NOTE, /for every founder and hired leader named on the team slide \(never an advisor, board member, angel or other backer/);
+  assert.match(SCORE_NOTE, /for every person the deck calls a founder \(never a hired leader who is not called a founder, and never an advisor, board member, angel or other backer/);
+  assert.ok(!/hired leader named on the team slide/.test(founderNote('') + SCORE_NOTE));
   assert.match(SCORE_NOTE, /"education" for each school attended/); assert.match(SCORE_NOTE, /"past_employer" for each employer/);
   assert.match(SCORE_NOTE, /or when no page gives it a source/);
   const seen = new Set(['https://news.io/ann']), check = (src, name, s) => (s.has(src) ? src : '');
@@ -350,4 +351,12 @@ test('founders and coverage (founder, 6 Dec 2026): every team-slide founder is s
   assert.equal(got.length, 30); assert.ok(FOUNDER_FACT_KINDS.includes('education') && FOUNDER_FACT_KINDS.includes('past_employer'));
   const fb = foundersBefore({ founders_before: Array.from({ length: 15 }, (_, i) => ({ founder: 'Ann Lee', company: 'Co' + i, outcome: 'Acquired', what: 'Bought.', amount: '', source: 'https://news.io/ann' })) }, seen, check);
   assert.equal(fb.length, 12);
+  // only people the deck calls founders (founder, 7 Dec 2026): a row whose role does not say founder is dropped; no role (older answers) is kept
+  const roles = [{ founder: 'Ann Lee', role: 'Co-founder & CEO', kind: 'top_company', what: 'Google', source: 'https://news.io/ann' },
+    { founder: 'Hank Ired', role: 'CEO (joined 2025)', kind: 'top_company', what: 'Stripe', source: 'https://news.io/ann' },
+    { founder: 'Old Row', kind: 'education', what: 'MIT', source: 'https://news.io/ann' }];
+  assert.deepEqual(founderFacts({ founder_facts: roles }, seen, check).facts.map((f) => f.founder), ['Ann Lee', 'Old Row']);
+  const fb2 = foundersBefore({ founders_before: [{ founder: 'Ann Lee', role: 'Founder', company: 'A', outcome: 'Acquired', what: 'Bought.', source: 'https://news.io/ann' },
+    { founder: 'Hank Ired', role: 'VP Sales', company: 'B', outcome: 'Acquired', what: 'Bought.', source: 'https://news.io/ann' }] }, seen, check);
+  assert.deepEqual(fb2.map((f) => f.company), ['A']);
 });
