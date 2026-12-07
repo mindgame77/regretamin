@@ -2,6 +2,14 @@
 
 One entry per change. Date and time are America/Los_Angeles (PT). Each entry states what changed, Alex's reason when he decided it, and why it is better for founders.
 
+## 2026-12-07
+
+**1:47 PM PT — Three rule changes went live (PR 691); the rulebook updated to match at 2:05 PM PT.**
+(1) **The 9.5 floor** is given only when strong founders and strong traction are both there, the Team part and the Traction part are each 7.5 or more, the deck has no red flags at all (a cancelled red still blocks it), and both signals are confirmed by a page the research returned. "Even if red flags remain" is removed for 9.5. The 9.0 and 8.5 floors are unchanged. Core-metric volume counts toward 9.5 only when a research page confirms the traction. Known limit: the research confirms traction through registered users only, so traction that is only paying customers or revenue cannot reach 9.5 yet. Saved reports are not rescored. (PR 687, an earlier partial version that still let reds through, was reverted by PR 688 and is not this rule.)
+(2) **Stage:** the round the deck asks for. Series A or later keeps its real name, is scored with the seed rules for now and is marked *later-stage rules to come*. It is no longer written as Seed.
+(3) **Founders:** only people the deck calls founders get founder facts and count for the founder signals and the floors. Hired leaders do not; the hired-leadership addition of 4 Dec is withdrawn. Each row carries the person's role and a role that does not say founder is dropped.
+*Alex's reason:* almost every deck was scoring 9.5, which is not fair; a stage must follow the round; founder facts belong to founders. *Why it is better:* 9.5 means strong, clean and checked; a Series A deck is no longer labelled Seed; a hired executive's CV no longer lifts the founders' score.
+
 ## 2026-12-06
 
 **10:05 PM PT — Two research rules after the first Front run.** Approved, not yet in code. (1) The stage comes from the round the deck asks for (the round it names and the size of the ask), never from the company's age; a round bigger than Seed is written as Seed. (2) A LinkedIn link is a source only when a search result in this run returned it; otherwise the fact needs another page or is left out. *Alex's reason:* a stage must follow the round, and a link the bot never saw is not a source. *Why it is better:* the stage and the firms match what the founder is raising, and every sourced line points to a page that was found. Changed files: 01_deck_reading.md, 02_research.md.
