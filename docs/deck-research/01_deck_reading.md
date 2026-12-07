@@ -14,7 +14,7 @@ Read every slide. Write:
 
 - The company name, a one-line description, and **story**: the deck's story in one or two plain sentences (what they claim, for whom, why now).
 - **blurb**: our own one-sentence description, at most 30 words, clearer than the deck, in plain words, no hype, nothing the deck does not support.
-- **stage**: Pre-seed or Seed. If the deck does not say, judge from the ask and traction and write "unknown" only if you truly cannot tell.
+- **stage**: Pre-seed or Seed. **The stage comes from the round the deck asks for** (the round it names and the size of the ask), never from the company's age or how long it has existed (approved, not yet in code, 6 Dec). A round bigger than Seed (Series A or later) is written as Seed, because those are the only two stages we have. If the deck does not name a round, judge from the ask and traction and write "unknown" only if you truly cannot tell. *Alex's reason:* a stage must follow the round, not the age. *Why it is better:* the comparison with other rounds and the firms picked match what the founder is actually raising.
 - **sector**: one name from the broad list in section A of [06_output_format.md](06_output_format.md). **sectors**: 1 to 5 names from the narrow list used in the sector call below, most important first. Use "Other" only when none fits.
 - **ask_usd**: the ask in US dollars, or null.
 - **based_in** and **country**: country is the two-letter code (US, GB, UA), taken from "based_in" or from anything in the deck or the note that shows it (an address, the team's city, a phone code). Never guess it from a founder's name.
