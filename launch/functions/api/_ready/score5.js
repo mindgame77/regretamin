@@ -101,15 +101,11 @@ export const strongTraction = (sig) => !!sig && sig.traction.level !== 'none';
 
 // The cap from the red flags that are left: 1 -> 7.5, 2 -> 6.5, 3 or 4 -> 5.5, 5 or more -> 4.5. A ceiling only, never a squeeze.
 export const capFor = (left) => (left >= 5 ? 4.5 : left >= 3 ? 5.5 : left === 2 ? 6.5 : left === 1 ? 7.5 : 10);
-// Floors: strong founders and strong traction together 9.5 (only when the reading also scored the team and the traction part 7.5 or more:
-// founder, 6 Dec, because a flag alone lifted decks with a traction part of 6 to 9.5); massive traction 9.0 (users only, registered);
-// one super-impressive signal 8.5.
-export const STACK_BAR = 7.5;
+// Floors: strong founders and strong traction together 9.5; massive traction 9.0 (users only, registered); one super-impressive signal 8.5.
 export const MASSIVE_USERS = 100000;   // "hundreds of thousands of users or more" starts at 100,000 registered users (founder, 4 Dec 12:47)
-export function floorFor(sig, parts) {
+export function floorFor(sig) {
   if (!sig) return 0;
-  const stacked = !parts || (parts.team != null && parts.team >= STACK_BAR && parts.traction != null && parts.traction >= STACK_BAR);   // no parts given: the flags alone, as before
-  if (strongFounder(sig) && strongTraction(sig) && stacked) return 9.5;
+  if (strongFounder(sig) && strongTraction(sig)) return 9.5;
   if (sig.traction.users != null && sig.traction.users >= MASSIVE_USERS) return 9;
   if (strongFounder(sig) || sig.traction.level === 'super' || sig.moat.super) return 8.5;
   return 0;
@@ -137,7 +133,7 @@ export function score5(read, nReds, stage, sig) {
   for (const k of PARTS) if (areas[k] != null) { sum += areas[k] * weights[k]; wsum += weights[k]; }
   const base = wsum ? sum / wsum : null;
   const greens = greensOf(sig), cancelled = Math.min(nReds, greens.reduce((n, g) => n + g.cancels, 0)), left = nReds - cancelled;
-  const cap = capFor(left), floor = floorFor(sig, readParts(read));
+  const cap = capFor(left), floor = floorFor(sig);
   const deck = base == null ? (floor ? floor : null) : one(Math.max(floor, Math.min(base, cap)));
   const verdict = left > 0 ? `Fix ${left} thing${left === 1 ? '' : 's'} first.` : deck == null || deck >= READY_BAR ? 'Ready to send.' : deck >= 5 ? 'Almost ready.' : 'Not ready yet.';
   return { rules: 5, deck, dp: 1, areas, weights, base: base == null ? null : one(base), cap: cap === 10 ? null : cap, floor: floor || null,
