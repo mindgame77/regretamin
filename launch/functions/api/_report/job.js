@@ -1,5 +1,6 @@
 // The one-report job (POST /api/report, onboarding step 1): the small rules, kept apart from the handler so each can be tested.
 import { CHECKLIST } from '../_ready/checklist.js';
+import { calledFounder } from '../_ready/rules.js';
 
 export const PRICE = 25;                 // credits, taken once, kind 'full' (report_charge in the database decides the amount)
 export const LIMITS = { competitors: 5, tried: 3 };   // the report's fixed sizes (build plan, "How each part of the report works")
@@ -124,7 +125,7 @@ export const SCORE_NOTE = ` Also add "founder_facts": for every person the deck 
   + ` And add "industry_booming": {"yes": true only when recent pages from your search results show that THIS exact field (not a vague wider trend) is booming right now, for example a clear jump in funding or demand this year; "what": one sentence with the figure the page gives; "source": that page}. When the evidence is thin, set "yes" to false.`;
 // Only people the deck calls founders get founder facts (founder, 7 Dec 2026). Each row carries the person's "role" as the deck writes
 // it; a row whose role does not say founder (a hired CEO, a VP, an advisor) is dropped. A row with no role (asked before this rule) is kept.
-export const calledFounder = (role) => /\bfounder|\bfounding\b/i.test(String(role || ''));
+export { calledFounder };
 export const founderRow = (f) => !!f && (f.role == null || String(f.role).trim() === '' || calledFounder(f.role));
 export function founderFacts(answer, seen, check) {
   const rows = (answer && Array.isArray(answer.founder_facts) ? answer.founder_facts : []).filter(founderRow);

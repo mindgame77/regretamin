@@ -215,7 +215,7 @@ export function buildView(id, report, numbers, phrase, firms, slugs) {
     result: { areas, summary, score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
     exceptional: exceptionalOf(r),
     founders: foundersOf(r),
-    facts: { stage: text(rs.stage || co.stage, 30) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
+    facts: { stage: text(rs.stage || co.stage, 30) || null, stage_note: text(co.stage_note, 60) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },
     raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },
     deck: deckOf(r),

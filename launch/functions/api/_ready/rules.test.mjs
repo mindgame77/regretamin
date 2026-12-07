@@ -209,6 +209,7 @@ test('only people the deck calls founders get founder signals: a hired leader do
   const { foundersOnly, calledFounder } = await import('./rules.js');
   assert.ok(calledFounder('Co-founder & CTO') && calledFounder('Founder') && calledFounder('Founding CEO'));
   assert.ok(!calledFounder('CEO') && !calledFounder('VP Engineering') && !calledFounder('Advisor'));
+  for (const r of ['Cofounder', 'cofounder & CEO', 'Co founder', 'CO-FOUNDER', 'Co-Founder, CTO', 'Cofounders']) assert.ok(calledFounder(r), r);
   const founder = [{ kind: 'top_company', evidence: 'Ann: eight years at Google', where: 'Slide 9', role: 'Co-founder & CEO' },
     { kind: 'exit', evidence: 'Bo sold Lunch Co to Big Co', where: 'Slide 9', role: 'CEO (joined 2025)' },
     { kind: 'known_product', evidence: 'Cy led Gmail', where: 'Slide 9' }];   // no role: a reading from before the rule, kept
