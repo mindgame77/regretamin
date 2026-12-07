@@ -57,8 +57,17 @@ test('floors lift the score after the cap: 9.5 founders and traction together, 9
   assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '175,000 registered creatives', registered_users: 175000 } })), 9);
   assert.equal(floorFor(sig({ founder: f })), 8.5); assert.equal(floorFor(sig({ traction: { level: 'strong', evidence: '2,000 users' } })), 0);
   assert.equal(floorFor(sig({ founder: [{ kind: 'niche', evidence: '10 years in the field' }] })), 0);   // niche experience cancels a red; it is not a floor
-  const r = score5(all(6), 9, 'Seed', sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } }));
+  const r = score5(all(8), 9, 'Seed', sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } }));
   assert.equal(r.deck, 9.5); assert.equal(r.reds_left, 6); assert.equal(r.verdict, 'Fix 6 things first.'); assert.equal(r.ready, false);   // the red flags left still block "Ready"
+});
+test('the 9.5 stacked floor needs the team part and the traction part read at 7.5 or more (6 Dec); otherwise the 8.5 founder floor holds', () => {
+  const f = [{ kind: 'top_company', evidence: 'Eight years at Google' }], s = sig({ founder: f, traction: { level: 'strong', evidence: '40,000 paying users' } });
+  assert.equal(score5(all(8), 0, 'Seed', s).floor, 9.5);
+  assert.equal(score5({ team: 7.5, idea: 7, competition: 6, traction: 7.5 }, 0, 'Seed', s).floor, 9.5);          // exactly 7.5 counts
+  assert.equal(score5({ team: 7.5, idea: 7, competition: 6, traction: 6.5 }, 0, 'Seed', s).floor, 8.5);          // traction read 6.5: no 9.5
+  assert.equal(score5({ team: 7, idea: 7, competition: 6, traction: 9 }, 0, 'Seed', s).floor, 8.5);              // team read 7: no 9.5
+  assert.equal(score5({ idea: 7, competition: 6, traction: 9 }, 0, 'Seed', s).floor, 8.5);                         // team not read: no 9.5
+  assert.equal(score5({ team: 7.5, idea: 7, competition: 6, traction: 6 }, 2, 'Seed', s).deck <= 9, true);       // Almanac-like: 2 reds, traction 6
 });
 
 test('research is part of the score: the founder lookup and the traction check add signals, each with its page', () => {
