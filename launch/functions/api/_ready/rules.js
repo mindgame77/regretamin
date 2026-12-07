@@ -100,7 +100,7 @@ export function parseModelJson(text) {
 // Only people the deck calls founders get founder signals (founder, 7 Dec 2026): not a hired CEO or other hired leader, not an
 // advisor. The reading gives each founder signal the person's "role" as the deck writes it; a signal whose role does not say founder is
 // left out. A signal with no role at all (a reading asked before this rule) is kept: the advisor check in score5.js still applies.
-export const calledFounder = (role) => /\bfounder|\bfounding\b/i.test(String(role || ''));
+export const calledFounder = (role) => /\b(?:co-?\s?)?founder|\bfounding\b/i.test(String(role || ''));   // founder, co-founder, cofounder, co founder
 export function foundersOnly(signals) {
   const s = signals && typeof signals === 'object' ? signals : null;
   if (!s || !Array.isArray(s.founder)) return signals;

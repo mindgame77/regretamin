@@ -42,8 +42,8 @@
   // ---- facts: always Stage, Country, Sectors, Ask ---------------------------------------------------------------------------
   function facts(v, W) {
     const f = v.facts, none = W.fact_empty;
-    const cell = (label, val, red) => `<div class="rn-fact"><span class="rn-lab">${esc(label)}</span><b${red ? ' class="rn-redv"' : ''}>${esc(val)}</b></div>`;
-    return `<section class="rn-facts" aria-label="Facts">${cell(W.fact_stage, f.stage || none)}${cell(W.fact_country, f.country || none)}${cell(W.fact_sectors, f.sectors.length ? f.sectors.join(', ') : none)}${cell(W.fact_ask, f.ask != null ? usd(f.ask) : W.ask_missing, f.ask == null)}</section>`;
+    const cell = (label, val, red, note) => `<div class="rn-fact"><span class="rn-lab">${esc(label)}</span><b${red ? ' class="rn-redv"' : ''}>${esc(val)}</b>${note ? `<span class="rn-note">${esc(note)}</span>` : ''}</div>`;
+    return `<section class="rn-facts" aria-label="Facts">${cell(W.fact_stage, f.stage || none, false, f.stage && f.stage_note)}${cell(W.fact_country, f.country || none)}${cell(W.fact_sectors, f.sectors.length ? f.sectors.join(', ') : none)}${cell(W.fact_ask, f.ask != null ? usd(f.ask) : W.ask_missing, f.ask == null)}</section>`;
   }
   // Schooling and past jobs under each founder's name (founder, 6 Dec 2026): a short line, each part a link to its source, same style as a competitor name + site.
   function founders(v, W) {
@@ -268,7 +268,7 @@
       out.push({ k: 'p', t: `${c.kind ? c.kind + ': ' : ''}${c.what}${c.why ? ' ' + c.why : ''}${c.where ? ' (' + c.where + ')' : ''}` });
       if (c.more) out.push({ k: 'p', t: `${w.exc_found} ${c.more.amount ? c.more.amount + ' ' : ''}${c.more.text}${/^https?:\/\//i.test(c.more.src || '') ? ' ' + c.more.src : ''}`, url: /^https?:\/\//i.test(c.more.src || '') ? c.more.src : null });
     });
-    out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });
+    out.push({ k: 'h2', t: w.fixed.raise }, { k: 'p', t: [`${w.fact_stage}: ${v.facts.stage || ''}${v.facts.stage && v.facts.stage_note ? ' (' + v.facts.stage_note + ')' : ''}`, `${w.fact_country}: ${v.facts.country || ''}`, `${w.fact_sectors}: ${v.facts.sectors.join(', ')}`, `${w.fact_ask}: ${v.facts.ask != null ? usd(v.facts.ask) : w.ask_missing}`].join(' · ') });
     (v.founders || []).forEach((f) => out.push({ k: 'p', t: `${f.name}${f.line && f.line.length ? ': ' + f.line.map((x) => x.text).join(' · ') : ''}` }));
 
     v.raise.firms.rows.forEach((f, i) => out.push({ k: 'p', t: `${i + 1}. ${f.name}${f.want ? ' — ' + f.want.text + (f.want.have ? ' / ' + f.want.have : '') : ''}` }));

@@ -356,6 +356,9 @@ test('founders and coverage (founder, 6 Dec 2026): every team-slide founder is s
     { founder: 'Hank Ired', role: 'CEO (joined 2025)', kind: 'top_company', what: 'Stripe', source: 'https://news.io/ann' },
     { founder: 'Old Row', kind: 'education', what: 'MIT', source: 'https://news.io/ann' }];
   assert.deepEqual(founderFacts({ founder_facts: roles }, seen, check).facts.map((f) => f.founder), ['Ann Lee', 'Old Row']);
+  // the deck's own spelling: "Cofounder" in one word (Almanac, 7 Dec 2026) is a founder too
+  const spell = ['Cofounder', 'Co founder', 'CO-FOUNDER & CTO'].map((role, i) => ({ founder: 'Person ' + i, role, kind: 'education', what: 'MIT', source: 'https://news.io/ann' }));
+  assert.equal(founderFacts({ founder_facts: spell }, seen, check).facts.length, 3);
   const fb2 = foundersBefore({ founders_before: [{ founder: 'Ann Lee', role: 'Founder', company: 'A', outcome: 'Acquired', what: 'Bought.', source: 'https://news.io/ann' },
     { founder: 'Hank Ired', role: 'VP Sales', company: 'B', outcome: 'Acquired', what: 'Bought.', source: 'https://news.io/ann' }] }, seen, check);
   assert.deepEqual(fb2.map((f) => f.company), ['A']);

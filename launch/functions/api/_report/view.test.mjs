@@ -98,6 +98,9 @@ test('the view holds only what the blocks show: no deck record, no draft, no sli
   assert.equal(v.result.topline, 143); assert.equal(v.result.fit, 49); assert.equal(v.result.red, 2);
   assert.equal(v.facts.ask, 2000000); assert.equal(v.facts.ask_in_deck, true);
   assert.equal(buildView(ID, REPORT({ company: { name: 'X' } }), null).facts.ask_in_deck, false);
+  // a later round is marked next to the stage; a seed deck has no note
+  assert.equal(buildView(ID, REPORT({ company: { name: 'X', stage: 'Series A', stage_note: 'later-stage rules to come' } }), null).facts.stage_note, 'later-stage rules to come');
+  assert.equal(buildView(ID, REPORT(), null).facts.stage_note, null);
   assert.equal(v.peers, undefined); assert.equal(v.raise.peers.uni, 40); assert.equal(buildView(ID, REPORT(), { peers: { known: 3 } }).raise.peers, null);   // under 5 founders known: no block
 });
 
