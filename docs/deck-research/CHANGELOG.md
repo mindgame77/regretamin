@@ -2,6 +2,17 @@
 
 One entry per change. Date and time are America/Los_Angeles (PT). Each entry states what changed, Alex's reason when he decided it, and why it is better for founders.
 
+## 2026-12-08
+
+**3:07 PM PT — The rulebook now matches the live code (docs only; no rule changed).** Alex asked for all eight files to be checked against main (5ecc28a5, including PR 691 of 7 Dec and PRs 692 to 694 of 8 Dec), for lines that are now live to move out of "approved, not yet in code", and for the README's date and commit to be updated. What changed:
+(1) **Five-part scoring is the current code** (03, 04, 06). Every report finished since 4 Dec 2:45 PM PT is scored with it (read from the live database). The old 17-area scoring and its 8.0 bar moved to the end of 03 and to a labelled section in 04, as "reports made before 4 Dec". Lines now marked live: the five parts and weights, the Team cap, red versus yellow, the formula, the super-green flags, the floors, the verdict bands (Ready at 7.0, with the next-step wording), the summary, and the "What's exceptional" badges. Added what the code does that the file did not say: Moat scores 9, 6 or 5; research is part of the score (the score is worked out again when the research is in); the 9.0 floor starts at 100,000 registered users; the Team cap's edge also counts a known product and a repeat raise; length and "Not in the deck" flags are shown as yellow.
+(2) **Research** (02): the research bot does the work, with no search, turn or time cap (coverage rule, PR 685); up to 5 competitors, only ones still operating; the booming-industry and traction checks are live (traction: registered users only); added the founder facts rows. The valuation comparison and the moat check are still not built and say so.
+(3) **Deck reading** (01): the bot reads the deck; added `q`, the signals the reading reports and the Advisor row of the special list; the checklist table now lists all 217 rows (row 212 was missing); the stage check reads a later round as Seed; "THE ASK" no longer claims a valuation line that is not in the prompt.
+(4) **Investor list** (05): Ready is 7.0 and no reds under the five-part rules (8 before); the full list comes in the same report (one 25-credit charge).
+(5) **Output format** (06): the reading's `q` and `signals`; research `founder_facts`, `traction_found`, `industry_booming`; `your_move` removed; the saved keys, read from a finished report.
+(6) **README**: date and commit (main @ 5ecc28a5); who does the work; the code file list.
+Still approved, not yet in code, and said so in the files: the valuation comparison, the moat check, the exact "name the one real edge" note, the separate "show your team in the deck" yellow, "any valuation the deck states" in THE ASK, and the later-stage rules. *Alex's reason:* the rulebook should describe what is live. *Why it is better:* a researcher or a bot following these files now gets the same rules the site applies. No rule was changed or added.
+
 ## 2026-12-07
 
 **1:47 PM PT — Three rule changes went live (PR 691); the rulebook updated to match at 2:05 PM PT.**

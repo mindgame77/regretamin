@@ -41,16 +41,16 @@ The picker keeps up to 30 narrow matches, 15 wider matches, and 3 long shots, or
 
 Every report shows at least 5 firms when that many exist after the wider match, and at most 8.
 
-- Deck score 8 or more: 1 best match, 3 strong targets, then up to 4 more ("also a fit").
-- Deck score under 8: 5 firms "to aim at once this is fixed". From score 7 the firms still come in those groups, with "What to say"; "Ready to pitch" and the pitch button stay at 8.
+- Ready: 1 best match, 3 strong targets, then up to 4 more ("also a fit"). Ready means a deck score of 7.0 or more and no red flags left (five-part scoring, live since 4 Dec 2026). For a report made before that, ready means a deck score of 8 or more.
+- Not ready: 5 firms "to aim at once this is fixed". From a score of 7 the firms still come in the groups, with "What to say". (Old scoring: "Ready to pitch" and the pitch button stay at 8.)
 
 Scores within 10% of each other may swap so that a firm already used as a top pick on the last report, or used in the top slots of more than 3% of decks in 30 days (once there are more than 100 decks in 30 days), goes after the others. Then the firm shown less often in 30 days goes first. A firm clearly ahead of the next keeps its place. A firm never suggested before gets a small boost (3 points) so it gets seen.
 
 Firms that know the field but have stopped in it ("feedback") are at most 2, and never in the best or strong slots. The "feedback" and "long shot" groups are not sent to the page. They are still stored and logged.
 
-Before research is paid for, only the first 2 firms are shown; the rest are counted as "N more firms that fit". After the charge, the full list is opened.
+The one-report job (25 credits, charged once at the end, only when the work is done) delivers the full list in the same report. The old two-step flow showed only the first 2 firms before the research was paid for and counted the rest as "N more firms that fit"; a report made that way keeps it.
 
-A deck that scores 9 or more, and shows real traction (revenue, paying customers, or at least 1,000 users) or a well-known employer or university in the special list, can also get a short "outstanding" link into the investors directory, with up to 5 of the latest fitting deals.
+A deck that is ready, scores 9 or more, and shows real traction (revenue, paying customers, or at least 1,000 users) or a well-known employer or university in the special list, can also get a short "outstanding" link into the investors directory, with up to 5 of the latest fitting deals.
 
 If the founder later tells us their country (the deck did not say), the firms are picked again for that country. Nothing else in the report changes.
 

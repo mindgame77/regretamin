@@ -6,11 +6,11 @@ This file is the wording and the limits of what is said to the founder, includin
 
 The per-flag fields (`what`, `where`, `why`, `fix`, `fix_by`) are written in the deck reading, under the rules in [01_deck_reading.md](01_deck_reading.md). If the reading leaves a field empty, the checklist row's red, yellow, or fix text is used as a fallback. Lengths are clipped: what 110 characters, where 24, why 150, fix 170.
 
-Under the approved scoring (not yet in code): a cancelled red is still shown as something to fix. A comparison grid that marks the startup best at everything is yellow, with the note "nothing is specific; name the one real edge". An unclear USP and no moat is a yellow with a suggestion, not a red, unless it is a must-have (see [03_scoring.md](03_scoring.md)).
+Under the five-part scoring (live since 4 Dec 2026): a cancelled red is still shown as something to fix. A comparison grid that marks the startup best at everything is yellow (the reading is told so); the suggested note "nothing is specific; name the one real edge" is approved, not yet in code. An unclear USP and no moat is not a red: the Moat part scores 5, and the reading is told that a missing thing is yellow (see [03_scoring.md](03_scoring.md)).
 
-## The verdict and the next step (current code)
+## The verdict and the next step (old scoring: reports made before 4 Dec 2026)
 
-The verdict line comes from the score rules in [03_scoring.md](03_scoring.md).
+This is how a report made before 4 Dec 2026 words its verdict and next step (ready bar 8). New reports use the section below. The verdict line comes from the score rules in [03_scoring.md](03_scoring.md).
 
 The next-step line is exactly one of:
 
@@ -21,9 +21,9 @@ The next-step line is exactly one of:
 
 A deck scoring under 8 is never told to "go now". The firm-advice line below uses "Fix your red flags first, then go." in that case.
 
-## The verdict and the next step (approved, not yet in code)
+## The verdict and the next step (live: five-part scoring)
 
-**Approved 9:04 AM PT, America/Los_Angeles.** The live report still uses the current-code lines above. Under the approved scoring, the verdict bands are:
+**Approved 9:04 AM PT, America/Los_Angeles; live since 4 Dec 2026.** Every new report uses these lines; reports made before 4 Dec keep the lines above. The verdict bands are:
 
 - **Ready to send:** score of **7.0 or more**, and no reds (this was 8.0 and no reds).
 - **Almost ready:** score of **5.0 to 6.9**, and no reds.
@@ -38,14 +38,14 @@ The next-step line under these rules is the same shape as today, with the ready 
 - "Polish the yellow items to reach 7. Then pitch." — no red flags, and the score is 5.0 to 6.9 (Almost ready).
 - "Next step: a VC is not your next step yet. Build the product or win first users, then come back." — investors will read the deck as Idea (see [01_deck_reading.md](01_deck_reading.md)).
 
-A deck scoring under 7 is never told to "go now". A deck below 5.0 is labeled "Not ready yet."
+A deck scoring under 7 is never told to "go now". A deck below 5.0 is labeled "Not ready yet." (In code, a deck below 5.0 with no reds gets the "fix these first" line, not the polish line.) The firms follow the same bar: with a score of 7.0 or more and no reds left, the report shows the full firm list and "Go now." in the firm advice; the firm groups (best match, strong targets) start from a score of 7; below that the firms come as one list "to aim at once this is fixed" (see [05_investor_list.md](05_investor_list.md)).
 
 Score floors in [03_scoring.md](03_scoring.md) can lift the final score after the red cap: strong founders plus strong traction together are at least 9.5 only when the Team and Traction parts are both 7.5 or more, the deck has no red flags, and both signals are confirmed by research (approved 7 Dec; in code since 7 Dec, PR 691); massive traction (hundreds of thousands of users or more at pre-seed or seed) is at least 9.0; any one super-impressive signal (founder, traction, moat, or an equally exceptional signal) is at least 8.5. The verdict and next-step lines use that floored final score. Under the 8.5 and 9.0 floors reds are still shown as fixes; a deck with any red flag never gets 9.5. These floors are part of the pre-seed and seed rules; how they apply at Series A and later is part of the later-stage rules, not yet defined.
 
 
 ## Summary
 
-**Approved 10:17 AM PT; shape updated 10:32 AM PT, America/Los_Angeles. Not yet in code.** The summary is one short paragraph that tells the founder what is obvious to an investor but not to the founder. It is not written line by line. Put the most important information in this order: the founder-and-traction case, then the raise (or the niche) when one applies, then the single biggest fix. Do not add advice about where to put things in the deck (never "put it on slide 2"). Do not add a "missing must-have" line.
+**Approved 10:17 AM PT; shape updated 10:32 AM PT, America/Los_Angeles. Live since 4 Dec 2026.** The summary is one short paragraph that tells the founder what is obvious to an investor but not to the founder. It is not written line by line. Put the most important information in this order: the founder-and-traction case, then the raise (or the niche) when one applies, then the single biggest fix. Do not add advice about where to put things in the deck (never "put it on slide 2"). Do not add a "missing must-have" line.
 
 The paragraph must fit the summary area on the result page (about three lines in the design mock). The mock text is 133 characters: "Strong team and moat, but thin on traction. Fix the 7 red flags before investors see it. Investors read five slides. Make them count." The maximum is **160 characters**, including spaces and punctuation — a little room over the mock, without running past the area. If the paragraph would go over 160 characters, the most important point wins: keep the founder-and-traction case first, then the biggest fix, and shorten or drop the raise or niche point as needed so the paragraph fits. Never go over 160.
 
@@ -68,7 +68,7 @@ Add the raise or the niche next, only when one applies. If neither applies, skip
 
 **Approved 10:32 AM PT, America/Los_Angeles.** If both would apply, use the raise, not the niche. The raise point only appears when the ask is already well off, so that is the point that should go in.
 
-The **raise** compares the deck's ask with the average round size for the same niche and stage, from Regretamin's own deals data. Never make up a number. Say whether the ask is much higher or much lower than usual, and show that average, in a short phrase. Skip it when the deck has no ask, or when there are not enough deals for a fair average. It is information only and does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
+The **raise** compares the deck's ask with the average round size for the same sector and stage, from Regretamin's own deals data. In code: the deck's sector and the stage investors will read; shown rounds in US dollars from the last 24 months, or from the last 60 months when there are fewer than 10 in the last 24; a round with a single small cheque is not counted as a round. Never make up a number. Say whether the ask is much higher or much lower than usual, and show that average, in a short phrase. Skip it when the deck has no ask, or when there are not enough deals for a fair average. It is information only and does not change the score. It is not the same as the current ask check above, or the valuation comparison in [02_research.md](02_research.md).
 
 **Approved 10:21 AM PT, America/Los_Angeles.** A fair average needs at least **8** deals in the same niche and stage. Mention the ask only when it is **twice the average or more**, or **half the average or less**. The number we show is the median of those deals, so a few very large rounds don't pull it up. Skip the raise point when either bar is not met.
 
@@ -82,7 +82,7 @@ End with one plain sentence that names the single biggest thing to fix. If there
 
 ## What's exceptional about you
 
-**Approved 10:28 AM PT, America/Los_Angeles. Not yet in code.** Super-green flags (the list in [03_scoring.md](03_scoring.md)) show in this section as badges with no number. Do not show 12/10, a cancel count, or any other number on the badge. The cancel counts in the scoring rules still work in the formula; they are just not shown on the badge.
+**Approved 10:28 AM PT, America/Los_Angeles. Live since 4 Dec 2026.** Super-green flags (the list in [03_scoring.md](03_scoring.md)) show in this section as badges with no number. Do not show 12/10, a cancel count, or any other number on the badge. The cancel counts in the scoring rules still work in the formula; they are just not shown on the badge.
 
 ## One line of advice per firm, and marks beside its name (current code)
 
@@ -141,8 +141,8 @@ At most 4 "wants" lines are shown per firm.
 
 ## Research blocks: one thing to do next (current code)
 
-Each research block ends with one thing to do next. The report shows at most 5 competitors and at most 3 companies that tried the idea before. "Your move" on a competitor is built only on the founder's own facts, never on a claim that the competitor lacks something.
+Each research block ends with one thing to do next. The report shows at most 5 competitors and at most 3 companies that tried the idea before. The page no longer shows "Your move" on a competitor (removed 6 Dec). A competitor line is linked to its source; the news column and the "Ask these founders" block are left out when empty.
 
 Tips under a firm can include what it says it wants (`v2_ready_firm_tips`) and signals (`v2_firm_signals_for`). If the founder is asking a high amount, a peers block can show what founders who raised at least that much had (university, past employer, a company built before), but only when we know the founders of five or more such rounds. The report may then mark, from what was actually found, whether this deck's founders have those things. It never guesses, and it never says "they lack it" when it is simply unknown.
 
-What the report page treats as exceptional (current code): 2 or 4 cards, at most 4; a top university counts only from a fixed list of 25 (the 25 universities in our data with the most funded startups), not from the reading's opinion. This display rule does not change the numeric score.
+What the report page treats as exceptional (current code): 1, 2 or 4 cards, never 3 and at most 4 (with three found, the first two are shown); the strongest thing, a company a founder built before, an advisor card and a top university are always shown first. A top university counts only from the one fixed list (the eight Ivy League schools plus the QS World University Rankings 2027 top 25, 29 schools, in `view_rules.js`, the same list as [03_scoring.md](03_scoring.md)), not from the reading's opinion. A company a founder built before that research found on the web is added under the card that names it, or becomes its own "Earlier company" card, with its source page. Advisors may appear, labeled "Advisor"; they are never counted as founders. These cards carry no number. This display rule does not change the numeric score.

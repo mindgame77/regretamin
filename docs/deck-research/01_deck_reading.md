@@ -2,7 +2,7 @@
 
 This step reads the deck and the founder's note, and writes a structured record. It does not compute the overall score (that is [03_scoring.md](03_scoring.md)) and it does not search the web (that is [02_research.md](02_research.md)).
 
-In API mode today this is one Claude call with the PDF (`claude-opus-5-5`, or `READY_MODEL` if it names a Claude model; 32,000 tokens), plus a separate sector call (2,000 tokens). Gemini `gemini-4-neon` is the spare if both keys are set and the first reading fails or is unreadable. A failed reading is tried once more. Credit problems are not retried.
+Today the research bot reads the deck. The site queues the job and sends the bot the reading prompt (`systemPrompt` in `rules.js`) and the sector prompt; the bot answers with the deck reading and the sector call as JSON (see "Who does the work" in [README.md](README.md)). The site makes no deck reading of its own any more. A failed or unreadable reading is tried once more. Credit problems are not retried.
 
 The user message is the founder's note and LinkedIn line (or "The founder sent the deck only."), then: "Review this deck. Answer with the JSON object only." The PDF is attached. The exact JSON shape is in [06_output_format.md](06_output_format.md), section A.
 
@@ -29,7 +29,7 @@ Proof has a shelf life: a customer, a number, an award or a press mention more t
 
 ## 3. Go through the checklist
 
-The full checklist is at the end of this file (216 numbered rows; there is no row 212). Raise a flag **only** where the deck gives real evidence that the RED or YELLOW description applies. Skip rows the deck gives no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped.
+The full checklist is at the end of this file (217 numbered rows). Raise a flag **only** where the deck gives real evidence that the RED or YELLOW description applies. Skip rows the deck gives no basis to judge, rows for the other stage, and rows where the deck is fine. Most rows will be skipped.
 
 Never raise more than 10 red and 10 yellow flags: keep the ones an investor would notice first.
 
@@ -44,9 +44,11 @@ For every flag write, about this deck, in plain words:
 - **fix**: one concrete instruction the founder can act on today.
 - **n**: the checklist number. **level**: red or yellow.
 
+- **q**: the checklist row's question, copied exactly from the checklist (the third column). Every flag and every strength names its row twice, by number and by question; a comment whose question is not the question of its number is thrown away, and the report is marked incomplete (live since 4 Dec).
+
 Every report must say something about the deck as a whole: at least one flag or one strength must carry `where: "Whole deck"`. When the deck is fine as a whole, give that as a strength; never invent a problem.
 
-How "Not in the deck", conflicting numbers, and deck length are scored is in [03_scoring.md](03_scoring.md). Record them honestly here; do not change the level to fit a score. **Approved, not yet in code:** too many slides is a yellow with a tip to shorten, never a red, even though checklist rows 1–2 below still show a red for length (that is current code). At pre-seed, a missing team slide is a yellow "show your team in the deck"; the Team score still uses research.
+How "Not in the deck", conflicting numbers, and deck length are scored is in [03_scoring.md](03_scoring.md). Record them honestly here; do not change the level to fit a score. **Live since 4 Dec:** too many slides is a yellow with a tip to shorten, never a red; checklist rows 1–2 below still print a red wording for length, which only old-scoring reports use. A flag the reading marks "Not in the deck" is also shown as yellow. At pre-seed, a missing team slide is a yellow "show your team in the deck"; the Team score still uses research. (The separate yellow wording "show your team in the deck" is approved, not yet in code: today a missing team slide is a missing thing, so a yellow.)
 
 ## 4. List what is good, and what is exceptional
 
@@ -58,9 +60,23 @@ Look for what is special in this field: at most three things from the Special li
 
 For every special thing write **kind** (the exact name from the list), **what** (14 words or fewer), **where** and **why** (one sentence on why it is rare in this field). For every strength write **what** (12 words or fewer), **where** and **why**.
 
+### Signals the reading reports (live since 4 Dec 2026)
+
+The five-part scoring in [03_scoring.md](03_scoring.md) needs facts an investor weighs first. The reading reports them as `signals`, each only with evidence from the deck or the founder's note in the deck's own words; they are checked against fixed lists afterwards. Never guess; leave out anything the deck does not show.
+
+- **founder**: one entry for each thing that is true of a founder: kind (`exit`, `top_university`, `top_company`, `known_product`, `repeat_raise`, `niche`), evidence, where, and the person's **role** exactly as the deck writes it. Only people the deck calls founders count; never a hired leader, never an advisor, board member, angel or other backer. A signal whose role does not say founder, or whose evidence mentions an advisor, is dropped. A top university counts only if it is on the list in [03_scoring.md](03_scoring.md).
+- **traction**: `level` (`none`, `strong` or `super`), evidence, and `registered_users` when the deck states it.
+- **moat**: `usp`, `kinds`, `evidence`, `super` (see section 5).
+- **angels**: named angel investors already in this round who are known in this field.
+- **later_stage**: true for a Series A or later raise, or a deck that is not a raise (an investor update, a media kit).
+- **parts**: the four part scores the reading gives, `team`, `idea`, `competition`, `traction`, each 1 to 10 as a whole.
+- **biggest_fix**: the single biggest thing to fix, one plain sentence of at most 60 characters.
+
+The research can add to these, never remove (see [02_research.md](02_research.md)).
+
 ## 5. Competitive advantage: what to look for in the deck
 
-**Approved, not yet in code.** This is evidence only. How it is scored is in [03_scoring.md](03_scoring.md).
+**Live since 4 Dec 2026** (reported in `signals.moat`: `usp`, `kinds`, `evidence`, `super`). This is evidence only. How it is scored is in [03_scoring.md](03_scoring.md).
 
 From the deck (and the note), record two things. Do not invent either.
 
@@ -80,10 +96,10 @@ Write **record**: a complete written record, so later steps can work without see
 - TEAM (each person and their background as written)
 - MARKET (as the deck describes it, with its numbers)
 - COMPETITORS (each one named and what the deck says about it)
-- THE ASK (amount, terms, use of funds, and any valuation the deck states)
+- THE ASK (amount, terms, use of funds)
 - UNUSUAL (anything else that stands out)
 
-Describe charts and pictures in words. Write only what the deck shows; do not judge, shorten, or leave anything out to save space.
+Describe charts and pictures in words. Write only what the deck shows; do not judge, shorten, or leave anything out to save space. (Adding "and any valuation the deck states" to THE ASK is approved, not yet in code: the valuation comparison in [02_research.md](02_research.md), section 7, is not built.)
 
 ## 7. The sector call
 
@@ -101,11 +117,11 @@ Fixed rules compare the claimed stage with the traction written above. Unknown f
 - The deck claims Seed, but shows no revenue, no paying customers, and no users: investors will read it as **Pre-seed**.
 - The deck claims Pre-seed, but monthly revenue is at least $40,000 or paying customers are at least 50: investors will read it as **Seed**.
 
-Otherwise the claimed stage stands. The investor list is picked for the stage investors will read, not necessarily the stage the deck prints.
+Otherwise the claimed stage stands. The investor list is picked for the stage investors will read, not necessarily the stage the deck prints. For these three checks a round later than Seed is read as Seed; the report still shows the round's real name (see section 1).
 
 ## Special list
 
-What can make a startup special in its field. These only ever add: a deck with none of them loses nothing. Proof must match "What counts". Copied from the "Secret sauce" tab of "Regretamin: what investors check" on 26 Nov 2026.
+What can make a startup special in its field. These only ever add: a deck with none of them loses nothing. Proof must match "What counts". Copied from the "Secret sauce" tab of "Regretamin: what investors check" on 26 Nov 2026. The Advisor row was added on 6 Dec 2026 (PR 685): an advisor may appear on the report, labeled as an advisor, and never counts as a founder.
 
 | Name | Question | What counts | What does not count | About the founders? |
 |---|---|---|---|---|
@@ -133,6 +149,7 @@ What can make a startup special in its field. These only ever add: a deck with n
 | University | Did a founder study or do research somewhere that keeps producing funded founders in this field? | A degree or research at a university known for this field, named on the team slide | A short course, an online certificate, or a famous name with an unrelated degree | yes |
 | Past employer | Did a founder work somewhere that taught exactly this? | Years in a senior or technical role at a company known in this field | An internship, or a famous logo with an unrelated job | yes |
 | Earlier company | Has a founder built a company before, and what happened to it? | A named company with its outcome: sold, raised money, or still running with customers | A project that never had users | yes |
+| Advisor | Is a well-known advisor involved? | A named advisor, clearly labeled as an advisor (for example "Advisor: Michael Seibel, YC") | An advisor's own exit, school or job treated as a founder's achievement | no |
 
 ## Checklist
 
@@ -351,6 +368,7 @@ Copied from the sheet "Regretamin: what investors check (pre-seed and seed)" (ro
 | 209 | Investor fit | Is the firm investing right now? | Both | No new deals in a year | Slow | Start with firms that have fresh money. |
 | 210 | Investor fit | Does it lead rounds? | Both | You need a lead and it never leads | Sometimes | Find the lead first, then the followers. |
 | 211 | Investor fit | Has it backed a competitor? | Both | Yes, a direct one | Something nearby | Do not send your deck to a firm that holds your rival. |
+| 212 | Investor fit | Do top firms follow this firm's deals? | Both |  |  | Worth approaching first. |
 | 213 | Investor fit | Do you have a way in? | Both | Cold email only | A weak tie | We show which founders the firm backed. |
 | 214 | Investor fit | Who should you approach first? | Both | Random order | Biggest names first | We put the list in order. |
 | 215 | The round | Is your ask in line with what startups like yours raised? | Both | Far above the usual range for your stage, sector and country, with nothing extra to show | At the top of the range | Lower the ask, or show the proof that earns the top of the range. |

@@ -6,11 +6,11 @@ You are careful and literal: you report only what a page from your search result
 
 The question you are given names the company, what it does, the stage, the field, the competitors the deck named, the full slide-by-slide record, and any note from the founder.
 
-In API mode today this is Claude with the web search tool (`claude-opus-5-5` or `READY_MODEL`), up to 25 searches, up to 10 turns if a search is paused, 16,000 tokens. The search and time limits are being removed; see "Coverage instead of limits" below. The JSON shape is in [06_output_format.md](06_output_format.md), section C.
+Today this is done by the research bot (the bot searches the web and opens pages; see "Who does the work" in [README.md](README.md)). There is no cap on searches, turns or time; a coverage rule replaces them (see "Coverage instead of limits" below). The site sends the bot the research prompt in `research.js`; the bot returns the research answer and the list of pages it really opened. The JSON shape is in [06_output_format.md](06_output_format.md), section C. The site no longer runs its own research (the model-with-search path is closed).
 
 ## Coverage instead of limits
 
-**Approved, not yet in code (6 Dec).** There is no cap on web searches, turns or time. There is also no fixed minimum number of searches. What replaces the limits is a coverage rule: the research is not finished until it has searched for:
+**Approved 6 Dec; in code since 6 Dec (PR 685).** There is no cap on web searches, turns or time. There is also no fixed minimum number of searches. What replaces the limits is a coverage rule: the research is not finished until it has searched for:
 
 - every competitor it keeps (its funding, its strengths, its news);
 - every person the deck calls a founder (education, past employers, companies built); never a hired leader who is not called a founder;
@@ -20,17 +20,17 @@ A search that finds nothing is a finished search; the row stays empty. Never pad
 
 ## Limits (current code)
 
-- At most 25 web searches in one research (to be removed, see above).
-- At most 10 competitors kept, and only real ones. Never pad. Fewer is a correct answer. All of them can later exclude firms that hold a same-market competitor.
-- The page lists the strongest 5 to 7 of those competitors, never padded.
+- No limit on web searches, turns or time (see above).
+- Competitors: the bot is asked for 5 at most, only real ones that still operate. Fewer or zero is a correct answer only after a full search; never pad. The code keeps up to 10 rows that survive the source check, the page lists the strongest 5 (by how directly they compete) and the saved report holds 5. Every competitor found, with those the deck names, can later exclude firms that hold a same-market competitor (up to 20 names are sent to the firm check).
+- Who tried this before: the bot is asked for up to 4; the saved report holds at most 3, each with one of the three outcomes and a source.
 - At most 20 competitors named by the deck are passed into this step.
 - News older than ten years is not shown. The year is read from the line itself; a line that names no year is kept.
 
 ## 1. Competitors
 
-The top competitors, 10 at most and only real ones: the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
+The top competitors, 5 at most and only real ones: the companies a buyer would compare this startup with (same buyer, same problem). Prefer funded startups. Include a large incumbent only when it is what buyers use today. Check the competitors the deck names and include the real ones.
 
-**Only companies that still operate (approved, not yet in code, 6 Dec).** A company that has shut down is not a competitor. If a source says it shut down, it goes to "who tried this idea before" (section 2) with that source, and not here. A company that was bought and still operates under its own name or as a product (for example HomeAway, bought by Expedia) stays a competitor. When you cannot tell whether a company still operates, check its own site or a recent page before keeping it. *Alex's reason:* competitors are the companies investors will bring up today. *Why it is better:* a dead company is a lesson, not a rival, and it belongs where the founder learns from it.
+**Only companies that still operate (approved 6 Dec; in code since 6 Dec, PR 685).** A company that has shut down is not a competitor. If a source says it shut down, it goes to "who tried this idea before" (section 2) with that source, and not here. A company that was bought and still operates under its own name or as a product (for example HomeAway, bought by Expedia) stays a competitor. When you cannot tell whether a company still operates, check its own site or a recent page before keeping it. *Alex's reason:* competitors are the companies investors will bring up today. *Why it is better:* a dead company is a lesson, not a rival, and it belongs where the founder learns from it.
 
 For each, write:
 
@@ -46,17 +46,19 @@ For each, write:
 
 ## 2. Who tried this idea before
 
-Up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so. The report later shows at most 3. Every company that shut down and was found as a possible competitor in section 1 is moved here, with its source (approved, not yet in code, 6 Dec). When nothing is found the list is empty and the page says so and draws no "Ask these founders" block.
+Up to 4 companies that tried substantially the same idea earlier and then shut down, were sold, or moved away from it. Only when a source says so. The report later shows at most 3. Every company that shut down and was found as a possible competitor in section 1 is moved here, with its source (approved 6 Dec; in code since 6 Dec, PR 685). When nothing is found the list is empty and the page says so and draws no "Ask these founders" block.
 
 For each: **name**; **years** (for example "2016 to 2020"); **outcome**, exactly one of: Shut down, Acquired, Changed direction (leave the company out when none of the three is what the source says); **what_happened** (one sentence, only what the source reports, no judgement; when it was acquired, say by whom); **founders** (names as the source gives them, 3 at most); **backers** (up to 5 of its investors, only the ones a page from your search results names; never guess); **source**.
 
 ## 3. What the founders built before
 
-Search every person the deck calls a founder: founder, co-founder, founding CEO and the like (approved 7 Dec; in code since 7 Dec, PR 691). Hired leaders (a CEO, CTO, VP or head of something who joined later and is not called a founder) are not searched for founder facts and get none. Every row carries the person's **role**, exactly as the deck writes it (for example "Co-founder & CEO"); a row whose role does not say founder is dropped. For each founder find three things: **education** (the schools), **past employers**, and **companies built before** with what became of each. Each fact needs a **source**; a fact without one is left out. The record's team slide names the people. If the founder gave a LinkedIn address, it cannot be opened; it only tells you who the person is. **A LinkedIn link counts as a source only when a search result in this run returned it** (approved, not yet in code, 6 Dec). A LinkedIn address from the founder's note, from memory, or one you only guessed from a name is not a source: find another page, or leave the fact out. *Alex's reason:* a link the bot never saw is not a source. *Why it is better:* every line on the report can be traced to a page that was actually found. Advisors, backers and hired leaders are not searched here; see [03_scoring.md](03_scoring.md) for why.
+Search every person the deck calls a founder: founder, co-founder, founding CEO and the like (approved 7 Dec; in code since 7 Dec, PR 691). Hired leaders (a CEO, CTO, VP or head of something who joined later and is not called a founder) are not searched for founder facts and get none. Every row carries the person's **role**, exactly as the deck writes it (for example "Co-founder & CEO"); a row whose role does not say founder is dropped. For each founder find three things: **education** (the schools), **past employers**, and **companies built before** with what became of each. Each fact needs a **source**; a fact without one is left out. The record's team slide names the people. If the founder gave a LinkedIn address, it cannot be opened; it only tells you who the person is. **A LinkedIn link counts as a source only when a search result in this run returned it** (approved 6 Dec; in code: a source is accepted only when it is a page the research really returned, see section 4). A LinkedIn address from the founder's note, from memory, or one you only guessed from a name is not a source: find another page, or leave the fact out. *Alex's reason:* a link the bot never saw is not a source. *Why it is better:* every line on the report can be traced to a page that was actually found. Advisors, backers and hired leaders are not searched here; see [03_scoring.md](03_scoring.md) for why.
 
 Add a row for each company built before, and only what a page from your search results reports: **founder**; **company**; **outcome**, exactly one of: Acquired, Went public, Raised money, Still running, Shut down; **what** (one sentence, 22 words or fewer, only what the page reports: who bought it and in which year, or what it raised; include the price or the amount only when the page states it); **amount** (exactly as the page states it, for example "$100M"; empty when the page states none; never estimate, never use a figure from the deck); **source**.
 
 Leave a row out when you are not sure the page is about the same person. Empty when you found nothing.
+
+**The founder facts (live since 4 Dec; founders-only since 7 Dec).** The research also returns `founder_facts`: one row for each thing a page reports about a person the deck calls a founder, each with the **founder**, the **role** as the deck writes it, a **kind**, **what** and a **source**. The kinds are: `education` (each school attended) and `past_employer` (each employer), shown as a short line under the founder's name (for example "Harvard · ex-Google") and not scored; and `top_university` (the university named exactly, in addition to its education row), `top_company`, `known_product` and `niche`, which are checked against the fixed lists in [03_scoring.md](03_scoring.md) and feed the super-green flags and the floors. Up to 30 facts are kept; a row without a source the search returned, or whose role does not say founder, is dropped. A company built before that was acquired or went public counts as an exit; one that raised money counts as a repeat raise.
 
 ## 4. Every row needs a real source
 
@@ -66,7 +68,7 @@ This check is applied to competitors, who tried before, founder history, news, s
 
 ## 5. Whether this industry is booming right now
 
-**Approved, not yet in code.** This is evidence only. What it does to the score is in [03_scoring.md](03_scoring.md).
+**Live since 4 Dec 2026** (the research is asked for `industry_booming`: `yes`, a sentence with the figure, and a source page; granted only with a source the research returned). This is evidence only. What it does to the score is in [03_scoring.md](03_scoring.md).
 
 Look up whether this startup's field — not "technology" or "AI" in general — is raising money or growing unusually fast right now. You need recent, sourced evidence, for example several sizable rounds in this field in the last 12 months, or widely reported demand from named outlets the search actually returned.
 
@@ -74,7 +76,7 @@ A vague climate ("AI is hot", "everyone is talking about climate") is not enough
 
 ## 6. Whether traction is strong right now
 
-**Approved, not yet in code.** This is evidence only. What it does to the score is in [03_scoring.md](03_scoring.md) (it cancels 2 reds).
+**Live since 4 Dec 2026, in two places.** The deck reading judges the traction level (strong or super, with its evidence) using this guide; the research is asked for one check only, `traction_found`: the number of registered or signed-up users a page reports (never visitors or page views), with the page. Paying customers, revenue and other core metrics have no research check yet. This is evidence only. What it does to the score is in [03_scoring.md](03_scoring.md) (it cancels 2 reds).
 
 Judge this case by case. Do not apply a fixed threshold. Traction looks very different across niches; in future, scoring will differ per niche too.
 
@@ -91,7 +93,7 @@ Do not stretch a thin number to grant the flag. Write a short factual line and t
 
 ## 7. Valuation and raise compared with similar startups
 
-**Approved, not yet in code.** This is information for the founder. It is not part of the score (see [03_scoring.md](03_scoring.md)).
+**Approved, not yet in code (not built).** The live report does not run this comparison. This is information for the founder. It is not part of the score (see [03_scoring.md](03_scoring.md)).
 
 Compare what this startup is asking — the valuation if the deck or the note states one, otherwise the raise amount — with what similar startups actually raised.
 
@@ -113,6 +115,6 @@ The live report already has a separate **ask check** against the usual round siz
 
 ## 8. Checking a moat the deck claims
 
-**Approved, not yet in code.** How the moat is scored is in [03_scoring.md](03_scoring.md).
+**Approved, not yet in code (not built).** The live research does not check a moat; the Moat part is scored from what the deck shows (see [03_scoring.md](03_scoring.md)). How the moat is scored is in [03_scoring.md](03_scoring.md).
 
 If the deck claims a moat that can be checked in public (a patent or application, an exclusive contract or licence, a regulatory approval), use some of your searches to see whether a source page supports it. If you find a page, attach it. If you find nothing, do not invent support, and do not call the claim false unless a source clearly contradicts it. A moat that cannot be checked from outside (own data, switching costs, community) stays as the deck stated it, tagged as claimed rather than proven.
