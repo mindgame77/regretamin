@@ -37,8 +37,10 @@ test('one linked pill per account with logo, aria-label and title; count only', 
 test('no data, unknown platform or bad url: nothing drawn', () => {
   assert.equal(socialPills({ firm: {} }), '');
   assert.equal(socialPills({ firm: { social: [] } }), '');
+  // an unknown platform and a bad url draw nothing. A real account with no count is no longer hidden: it shows by its platform name
+  // (Alex, 2 Dec 2026; tests/social_pill_no_count.test.mjs).
   assert.equal(socialPills({ firm: { social: [{ platform: 'myspace', url: 'https://myspace.com/a', followers: 5 },
-    { platform: 'x', url: 'javascript:alert(1)', followers: 5 }, { platform: 'x', url: 'https://x.com/a', followers: null }] } }), '');
+    { platform: 'x', url: 'javascript:alert(1)', followers: 5 }] } }), '');
 });
 
 test('substack pill: orange logo, name from copy.json, rounded count', () => {
