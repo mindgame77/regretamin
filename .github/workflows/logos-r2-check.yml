@@ -34,7 +34,7 @@ jobs:
           if [ "$have" = true ]; then echo "bucket exists"; else
             api -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" -d "{\"name\":\"$BUCKET\"}" | jq -c '{success, name: .result.name, errors: [.errors[]?|{code,message}]}'
           fi
-      - name: Copy the logos (S3 keys derived from the token: id and sha256 of its value)
+      - name: 'Copy the logos (S3 keys come from the token id and the sha256 of its value)'
         run: |
           set -eu
           id=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r .result.id)
