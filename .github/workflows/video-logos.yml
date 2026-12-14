@@ -25,14 +25,14 @@ jobs:
       - name: Fetch icons
         run: |
           mkdir -p tools/video-logos/out
-          : > tools/video-logos/out/report.tsv
+          : > tools/video-logos/out/report2.tsv
           while IFS=$'\t' read -r id dom; do
             [ -n "$id" ] || continue
             f="tools/video-logos/out/s-$id.png"
             code=$(curl -s -L --max-time 20 -o "$f" -w '%{http_code} %{content_type}' "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://$dom&size=256")
             dims=$(file -b "$f" 2>/dev/null | grep -oE '[0-9]+ x [0-9]+' | head -1)
-            case "$code" in 200\ image/png*) ;; *) rm -f "$f"; dims="none";; esac
-            printf '%s\t%s\t%s\t%s\n' "$id" "$dom" "$code" "${dims:-?}" >> tools/video-logos/out/report.tsv
+            case "$code" in 200\ image/png*) ;; 200\ image/jpeg*) mv "$f" "${f%.png}.jpg" ;; *) rm -f "$f"; dims="none";; esac
+            printf '%s\t%s\t%s\t%s\n' "$id" "$dom" "$code" "${dims:-?}" >> tools/video-logos/out/report2.tsv
           done < tools/video-logos/domains.tsv
           echo "fetched: $(ls tools/video-logos/out/*.png 2>/dev/null | wc -l) of $(grep -c . tools/video-logos/domains.tsv)"
       - name: Commit the icons to this branch
