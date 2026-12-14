@@ -60,7 +60,8 @@ def nav_links(site, root, group, active=''):
 def footer_links(site, root):
     return nav_links(site, root, 'footer')
 
-SHARE_IMAGE = 'assets/share/home.jpg'
+SHARE_IMAGE = 'assets/share/home.png'
+HOME_SHARE_IMAGE = 'assets/share/home.jpg'  # home page only: the old picture showed as a blown-up icon in WhatsApp
 
 
 def page_head(spec, site, base):
@@ -84,6 +85,6 @@ def page_head(spec, site, base):
             + f'<meta property="og:description" content="{E(m["description"], quote=True)}">'
             + f'<meta property="og:url" content="{E(url, quote=True)}">'
             # A picture of the map for links shared on social sites (ordinary pages only; firm pages keep their own head).
-            + f'<meta property="og:image" content="{E(base + SHARE_IMAGE, quote=True)}"><meta property="og:image:width" content="1200">'
+            + f'<meta property="og:image" content="{E(base + (HOME_SHARE_IMAGE if not spec.slug else SHARE_IMAGE), quote=True)}"><meta property="og:image:width" content="1200">'
             + '<meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">'
             + redirect)
