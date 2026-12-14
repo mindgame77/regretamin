@@ -480,7 +480,8 @@ def main():
         if not MAP_LAND.get(level) and ('stroke-linecap="square"' not in solid or 'filter="url(#s)"' not in solid): raise SystemExit('launch build: ' + level + '.svg is not the dotted map this step expects')
         open(os.path.join(OUT, 'assets', 'map', level + '-land.svg'), 'w').write(solid)
     shutil.copytree(os.path.join(HERE, 'assets', 'fonts'), os.path.join(OUT, 'assets', 'fonts'))  # Geist files the firm share card is drawn with (edge/card/share.mjs)
-    shutil.copytree(os.path.join(HERE, 'assets', 'share'), os.path.join(OUT, 'assets', 'share'))  # the picture for shared links (og:image)
+    shutil.copytree(os.path.join(HERE, 'assets', 'share'), os.path.join(OUT, 'assets', 'share'))
+    shutil.copytree(os.path.join(HERE, 'assets', 'social'), os.path.join(OUT, 'assets', 'social'))  # contact page: founder photo and social icons  # the picture for shared links (og:image)
     # Email templates load this from https://regretamin.com/assets/logo/lockup-light@2x.png
     logo_dir = os.path.join(OUT, 'assets', 'logo')
     os.makedirs(logo_dir, exist_ok=True)
