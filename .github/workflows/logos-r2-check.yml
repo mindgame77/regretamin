@@ -46,6 +46,14 @@ jobs:
           api -X PATCH "$P" -d '{"deployment_configs":{"production":{"r2_buckets":{"LOGOS":{"name":"regretamin-logos"}}},"preview":{"r2_buckets":{"LOGOS":{"name":"regretamin-logos"}}}}}' | jq -c '{patched: .success, errors: [.errors[]?|{code,message}]}'
           after=$(keys); echo "after:  $after"
           [ "$(echo "$before" | jq -c '[.prod,.prev]')" = "$(echo "$after" | jq -c '[.prod,.prev]')" ] || { echo "VARIABLE NAMES CHANGED"; exit 1; }
+      - name: 'Check the preview of PR 700 serves logos from the bucket (read only)'
+        run: |
+          B=https://pr-700.regretamin.pages.dev/assets/logos
+          for f in f-sequoia.png f-a16z.png u-stanford.png c-adobe.png f-no-such-firm.png firms.json companies.json startups.json; do
+            printf '%-22s ' "$f"; curl -s -o /tmp/x -w '%{http_code} %{content_type} %{size_download} bytes\n' "$B/$f?v=r2"
+          done
+          s=$(curl -s "$B/startups.json" | jq -r 'to_entries[0].value'); printf 's-%s.png  ' "$s"; curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "$B/s-$s.png"
+          echo "firms in list: $(curl -s "$B/firms.json" | jq length)"
       - uses: actions/checkout@v4
         with:
           sparse-checkout: launch/assets/logos
