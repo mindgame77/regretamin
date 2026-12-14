@@ -60,7 +60,7 @@ def nav_links(site, root, group, active=''):
 def footer_links(site, root):
     return nav_links(site, root, 'footer')
 
-SHARE_IMAGE = 'assets/share/home.png'
+SHARE_IMAGE = 'assets/share/home.jpg'
 
 
 def page_head(spec, site, base):
