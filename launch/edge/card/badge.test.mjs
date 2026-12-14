@@ -8,7 +8,7 @@ import { BADGES, LOOKS, badgeOf, slugOk, initials, badgeSvg, drawBadge, badgeRes
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const wasm = { resvg: fs.readFileSync(here('./resvg.wasm')) };
 const PNG = [0x89, 0x50, 0x4e, 0x47];
-const logoBytes = fs.readFileSync(here('../../assets/logos/f-sequoia.png'));
+const logoBytes = fs.readFileSync(here('./fixtures/f-sequoia.png'));
 
 test('a badge address names a signal and a look, nothing else', () => {
   assert.deepEqual(badgeOf('top-round-dark.png'), { signal: 'top', look: 'round-dark' });
@@ -50,4 +50,14 @@ test('a badge is only given for a signal the firm has today', async () => {
   assert.equal((await ask('lead-pill.png', { name: 'Sequoia Capital', signals: ['up', 'top'] })).status, 404);
   assert.equal((await ask('top-pill.png', null)).status, 404);
   assert.equal((await ask('top-huge.png', { name: 'Sequoia Capital', signals: ['top'] })).status, 404);
+});
+
+test('the badge takes the firm logo from the R2 bucket when it is bound (14 Dec)', async () => {
+  const env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', LOGOS: { get: async (k) => (k === 'f-sequoia.png' ? { arrayBuffer: async () => logoBytes.buffer.slice(logoBytes.byteOffset, logoBytes.byteOffset + logoBytes.length) } : null) } };
+  const assets = { fetch: async () => { throw new Error('static files are not asked when the bucket is bound'); } };
+  const db = async () => new Response(JSON.stringify({ name: 'Sequoia Capital', signals: ['top'] }), { headers: { 'content-type': 'application/json' } });
+  const r = await badgeResponse({ request: new Request('https://regretamin.com/badge/sequoia/top-pill.png'), env, assets, slug: 'sequoia', file: 'top-pill.png', wasm, fetchImpl: db, now: new Date('2026-11-25T00:00:00Z') });
+  assert.equal(r.status, 200); assert.deepEqual([...new Uint8Array(await r.arrayBuffer()).slice(0, 4)], PNG);
+  const none = await badgeResponse({ request: new Request('https://regretamin.com/badge/acme/top-pill.png'), env, assets, slug: 'acme', file: 'top-pill.png', wasm, fetchImpl: async () => new Response(JSON.stringify({ name: 'Acme', signals: ['top'] })), now: new Date('2026-11-25T00:00:00Z') });
+  assert.equal(none.status, 200, 'no logo: initials, still a badge');
 });

@@ -265,16 +265,14 @@ def test_latest_updates_list_a_round_once_and_us_cities_sit_in_their_region():
 def test_top_firms_have_a_logo_on_their_page_and_in_the_investors_list():
     """Founder, 25 Nov: logos for the 100 top firms. Firm page: left of the name. Investors list: in front of the name,
     and a grey square with initials for a firm without a logo ("good"). The build lists the firms that have a file."""
-    logos = sorted(p.name[2:-4] for p in (ROOT / 'launch/assets/logos').glob('f-*.png'))
-    assert len(logos) >= 290 and 'generalcatalyst' in logos and 'sequoia' in logos and 'y-combinator' in logos  # 90 top firms + 210 of the next 250 (25 Nov)
+    # since 14 Dec the logos are in the R2 bucket: /assets/logos/firms.json is the f-*.png names there (functions/_logos/serve.js)
     build = (ROOT / 'launch/build.py').read_text(); F = (ROOT / 'launch/js/firms.js').read_text(); C = (ROOT / 'launch/js/company.js').read_text(); css = (ROOT / 'launch/style.css').read_text()
-    assert "'flv': hashlib.sha1(" in build and "'f-*.png'" in build and "'firms.json'" in build and "'flogos'" not in build  # the list is its own file, not in every page
+    serve = (ROOT / 'launch/functions/_logos/serve.js').read_text()
+    assert "'flv': FLV" in build and "'f-*.png'" not in build and "'flogos'" not in build and "'firms.json': 'f-'" in serve  # the list is its own file, not in every page
+    assert not (ROOT / 'launch/assets/logos').exists()
     assert """'<span class="fnm">' + logoOf(f) + '<b>'""" in F and 'class="flg flg-i"' in F and "FLOGOS.has(f.slug)" in F
     assert "function paintLogo(main)" in C and "im.onload = () =>" in C and "row.insertBefore(im, row.firstChild)" in C and "assets/logos/firms.json" in F
     assert 'main.prof .ph .ph1 .plg{width:52px;height:52px;' in css and '.firms-pg .frow .flg{width:28px;height:28px;' in css
-    # generic or blurry icons were left out on purpose (a default WordPress icon, 16 and 32 px icons)
-    for s in ('uniiq', 'benchmark', 'accel'):
-        assert s not in logos
 
 
 def test_share_link_button_copies_a_link_to_the_map_as_it_is_set_up():

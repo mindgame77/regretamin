@@ -262,13 +262,7 @@ def test_each_chart_has_a_one_line_explanation_that_fits_and_its_own_circle_colo
 def test_biggest_rounds_tiles_show_a_startup_logo_when_there_is_one():
     # 27 Nov: logos for the startups with the biggest rounds (assets/logos/startups.json = lower-case startup name -> startup id, pictures s-<id>.png).
     # Matched by name only for names that belong to ONE startup on record; a name shared with another startup needs the id in the answer (needs the founder's yes for the database function).
-    import json, os
-    root = os.path.join(os.path.dirname(__file__), '..', 'launch', 'assets', 'logos')
-    m = json.load(open(os.path.join(root, 'startups.json')))
-    assert len(m) >= 150
-    for name, sid in m.items():
-        assert name == name.strip().lower() and sid.isdigit()
-        assert os.path.getsize(os.path.join(root, 's-' + sid + '.png')) > 200, name
+    # the map file and the pictures live in the R2 bucket since 14 Dec; /assets/logos/startups.json is served from it unchanged
     assert "startups: true" in JS and "assets/logos/startups.json" in JS and "assets/logos/s-" in JS
 
 

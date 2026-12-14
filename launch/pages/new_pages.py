@@ -116,11 +116,7 @@ def build(c):
             raise SystemExit(f'example report: {want} slides in report.json but {len(have)} pictures in assets/example/slides')
     if os.path.isdir(os.path.join(HERE, 'assets', 'example')):   # the example report's data (the home page's "Show me a report")
         shutil.copytree(os.path.join(HERE, 'assets', 'example'), os.path.join(out, 'assets', 'example'), dirs_exist_ok=True)
-    # which company logos we hold (assets/logos/c-<slug>.png): the report shows a competitor's logo only from our own files
-    lg = os.path.join(HERE, 'assets', 'logos')
-    if os.path.isdir(lg):
-        os.makedirs(os.path.join(out, 'assets', 'logos'), exist_ok=True)
-        open(os.path.join(out, 'assets', 'logos', 'companies.json'), 'w').write(json.dumps(sorted(f[2:-4] for f in os.listdir(lg) if f.startswith('c-') and f.endswith('.png')), separators=(',', ':')))
+    # companies.json (which company logos we hold) is served from the logo bucket since 14 Dec (functions/assets/logos/)
     d = os.path.join(out, 'home-new')
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(home_new_redirect())
