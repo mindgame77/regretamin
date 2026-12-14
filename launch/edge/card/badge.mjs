@@ -123,8 +123,13 @@ export async function badgeResponse({ request, env, assets, slug, file, wasm, fe
     // only a signal the firm has today
     if (!row || !row.name || !Array.isArray(row.signals) || !row.signals.includes(want.signal)) return no();
     let logo = null;
-    const lr = await assets.fetch(new URL(`/assets/logos/f-${slug}.png`, url.origin));
-    if (lr.ok && /image\/png/.test(lr.headers.get('content-type') || '')) logo = 'data:image/png;base64,' + b64(await lr.arrayBuffer());
+    // the firm's logo lives in the R2 bucket (binding LOGOS) since 14 Dec; the static files are only a fallback for a build without it
+    const lo = env && env.LOGOS ? await env.LOGOS.get(`f-${slug}.png`) : null;
+    if (lo) logo = 'data:image/png;base64,' + b64(await lo.arrayBuffer());
+    else if (!(env && env.LOGOS)) {
+      const lr = await assets.fetch(new URL(`/assets/logos/f-${slug}.png`, url.origin));
+      if (lr.ok && /image\/png/.test(lr.headers.get('content-type') || '')) logo = 'data:image/png;base64,' + b64(await lr.arrayBuffer());
+    }
     const svg = badgeSvg({ signal: want.signal, look: want.look, year: now.getUTCFullYear(), logo, name: row.name });
     const png = await drawBadge(svg, { wasm });
     return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' } });
