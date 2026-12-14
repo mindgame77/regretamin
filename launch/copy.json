@@ -1075,6 +1075,10 @@
     "title": "Map of venture capital · Regretamin",
     "description": "Where venture capital firms are based and what they invest in, by region, sector, stage and quarter since 2021."
    },
+   "oauth/consent": {
+    "title": "Connect Regretamin · Regretamin",
+    "description": "Let your AI assistant use your Regretamin account."
+   },
    "admin": {
     "title": "Not found · Regretamin",
     "description": "The requested Regretamin page could not be found."

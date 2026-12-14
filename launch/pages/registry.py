@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from html import escape as E
 from . import home, pending, how_we_check, account, my_firms, privacy, terms, plans, login, firms
 from . import new_pages
-from . import my_checks_redirect, pricing_redirect, not_found, map as map_page, ready, my_score, admin, invite
+from . import my_checks_redirect, pricing_redirect, not_found, map as map_page, ready, my_score, admin, invite, oauth_consent
 
 @dataclass(frozen=True)
 class Page:
@@ -41,6 +41,7 @@ PAGES = (
     Page('pricing', pricing_redirect.render, noindex=True, redirect='../plans/'),
     Page('map', map_page.render, sitemap=True),
     Page('admin', admin.render, noindex=True),
+    Page('oauth/consent', oauth_consent.render, noindex=True),
     Page('404', not_found.render, noindex=True),
 )
 
