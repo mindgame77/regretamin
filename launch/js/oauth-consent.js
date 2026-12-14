@@ -8,7 +8,7 @@
   if (!sb || !id) { say('This link is missing its details. Start again from your AI assistant.'); return; }
   (async () => {
     const { data: s } = await sb.auth.getSession();
-    if (!s || !s.session) { location.href = '/?signin=1&next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (!s || !s.session) { location.href = '/?signin=1&next=' + encodeURIComponent('/oauth/consent/' + location.search); return;   // the clean address: Supabase sends people to //oauth/consent/, which the sign-in screen refuses as a return address }
     const { data, error } = await sb.auth.oauth.getAuthorizationDetails(id);
     if (error || !data) { say('This request has expired. Start again from your AI assistant.'); return; }
     if (data.redirect_url && !data.authorization_id) { location.href = data.redirect_url; return; }
