@@ -1,0 +1,61 @@
+name: Site logos (one-off add)
+
+# One-off, approved by Alex on 14 Dec 2026: add 100 startup logos (tools/site-logos/png/s-<id>.png, 96 px) to the logo bucket
+# regretamin-logos, and add 82 of them to startups.json in the bucket (lower-case name -> startup id). Names that more than one
+# startup shares are left out of startups.json so no namesake gets the wrong logo. Existing files and entries are never changed.
+# The old startups.json is committed to this branch first as a backup. Do not merge.
+on:
+  pull_request:
+    paths:
+      - 'tools/site-logos/startups-add.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-logos-add
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET: regretamin-logos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+      - name: Add the logos and the names
+        run: |
+          set -eu
+          id=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r .result.id)
+          secret=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$secret"
+          export AWS_ACCESS_KEY_ID="$id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION=auto
+          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+          EP="https://$CF_ACCOUNT.r2.cloudflarestorage.com"
+          s3() { aws "$@" --endpoint-url "$EP"; }
+          s3 s3 cp "s3://$BUCKET/startups.json" tools/site-logos/startups-before.json --only-show-errors
+          added=0; kept=0
+          for f in tools/site-logos/png/*.png; do
+            n=$(basename "$f")
+            if s3 s3api head-object --bucket "$BUCKET" --key "$n" >/dev/null 2>&1; then kept=$((kept+1)); continue; fi
+            s3 s3 cp "$f" "s3://$BUCKET/$n" --content-type image/png --cache-control 'public, max-age=86400' --only-show-errors
+            added=$((added+1))
+          done
+          echo "pictures: added $added, already there $kept"
+          # only names not already in the list
+          jq -s '.[1] as $new | .[0] as $old | $old + ($new | with_entries(select(($old[.key]) == null)))' tools/site-logos/startups-before.json tools/site-logos/startups-add.json > /tmp/startups.json
+          echo "names: before $(jq length tools/site-logos/startups-before.json), after $(jq length /tmp/startups.json)"
+          jq -e --slurpfile o tools/site-logos/startups-before.json '. as $n | $o[0] | to_entries | all(.value == $n[.key])' /tmp/startups.json >/dev/null || { echo "an existing entry would change: stop"; exit 1; }
+          s3 s3 cp /tmp/startups.json "s3://$BUCKET/startups.json" --content-type application/json --cache-control 'public, max-age=600' --only-show-errors
+          echo "bucket now: $(s3 s3 ls "s3://$BUCKET/" --recursive --summarize | grep 'Total Objects')"
+      - name: Keep the old startups.json on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add tools/site-logos/startups-before.json
+          git commit -m "Site logos: startups.json as it was before the add" || echo "nothing to commit"
+          git push origin HEAD:${{ github.head_ref }}
