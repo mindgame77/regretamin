@@ -1,7 +1,8 @@
-name: Logos R2 check (read only)
+name: Logos to R2 (one-off upload)
 
-# One-off, read-only check for moving logos to R2 (claude/plans/logos-to-storage.md, step 2).
-# It creates nothing and changes nothing: it only asks Cloudflare what the deploy token may do.
+# One-off for claude/plans/logos-to-storage.md, steps 2 and 3: create the R2 bucket regretamin-logos and copy every file of
+# launch/assets/logos/ into it under the same names. It does not touch the live site (no deploy, no binding, no code change).
+# Safe to run again: the bucket is created only if missing and the copy is a sync. Nothing is deleted.
 on:
   pull_request:
     paths:
@@ -10,25 +11,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: logos-r2-upload
+  cancel-in-progress: false
+
 jobs:
-  check:
+  upload:
     runs-on: ubuntu-latest
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET: regretamin-logos
     steps:
-      - name: Ask Cloudflare (read only)
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: launch/assets/logos
+      - name: Create the bucket if missing
         run: |
-          set -u
-          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
-          echo "== token (user endpoint)";    api /user/tokens/verify | jq -c '{success, status: .result.status, errors: [.errors[]?|{code,message}]}'
-          echo "== token (account endpoint)"; api "/accounts/$CF_ACCOUNT/tokens/verify" | jq -c '{success, status: .result.status, errors: [.errors[]?|{code,message}]}'
-          echo "== R2: list buckets (says whether R2 is on and the token may read it)"
-          api "/accounts/$CF_ACCOUNT/r2/buckets" | jq -c '{success, buckets: [.result.buckets[]?.name], errors: [.errors[]?|{code,message}]}'
-          echo "== Pages project: binding names only, no values"
-          api "/accounts/$CF_ACCOUNT/pages/projects/regretamin" | jq -c '{success, errors: [.errors[]?|{code,message}],
-            production: {vars: (.result.deployment_configs.production.env_vars // {} | keys), r2: (.result.deployment_configs.production.r2_buckets // {} | keys), compat: .result.deployment_configs.production.compatibility_date},
-            preview:    {vars: (.result.deployment_configs.preview.env_vars // {} | keys),    r2: (.result.deployment_configs.preview.r2_buckets // {} | keys)}}'
-          echo "== Token's own permissions, if the token may read itself"
-          id=$(api /user/tokens/verify | jq -r '.result.id // empty')
-          [ -n "$id" ] && api "/user/tokens/$id" | jq -c '{success, groups: [.result.policies[]?.permission_groups[]?.name], errors: [.errors[]?|{code,message}]}' || echo "no token id"
+          set -eu
+          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" -H 'content-type: application/json' "$@"; }
+          have=$(api "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" | jq -r --arg b "$BUCKET" '[.result.buckets[]?.name] | index($b) != null')
+          if [ "$have" = true ]; then echo "bucket exists"; else
+            api -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" -d "{\"name\":\"$BUCKET\"}" | jq -c '{success, name: .result.name, errors: [.errors[]?|{code,message}]}'
+          fi
+      - name: Copy the logos (S3 keys derived from the token: id and sha256 of its value)
+        run: |
+          set -eu
+          id=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r .result.id)
+          secret=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$secret"
+          export AWS_ACCESS_KEY_ID="$id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION=auto
+          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+          EP="https://$CF_ACCOUNT.r2.cloudflarestorage.com"
+          aws configure set default.s3.max_concurrent_requests 32
+          aws s3 sync launch/assets/logos "s3://$BUCKET/" --endpoint-url "$EP" --only-show-errors --cache-control 'public, max-age=86400'
+          echo "== count and size: local, then bucket"
+          find launch/assets/logos -type f | wc -l; du -sb launch/assets/logos | cut -f1
+          aws s3 ls "s3://$BUCKET/" --recursive --summarize --endpoint-url "$EP" | tail -2
