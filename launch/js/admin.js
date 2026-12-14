@@ -8,7 +8,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const AMBER = '#C77700', INK = '#10201C';
   const MAPS = [['trends', 'Trends'], ['top', 'Top 100'], ['flow', 'Money flow'], ['founders', 'Founders'], ['pathfinders', 'Pathfinders']];
-  let DAYS = 7, TOKEN = 0;
+  let DAYS = 7, TOKEN = 0, OLD = null;   // OLD: the one-time "Delete old deck files" box; kept when the page is drawn again
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-US');
   const usd = (cents) => '$' + (Number(cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -117,8 +117,16 @@
     if (me !== TOKEN) return;
     if (error || !data) { host.hidden = true; if (notfound) notfound.hidden = false; return; }   // not an admin (or the call failed): back to "page not found"
     host.style.opacity = ''; if (notfound) notfound.hidden = true; host.hidden = false;
-    document.title = 'Analytics · Regretamin'; draw(data);
+    document.title = 'Analytics · Regretamin'; draw(data); if (OLD) host.appendChild(OLD);
     suggestions(d, me);
+  }
+
+  // The one-time "Delete old deck files" line (js/admin-decks.js): drawn at the bottom of the page, for an admin only.
+  function oldDecks(token) {
+    if (!window.AdminDecks) return;
+    if (OLD) return;
+    const box = OLD = document.createElement('div'); box.id = 'adm-olddecks'; box.className = 'box'; box.style.cssText = 'margin-top:24px;padding:16px;border:1px solid var(--line)'; host.appendChild(box);
+    window.AdminDecks.mount(box, { token, fetch: window.fetch.bind(window), confirm: (m) => window.confirm(m) });
   }
 
   (async () => {
@@ -126,7 +134,7 @@
       const { data: s } = await sb.auth.getSession();
       if (!s || !s.session) return;
       const { data: ok } = await sb.rpc('analytics_is_admin');
-      if (ok === true) load(DAYS);
+      if (ok === true) { load(DAYS); oldDecks(s.session.access_token); }
     } catch (e) { /* stays on "page not found" */ }
   })();
 })();

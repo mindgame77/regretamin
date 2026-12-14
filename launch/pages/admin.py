@@ -13,4 +13,4 @@ def render(c):
     the numbers themselves come from admin_report(), which returns nothing to anyone else, so this page is the polite door, the database is the lock."""
     p = c.S["pages"]["404"]
     return (f'<main class="wrap" id="adm404"><div class="hero"><h1>{c.E(p["h1"])}</h1><p>{c.E(p["body"])}</p>{c.SB()}</div></main>'
-            f'<main class="adm" id="adm" hidden></main><script defer src="/admin.js?v={_v("admin.js")}"></script>')
+            f'<main class="adm" id="adm" hidden></main><script defer src="/admin-decks.js?v={_v("admin-decks.js")}"></script><script defer src="/admin.js?v={_v("admin.js")}"></script>')

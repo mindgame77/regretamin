@@ -447,7 +447,7 @@ def launch_firms():
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js'): shutil.copy(os.path.join(HERE, f), OUT)
+    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js', 'js/admin-decks.js'): shutil.copy(os.path.join(HERE, f), OUT)
     for f in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'favicon.ico'): shutil.copy(os.path.join(HERE, f), OUT)
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
@@ -558,6 +558,7 @@ def main():
         '/ga.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/track.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/admin.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/admin-decks.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/firms.json\n  Cache-Control: public, max-age=0, must-revalidate\n'
         # Map pictures keep one path too; a browser must not hold an old one for hours (the smooth land replaced a blocky file of the same name).
         '/assets/map/*\n  Cache-Control: public, max-age=0, must-revalidate\n'
