@@ -1088,6 +1088,74 @@
     "description": "The requested Regretamin page could not be found.",
     "h1": "This page took the money and vanished",
     "body": "There is nothing at this address. Search for a VC instead."
+   },
+   "connect": {
+    "title": "Use Regretamin in Claude, ChatGPT and Grok · Regretamin",
+    "description": "Connect Regretamin to Claude, ChatGPT, Grok or any assistant with custom MCP connectors, and ask about any VC firm.",
+    "nav_label": "Use in your AI",
+    "kicker": "Connect",
+    "h1": "Use Regretamin in Claude, ChatGPT and Grok",
+    "lead": "Ask your AI assistant about any VC firm and get answers from Regretamin's data.",
+    "credits": "Sign in with your Regretamin account. Lookups use your Regretamin credits: 0.25 credit a lookup, 0.5 for \"find firms that fit me\". Checking your balance is free.",
+    "address_title": "The address to paste",
+    "address": "https://regretamin.com/mcp",
+    "address_aria": "Regretamin server address",
+    "copy": "Copy",
+    "copied": "Copied",
+    "apps": [
+     {
+      "name": "Claude",
+      "steps": [
+       "Open Settings > Connectors.",
+       "Choose Add custom connector and paste the address.",
+       "Press Connect, sign in to Regretamin and approve."
+      ],
+      "note": "Custom connectors need a paid Claude plan."
+     },
+     {
+      "name": "ChatGPT",
+      "steps": [
+       "Open Settings > Apps & Connectors > Advanced and turn on Developer mode.",
+       "Choose Create and paste the address.",
+       "Sign in to Regretamin and approve."
+      ],
+      "note": "ChatGPT's menu names may change."
+     },
+     {
+      "name": "Grok",
+      "steps": [
+       "Open grok.com/connectors.",
+       "Choose New Connector > Custom and paste the address.",
+       "Sign in to Regretamin and approve."
+      ],
+      "note": ""
+     },
+     {
+      "name": "Other assistants",
+      "steps": [
+       "Any app that supports custom MCP connectors works with the same address."
+      ],
+      "note": ""
+     }
+    ],
+    "try_title": "Try asking",
+    "try": [
+     "Check Accel before my meeting",
+     "Who backed Figma?",
+     "What's a normal Seed round in Fintech?",
+     "Find Seed investors in AI agents in the US"
+    ],
+    "help": "Stuck?",
+    "help_link": "Contact us"
+   },
+   "contact": {
+    "title": "Contact · Regretamin",
+    "description": "How to reach Regretamin.",
+    "nav_label": "Contact",
+    "h1": "Contact",
+    "email_label": "Email us:",
+    "email": "malytskyyo@gmail.com",
+    "report": "Something wrong on a firm page? Every entry has a \"Report\" link. Once notified, we review the entry against our terms and its source."
    }
   }
  },
