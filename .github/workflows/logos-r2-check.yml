@@ -23,59 +23,14 @@ jobs:
       CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       BUCKET: regretamin-logos
     steps:
-      - name: 'Binding LOGOS: first prove on a throwaway project that a PATCH keeps existing secrets'
+      - name: 'Check regretamin.com serves logos from the bucket (read only)'
         run: |
-          set -eu
-          A="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects"
-          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" -H 'content-type: application/json' "$@"; }
-          T=regretamin-patch-test-$GITHUB_RUN_ID
-          api -X POST "$A" -d "{\"name\":\"$T\",\"production_branch\":\"main\"}" | jq -c '{created: .success, errors: [.errors[]?|{code,message}]}'
-          api -X PATCH "$A/$T" -d '{"deployment_configs":{"production":{"env_vars":{"KEEP_ME":{"type":"secret_text","value":"x"},"KEEP_TOO":{"type":"plain_text","value":"y"}}}}}' | jq -c '{secret_set: .success}'
-          api -X PATCH "$A/$T" -d '{"deployment_configs":{"production":{"r2_buckets":{"LOGOS":{"name":"regretamin-logos"}}}}}' | jq -c '{r2_set: .success}'
-          got=$(api "$A/$T" | jq -c '{vars: (.result.deployment_configs.production.env_vars // {} | keys), r2: (.result.deployment_configs.production.r2_buckets // {})}')
-          echo "throwaway after both PATCHes: $got"
-          api -X DELETE "$A/$T" | jq -c '{deleted: .success}'
-          echo "$got" | jq -e '(.vars | index("KEEP_ME") != null) and (.vars | index("KEEP_TOO") != null) and .r2.LOGOS.name == "regretamin-logos"' >/dev/null || { echo "PATCH does not keep secrets: stop, real project not touched"; exit 1; }
-      - name: 'Binding LOGOS on the real project (production and preview), keys before and after'
-        run: |
-          set -eu
-          P="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/regretamin"
-          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" -H 'content-type: application/json' "$@"; }
-          keys() { api "$P" | jq -c '{prod: (.result.deployment_configs.production.env_vars // {} | keys), prev: (.result.deployment_configs.preview.env_vars // {} | keys), r2p: .result.deployment_configs.production.r2_buckets, r2v: .result.deployment_configs.preview.r2_buckets}'; }
-          before=$(keys); echo "before: $before"
-          api -X PATCH "$P" -d '{"deployment_configs":{"production":{"r2_buckets":{"LOGOS":{"name":"regretamin-logos"}}},"preview":{"r2_buckets":{"LOGOS":{"name":"regretamin-logos"}}}}}' | jq -c '{patched: .success, errors: [.errors[]?|{code,message}]}'
-          after=$(keys); echo "after:  $after"
-          [ "$(echo "$before" | jq -c '[.prod,.prev]')" = "$(echo "$after" | jq -c '[.prod,.prev]')" ] || { echo "VARIABLE NAMES CHANGED"; exit 1; }
-      - name: 'Check the preview of PR 700 serves logos from the bucket (read only)'
-        run: |
-          B=https://pr-700.regretamin.pages.dev/assets/logos
+          B=https://regretamin.com/assets/logos
           for f in f-sequoia.png f-a16z.png u-stanford.png c-adobe.png f-no-such-firm.png firms.json companies.json startups.json; do
             printf '%-22s ' "$f"; curl -s -o /tmp/x -w '%{http_code} %{content_type} %{size_download} bytes\n' "$B/$f?v=r2"
           done
           s=$(curl -s "$B/startups.json" | jq -r 'to_entries[0].value'); printf 's-%s.png  ' "$s"; curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "$B/s-$s.png"
           echo "firms in list: $(curl -s "$B/firms.json" | jq length)"
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: launch/assets/logos
-      - name: Create the bucket if missing
-        run: |
-          set -eu
-          api() { curl -s -H "Authorization: Bearer $CF_TOKEN" -H 'content-type: application/json' "$@"; }
-          have=$(api "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" | jq -r --arg b "$BUCKET" '[.result.buckets[]?.name] | index($b) != null')
-          if [ "$have" = true ]; then echo "bucket exists"; else
-            api -X POST "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/r2/buckets" -d "{\"name\":\"$BUCKET\"}" | jq -c '{success, name: .result.name, errors: [.errors[]?|{code,message}]}'
-          fi
-      - name: 'Copy the logos (S3 keys come from the token id and the sha256 of its value)'
-        run: |
-          set -eu
-          id=$(curl -s -H "Authorization: Bearer $CF_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify | jq -r .result.id)
-          secret=$(printf '%s' "$CF_TOKEN" | sha256sum | cut -d' ' -f1)
-          echo "::add-mask::$secret"
-          export AWS_ACCESS_KEY_ID="$id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION=auto
-          export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
-          EP="https://$CF_ACCOUNT.r2.cloudflarestorage.com"
-          aws configure set default.s3.max_concurrent_requests 32
-          aws s3 sync launch/assets/logos "s3://$BUCKET/" --endpoint-url "$EP" --only-show-errors --cache-control 'public, max-age=86400'
-          echo "== count and size: local, then bucket"
-          find launch/assets/logos -type f | wc -l; du -sb launch/assets/logos | cut -f1
-          aws s3 ls "s3://$BUCKET/" --recursive --summarize --endpoint-url "$EP" | tail -2
+          echo "page tag: $(curl -s https://regretamin.com/investors/ | grep -o '"flv":"[^"]*"' | head -1)"
+          for b in top-pill.png up-pill.png lead-pill.png; do printf 'badge sequoia %-14s ' "$b"; curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "https://regretamin.com/badge/sequoia/$b"; done
+          for p in / /investors/ /vc/sequoia/ /map/ ; do printf 'page %-14s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "https://regretamin.com$p"; done
