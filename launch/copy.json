@@ -1106,18 +1106,19 @@
      {
       "name": "Claude",
       "steps": [
-       "Open Settings > Connectors.",
-       "Choose Add custom connector and paste the address.",
-       "Press Connect, sign in to Regretamin and approve."
+       "Open Plugins, then Add > Add custom connector.",
+       "Paste the address, press Continue, then Add.",
+       "Press Connect, sign in to Regretamin and press Allow."
       ],
       "note": "Custom connectors need a paid Claude plan."
      },
      {
       "name": "ChatGPT",
       "steps": [
-       "Open Settings > Apps & Connectors > Advanced and turn on Developer mode.",
-       "Choose Create and paste the address.",
-       "Sign in to Regretamin and approve."
+       "Open Plugins, then Add > Add custom MCP server.",
+       "Type the name Regretamin and paste the address.",
+       "Tick \"I understand and want to continue\" and press Create as a plugin.",
+       "Sign in to Regretamin and press Allow."
       ],
       "note": "ChatGPT's menu names may change."
      },
