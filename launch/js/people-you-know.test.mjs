@@ -96,3 +96,26 @@ test('the bare Connections.csv is taken too', async () => {
   const rows = await P.readFile(fileOf(new TextEncoder().encode(CSV).buffer));
   assert.equal(rows.length, 2);
 });
+
+test('the card: who the person is to the firm', () => {
+  assert.equal(P.whoLine({ kind: 'founder', title: 'Co-founder', startup: 'Nordhaus', year: 2023 }, 'Ostwind Partners'), 'Co-founder of Nordhaus. Ostwind Partners backed Nordhaus in 2023.');
+  assert.equal(P.whoLine({ kind: 'founder', title: 'CEO', startup: 'Nordhaus' }, 'Ostwind'), 'Founder of Nordhaus. Ostwind backed Nordhaus.');
+  assert.equal(P.whoLine({ kind: 'works', title: 'Partner' }, 'Ostwind'), 'Partner at Ostwind.');
+  assert.equal(P.whoLine({ kind: 'works', title: '' }, 'Ostwind'), 'Works at Ostwind.');
+});
+test('the card: two buttons in the same places in every state, and no price on any of them', () => {
+  const p = { kind: 'founder', person: 'Tessa Vogel', title: 'Co-founder', startup: 'Nordhaus', year: 2023, url: 'https://www.linkedin.com/in/tessa-vogel' };
+  const st = (o) => P.cardHtml(Object.assign({ p: p, firm: 'Ostwind Partners', state: 'ready', message: '', free: 7, want: null }, o));
+  const left = (h) => /<div class="pk-cbs"><(?:button|a)[^>]*>([^<]+)</.exec(h)[1];
+  assert.equal(left(st({})), 'Generate message'); assert.match(st({}), /7 of 10 free messages left\./);
+  assert.equal(left(st({ state: 'writing' })), 'Writing…'); assert.match(st({ state: 'writing' }), /About 10 seconds\./);
+  assert.equal(left(st({ state: 'done', message: 'Hi Tessa <b>', free: 6 })), 'Copy message'); assert.match(st({ state: 'done', message: 'Hi Tessa <b>', free: 6 }), /Hi Tessa &lt;b&gt;/);
+  assert.equal(left(st({ state: 'out', free: 0 })), 'Add credits'); assert.match(st({ state: 'out', free: 0 }), /data-open="paywall"/);
+  ['ready', 'writing', 'done', 'out', 'error'].forEach((s) => { const h = st({ state: s, message: 'm' }); assert.match(h, /Open LinkedIn ↗/); assert.ok(!/0\.25|credit each/.test(h)); });
+  assert.ok(!/free messages left/.test(st({ free: 0 })));
+});
+test('the card: what the firm looks for and what the deck shows, only when both are known', () => {
+  const p = { kind: 'works', person: 'A B', title: 'Partner', url: '' };
+  assert.match(P.cardHtml({ p: p, firm: 'Ostwind', state: 'ready', free: 3, want: { want: 'a technical co-founder', have: 'CTO, 10 years in AI' } }), /Ostwind says it looks for <b>a technical co-founder<\/b>\. Your deck shows <b class="pk-g">CTO, 10 years in AI<\/b>\./);
+  assert.ok(!/looks for/.test(P.cardHtml({ p: p, firm: 'Ostwind', state: 'ready', free: 3, want: { want: 'x', have: '' } })));
+});

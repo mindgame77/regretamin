@@ -59,3 +59,24 @@ a.pk-n:hover{text-decoration-color:#10201C}
 @media (max-width:1100px){.pk-banner .pk-sub{display:none}}
 /* a phone: no upload here, only the notice (founder, 17 Dec) */
 @media (max-width:640px){.pk-banner{flex-wrap:wrap;padding:14px}.pk-banner .pk-add,.pk-banner .pk-sp{display:none}.pk-m{display:block;flex-basis:100%}.pk-bar{display:none}}
+/* the card: press a name (design frames 4 to 7 of "The whole design") */
+.pk-n{cursor:pointer}
+.pk-card{position:absolute;z-index:60;width:440px;max-width:calc(100vw - 32px);box-sizing:border-box;background:#FFFFFF;border:1px solid #E2E7E5;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 50px rgba(16,32,28,.22);color:#10201C;font:14px/20px 'Geist',system-ui,sans-serif}
+.pk-card[hidden]{display:none}
+.pk-ch{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pk-ct{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pk-ct b{font:600 17px/23px 'Geist',system-ui,sans-serif}
+.pk-cx{border:0;background:none;padding:0;color:#10201C;cursor:pointer;flex:none;line-height:0}
+.pk-cwant{font-size:13px;line-height:19px;color:#586964}
+.pk-cwant b{color:#10201C;font-weight:600}
+.pk-cwant b.pk-g{color:#0A6B43}
+.pk-cm{border:1px solid #8A9893;border-radius:10px;padding:12px 14px;font:14px/21px 'Geist',system-ui,sans-serif;overflow-wrap:anywhere}
+.pk-cs{padding:14px;display:flex;flex-direction:column;gap:10px}
+.pk-cs span{height:12px;border-radius:6px;background:#E2E7E5;display:block}
+.pk-cbs{display:flex;gap:8px}
+.pk-cb{height:44px;flex:1;box-sizing:border-box;border-radius:10px;border:0;background:#F0861E;color:#10201C;font:600 15px/44px 'Geist',system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;padding:0}
+.pk-cb.pk-co{background:none;border:1px solid #8A9893;line-height:42px}
+.pk-cb.pk-cw{background:#E2E7E5;color:#586964;cursor:default}
+.pk-co.pk-cw{background:none;border-color:#E2E7E5}
+.pk-cf{font-size:13px;line-height:18px;color:#586964}
+.pk-cout{color:#10201C}

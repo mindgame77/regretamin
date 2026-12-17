@@ -36,3 +36,9 @@ def test_nothing_on_the_page_is_marked_unsure():
     js = open(os.path.join(ROOT, "launch", "js", "people-you-know.js"), encoding="utf-8").read()
     css = open(os.path.join(ROOT, "launch", "people-you-know.css"), encoding="utf-8").read()
     assert "not sure" not in js and "Yellow" not in js and "pk-q" not in css
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_intro_message_rules():
+    r = subprocess.run(["node", "--test", "launch/functions/api/_li/message.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

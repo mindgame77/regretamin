@@ -54,9 +54,10 @@
   // li_people's rows -> { by: { firm slug: [person] }, investors, founders }. One line per person and firm; a founder's line names
   // the startup. Sure people first, then by name.
   function group(rows) {
-    const by = {}, inv = {}, fou = {};
+    const by = {}, inv = {}, fou = {}, names = {};
     (rows || []).forEach((r) => {
       if (!r || !r.firm_slug || !r.person) return;
+      names[r.firm_slug] = r.firm_name || names[r.firm_slug] || '';
       const key = r.li_url || r.person;
       (by[r.firm_slug] = by[r.firm_slug] || []).push({ kind: r.kind, person: r.person, title: r.title || '', startup: r.startup || '', year: r.deal_year || null, url: r.li_url || '', sure: r.sure !== false });
       if (r.kind === 'founder') fou[key] = 1; else inv[key] = 1;
@@ -64,14 +65,42 @@
     Object.keys(by).forEach((k) => {
       by[k].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'works' ? -1 : 1) || (a.sure === b.sure ? 0 : a.sure ? -1 : 1) || a.person.localeCompare(b.person));
     });
-    return { by: by, investors: Object.keys(inv).length, founders: Object.keys(fou).length };
+    return { by: by, names: names, investors: Object.keys(inv).length, founders: Object.keys(fou).length };
   }
   // What stands in the brackets after a name.
   function role(p) {
     if (p.kind === 'founder') return 'Founder' + (p.startup ? ', ' + p.startup : '') + (p.year ? ' · backed ' + p.year : '');
     return p.title || 'works there';
   }
-  // One person: "Name (Position)". The name opens their LinkedIn profile in a new tab. Only confirmed people reach the page
+  // The card's line under the name: who the person is to this firm.
+  function whoLine(p, firm) {
+    if (p.kind === 'founder') {
+      const t = /founder/i.test(p.title || '') ? p.title : 'Founder';
+      return t + (p.startup ? ' of ' + p.startup : '') + '.' + (p.startup ? ' ' + firm + ' backed ' + p.startup + (p.year ? ' in ' + p.year : '') + '.' : '');
+    }
+    return (p.title ? p.title + ' at ' : 'Works at ') + firm + '.';
+  }
+  // The card. st: {p, firm, state: ready|writing|done|out|error, message, free (free messages left, or null while unknown), want: {want, have}}.
+  // Always two buttons in the same places: left Generate message / Writing… / Copy message / Add credits, right Open LinkedIn.
+  function cardHtml(st) {
+    const p = st.p, okUrl = p.url && /^https:\/\/www\.linkedin\.com\/in\//.test(p.url);
+    const left = st.state === 'writing' ? '<button type="button" class="pk-cb pk-cw" disabled>Writing…</button>'
+      : st.state === 'done' ? '<button type="button" class="pk-cb" data-a="copy">Copy message</button>'
+      : st.state === 'out' ? '<a class="pk-cb" href="/plans/" data-open="paywall">Add credits</a>'
+      : '<button type="button" class="pk-cb" data-a="gen">Generate message</button>';
+    const free = st.free > 0 ? st.free + ' of 10 free messages left.' : '';
+    const foot = st.state === 'writing' ? 'About 10 seconds.'
+      : st.state === 'out' ? '<span class="pk-cout">You used your 10 free messages and have no credits left. Add credits to generate this message.</span>'
+      : st.state === 'error' ? '<span class="pk-cout">That did not work, and nothing was charged. Try again.</span>' : free;
+    return '<div class="pk-ch"><div class="pk-ct"><b>' + esc(p.person) + '</b><span>' + esc(whoLine(p, st.firm)) + '</span></div>'
+      + '<button type="button" class="pk-cx" data-a="close" aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
+      + (st.want && st.want.want && st.want.have ? '<span class="pk-cwant">' + esc(st.firm) + ' says it looks for <b>' + esc(st.want.want) + '</b>. Your deck shows <b class="pk-g">' + esc(st.want.have) + '</b>.</span>' : '')
+      + (st.state === 'writing' ? '<div class="pk-cm pk-cs" aria-hidden="true"><span style="width:92%"></span><span style="width:96%"></span><span style="width:58%"></span></div>'
+        : st.state === 'done' ? '<div class="pk-cm">' + esc(st.message) + '</div>' : '')
+      + '<div class="pk-cbs">' + left + (okUrl ? '<a class="pk-cb pk-co" href="' + esc(p.url) + '" target="_blank" rel="noopener">Open LinkedIn ↗</a>' : '<span class="pk-cb pk-co pk-cw">Open LinkedIn ↗</span>') + '</div>'
+      + (foot ? '<span class="pk-cf" role="status">' + foot + '</span>' : '');
+  }
+  // One person: "Name (Position)". Pressing the name opens the card. Only confirmed people reach the page
   // (in our database, at a firm their LinkedIn names, or confirmed by the web check), so there is nothing to mark as unsure.
   function lineHtml(p) {
     const name = p.url && /^https:\/\/www\.linkedin\.com\/in\//.test(p.url)
@@ -123,7 +152,7 @@
     return connections(new TextDecoder().decode(buf));           // the bare Connections.csv
   }
 
-  const api = { parseCsv: parseCsv, isoDate: isoDate, connections: connections, group: group, role: role, lineHtml: lineHtml, cellHtml: cellHtml, summary: summary, zipEntries: zipEntries, zipText: zipText, readFile: readFile };
+  const api = { parseCsv: parseCsv, isoDate: isoDate, connections: connections, group: group, role: role, whoLine: whoLine, cardHtml: cardHtml, lineHtml: lineHtml, cellHtml: cellHtml, summary: summary, zipEntries: zipEntries, zipText: zipText, readFile: readFile };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ---- the page
@@ -199,6 +228,71 @@
   }
   function close() { if (dlg) dlg.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
   banner.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.pk-add')) { lastFocus = e.target; open('ask'); } });
+
+  // ---- the card: press a name in the column. The message is written only when "Generate message" is pressed.
+  let card = null, st = null, from = null;
+  function drawCard() { if (card && st) card.innerHTML = api.cardHtml(st); }
+  function closeCard() { if (card) card.hidden = true; st = null; if (from && from.focus) from.focus(); from = null; }
+  function place() {
+    const r = from.getBoundingClientRect(), w = 440, h = card.offsetHeight, sx = root.scrollX || 0, sy = root.scrollY || 0;
+    const left = Math.max(16, Math.min(r.left, document.documentElement.clientWidth - w - 16));
+    const below = r.bottom + 8 + h <= root.innerHeight || r.top - 8 - h < 0;
+    card.style.left = (left + sx) + 'px';
+    card.style.top = ((below ? r.bottom + 8 : r.top - 8 - h) + sy) + 'px';
+  }
+  function openCard(a, slug, p) {
+    if (!card) {
+      card = document.createElement('div'); card.className = 'pk-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Intro message');
+      document.body.appendChild(card);
+      card.addEventListener('click', (e) => {
+        const b = e.target.closest && e.target.closest('[data-a]'); if (!b || !st) return;
+        const act = b.getAttribute('data-a');
+        if (act === 'close') closeCard();
+        if (act === 'gen') generate();
+        if (act === 'copy' && navigator.clipboard) navigator.clipboard.writeText(st.message).then(() => { b.textContent = 'Copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copy message'; }, 1500); }).catch(() => {});
+      });
+    }
+    from = a;
+    const mine = st = { slug: slug, p: p, firm: (PK.data && PK.data.names && PK.data.names[slug]) || '', state: 'ready', message: '', free: null, want: null, report: PK.report || null };
+    card.hidden = false; drawCard(); place();
+    const x = card.querySelector('.pk-cb'); if (x && x.focus) x.focus();
+    Promise.resolve(sb.rpc('li_msg_context', { p_firm_slug: slug, p_url: p.url, p_report: mine.report })).then((r) => {
+      const c = r && !r.error ? r.data : null;
+      if (st !== mine || !c || mine.state === 'writing') return;
+      mine.want = c.want || null; mine.free = c.free_left;
+      if (c.message) { mine.message = c.message; mine.state = 'done'; }
+      else if (!(c.free_left > 0) && !(c.credits >= 0.25)) mine.state = 'out';
+      drawCard(); place();
+    }).catch(() => {});
+  }
+  async function generate() {
+    const mine = st; if (!mine || mine.state === 'writing') return;
+    mine.state = 'writing'; drawCard(); place();
+    let j = null;
+    try {
+      const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
+      const r = tok ? await fetch('/api/li-message', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ firm: mine.slug, url: mine.p.url, report: mine.report }) }) : null;
+      j = r ? await r.json().catch(() => null) : null;
+    } catch (e) { j = null; }
+    if (j && j.status === 'ok' && j.message) { mine.state = 'done'; mine.message = j.message; mine.free = j.free_left; }
+    else mine.state = j && j.status === 'out' ? 'out' : 'error';
+    if (st === mine) { drawCard(); place(); }
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target; if (!t || !t.closest) return;
+    const a = t.closest('.mi-ppl .pk-n');
+    if (a) {
+      const row = a.closest('[data-slug]'), slug = row && row.getAttribute('data-slug'), line = a.closest('.pk-l');
+      const at = line ? Array.prototype.indexOf.call(line.parentNode.children, line) : -1, p = slug ? PK.list(slug)[at] : null;
+      if (!p) return;                                     // not ours to open: the link works as a link
+      e.preventDefault(); e.stopPropagation();
+      if (st && st.slug === slug && st.p === p) closeCard(); else openCard(a, slug, p);
+      return;
+    }
+    if (st && card && !card.contains(t) && !t.closest('.ov')) closeCard();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st) closeCard(); });
+  document.addEventListener('pyk:change', () => { if (st) closeCard(); });
 
   async function people() {
     const r = await sb.rpc('li_people', { p_firm_ids: null });
