@@ -57,10 +57,10 @@ test('a line: the name, then the position in brackets; a founder names the start
   const html = P.lineHtml(g.by['lumen-seed'][1]);
   assert.match(html, /<a class="pk-n" href="https:\/\/www\.linkedin\.com\/in\/ivo-brandt" target="_blank" rel="noopener">Ivo Brandt<\/a> <span class="pk-r">\(Founder, Loomwise · backed 2025\)<\/span>/);
 });
-test('a match we are not sure of is marked, never shown as sure', () => {
+test('no line is marked as unsure: only confirmed people reach the page', () => {
   const html = P.lineHtml(P.group(R).by.ostwind[1]);
-  assert.match(html, /class="pk-l pk-q"/);
-  assert.match(html, /\(Founder, Harbor · not sure\)/);
+  assert.ok(!/pk-q|not sure/.test(html));
+  assert.match(html, /\(Founder, Harbor\)/);
 });
 test('names and titles are text, never markup; only a LinkedIn profile address becomes a link', () => {
   const html = P.lineHtml({ kind: 'works', person: '<img src=x>', title: '"><script>', url: 'javascript:alert(1)', sure: true });
