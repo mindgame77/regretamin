@@ -71,12 +71,13 @@
     if (p.kind === 'founder') return 'Founder' + (p.startup ? ', ' + p.startup : '') + (p.year ? ' · backed ' + p.year : '');
     return p.title || 'works there';
   }
-  // One person: "Name (Position)". The name opens their LinkedIn profile in a new tab. A match we are not sure of is yellow.
+  // One person: "Name (Position)". The name opens their LinkedIn profile in a new tab. Only confirmed people reach the page
+  // (in our database, at a firm their LinkedIn names, or confirmed by the web check), so there is nothing to mark as unsure.
   function lineHtml(p) {
     const name = p.url && /^https:\/\/www\.linkedin\.com\/in\//.test(p.url)
       ? '<a class="pk-n" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.person) + '</a>'
       : '<span class="pk-n">' + esc(p.person) + '</span>';
-    return '<span class="pk-l' + (p.sure ? '' : ' pk-q') + '">' + name + ' <span class="pk-r">(' + esc(role(p)) + (p.sure ? '' : ' · not sure') + ')</span></span>';
+    return '<span class="pk-l">' + name + ' <span class="pk-r">(' + esc(role(p)) + ')</span></span>';
   }
   const cellHtml = (list) => '<span class="mi-ppl">' + (list || []).map(lineHtml).join('') + '</span>';
   const summary = (g) => 'You know ' + g.investors.toLocaleString('en-US') + (g.investors === 1 ? ' investor' : ' investors') + ' and ' + g.founders.toLocaleString('en-US') + (g.founders === 1 ? ' founder' : ' founders') + ' they backed';
@@ -150,7 +151,6 @@
     const t = tabsAt(); if (t && bar.nextSibling !== t) t.parentNode.insertBefore(bar, t);
     bar.hidden = false;
     bar.innerHTML = '<span class="pk-sum">' + esc(api.summary(PK.data)) + '</span><button type="button" class="pk-link" data-a="replace">Replace file</button><button type="button" class="pk-link" data-a="delete">Delete</button><span class="pk-sp"></span>'
-      + '<span class="pk-leg"><span class="pk-sw" aria-hidden="true"></span>Yellow: we are not sure it is the same company</span>'
       + '<label class="pk-first"><input type="checkbox" role="switch"' + (PK.first ? ' checked' : '') + '><span class="pk-tog" aria-hidden="true"></span>People I know first</label>';
   }
   bar.addEventListener('change', (e) => { if (e.target && e.target.matches('input[role="switch"]')) { PK.first = e.target.checked; tell(); } });
@@ -204,6 +204,28 @@
     const r = await sb.rpc('li_people', { p_firm_ids: null });
     return r && !r.error && Array.isArray(r.data) ? api.group(r.data) : null;
   }
+  // The web check for the people our database cannot confirm: a few per call until the server says done. Silent: nothing on the
+  // page says it runs; when someone is confirmed the table is drawn again with them in it. onFirst: called at the first person found.
+  let checking = false;
+  async function runCheck(onFirst) {
+    if (checking) return false;
+    checking = true;
+    let any = false;
+    try {
+      for (let i = 0; i < 400; i++) {
+        const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
+        if (!tok) break;
+        const r = await fetch('/api/li-check', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: '{}' }).catch(() => null);
+        const j = r && r.ok ? await r.json().catch(() => null) : null;
+        if (!j || j.error || j.done) break;
+        if (j.confirmed > 0) {
+          const g = await people().catch(() => null);
+          if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; drawBar(); tell(); if (!any && onFirst) onFirst(); any = true; }
+        }
+      }
+    } finally { checking = false; }
+    return any;
+  }
   async function take(file) {
     open('reading');
     let rows = null;
@@ -213,13 +235,14 @@
     const saved = await Promise.resolve(sb.rpc('li_save', { p_rows: rows })).catch(() => null);
     if (!saved || saved.error) { open('wrong'); return; }
     const g = await people().catch(() => null);
-    if (!g || !Object.keys(g.by).length) {             // nobody: nothing is kept, and the page stays as it was
-      await Promise.resolve(sb.rpc('li_delete')).catch(() => null);
-      PK.data = null; drawBar(); banner.hidden = false; tell();
-      open('nobody', rows.length);
-      return;
-    }
-    PK.data = g; banner.hidden = true; drawBar(); tell(); close();
+    if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; drawBar(); tell(); close(); runCheck(); return; }
+    // Nobody our database can confirm. Some may still be confirmed on the web: the pop-up waits for the first one.
+    open('reading', rows.length.toLocaleString('en-US') + ' connections found. Checking them online. This can take a few minutes.');
+    const found = await runCheck(close);
+    if (found) return;
+    await Promise.resolve(sb.rpc('li_delete')).catch(() => null);   // nobody: nothing is kept, and the page stays as it was
+    PK.data = null; drawBar(); banner.hidden = false; tell();
+    open('nobody', rows.length);
   }
 
   Promise.resolve(sb.auth.getSession()).then(async (r) => {
@@ -229,6 +252,7 @@
     if (!up || !up.data) { banner.hidden = false; return; }
     const g = await people();
     if (g && Object.keys(g.by).length) { PK.data = g; drawBar(); tell(); } else banner.hidden = false;
+    runCheck();                                         // people still waiting for their web check: it carries on from where it stopped
   }).catch(() => {});
   document.addEventListener('pyk:tabs', drawBar);       // my-investors.js drew its tabs: the bar sits right above them
 })(typeof window !== 'undefined' ? window : this);

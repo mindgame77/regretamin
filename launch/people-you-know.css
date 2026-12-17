@@ -12,8 +12,6 @@
 .pk-bar{display:flex;align-items:center;gap:16px;min-height:32px;margin:0 0 10px;font:14px 'Geist',system-ui,sans-serif;color:#10201C;flex-wrap:wrap}
 .pk-link{border:0;background:none;padding:0;font:13px 'Geist',system-ui,sans-serif;color:#586964;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pk-link:hover{color:#10201C}
-.pk-leg{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#586964;white-space:nowrap}
-.pk-sw{width:14px;height:14px;border-radius:4px;background:#FFF1B8;border:1px solid #E5CF73}
 .pk-first{display:inline-flex;align-items:center;gap:9px;font-weight:500;white-space:nowrap;cursor:pointer}
 .pk-first input{position:absolute;opacity:0;width:1px;height:1px}
 .pk-tog{width:34px;height:20px;border-radius:10px;background:#8A9893;position:relative;flex:none;transition:background .12s}
@@ -25,11 +23,9 @@
 /* the cell in a My investors row: one person a line, the whole list */
 .mi-ppl{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:8px 0;font:14px/20px 'Geist',system-ui,sans-serif}
 .pk-l{min-width:0}
-.pk-l.pk-q{background:#FFF1B8;border-radius:4px;padding:0 5px;margin-left:-5px;align-self:flex-start}
 .pk-n{color:#10201C;text-decoration:underline;text-decoration-color:#8A9893;text-underline-offset:3px}
 a.pk-n:hover{text-decoration-color:#10201C}
 .pk-r{color:#586964}
-.pk-q .pk-r{color:#6B5300}
 
 .pk-veil{position:fixed;inset:0;z-index:1000;background:rgba(16,32,28,.45);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 .pk-box{position:relative;width:600px;max-width:100%;box-sizing:border-box;background:#fff;border:1px solid #E2E7E5;border-radius:16px;padding:28px;box-shadow:0 18px 50px rgba(16,32,28,.18);font:15px/22px 'Geist',system-ui,sans-serif;color:#10201C}
