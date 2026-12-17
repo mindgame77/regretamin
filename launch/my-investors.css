@@ -90,3 +90,14 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 /* Stage and Sector: two years, then five in brackets */
 .mi-row .mi-p5{color:var(--mute)}
 .mi-row.mi-h .mi-pplh{white-space:nowrap}
+/* "Investors I know": the plain list (design frame 8 of "The whole design") */
+.mi-ik{border:1px solid #E2E7E5;border-radius:0 14px 14px 14px;background:#FFFFFF;overflow:hidden}
+.mi-ikr{display:grid;grid-template-columns:260px 1fr;min-height:56px;border-bottom:1px solid #E2E7E5}
+.mi-ikr:last-child{border-bottom:0}
+.mi-ikf{padding:0 16px;display:flex;align-items:center;gap:10px;min-width:0}
+.mi-ikf b{font:600 15px 'Geist',system-ui,sans-serif;color:#10201C;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-ikf .flg{width:28px;height:28px;flex:none;border-radius:7px}
+.mi-ikf img.flg{border:1px solid #C9D1CE;background:#fff;object-fit:contain;padding:3px;box-sizing:border-box}
+.mi-ikf .flg-i{display:inline-flex;align-items:center;justify-content:center;background:#E2E7E5;color:#586964;font:600 11px/1 'Geist',system-ui,sans-serif}
+.mi-ppl.mi-ikp{padding:10px 16px;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 22px;font:15px/22px 'Geist',system-ui,sans-serif}
+@media(max-width:760px){.mi-ikr{grid-template-columns:1fr}.mi-ikf{padding:10px 16px 0}}
