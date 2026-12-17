@@ -356,6 +356,7 @@
   }
   function drawTabs() {
     const all = '<button type="button" role="tab" class="mi-tab' + (current ? '' : ' on') + '" aria-selected="' + (current ? 'false' : 'true') + '" data-r="">All investors</button>';
+    if (window.PYK) window.PYK.report = current || null;          // the card's message is written for the open startup
     try { document.dispatchEvent(new CustomEvent('pyk:tabs')); } catch (e) { /* ignore */ }
     tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('');
   }
