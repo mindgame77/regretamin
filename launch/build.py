@@ -14,7 +14,7 @@ E = html.escape
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = os.path.join(ROOT, 'site-launch')
 def _v(f):  # query on the script/link. The file path does not change, so _headers makes the CDN revalidate.
     return hashlib.sha1(open(os.path.join(HERE, f), 'rb').read()).hexdigest()[:10]
-V = {k: _v(f) for k, f in (('company', 'js/company.js'), ('app', 'js/app.js'), ('search', 'js/search.js'), ('dates', 'js/dates.js'), ('firms', 'js/firms.js'), ('myinv', 'js/my-investors.js'), ('map', 'js/map.js'), ('founders', 'js/founders.js'), ('top100', 'js/top100.js'), ('ga', 'js/ga.js'), ('track', 'js/track.js'), ('css', 'style.css'))}
+V = {k: _v(f) for k, f in (('company', 'js/company.js'), ('app', 'js/app.js'), ('search', 'js/search.js'), ('dates', 'js/dates.js'), ('firms', 'js/firms.js'), ('myinv', 'js/my-investors.js'), ('pyk', 'js/people-you-know.js'), ('map', 'js/map.js'), ('founders', 'js/founders.js'), ('top100', 'js/top100.js'), ('ga', 'js/ga.js'), ('track', 'js/track.js'), ('css', 'style.css'))}
 COPY = json.load(open(os.path.join(HERE, 'copy.json')))
 S = COPY['site']
 NOINDEX = os.environ.get('REGRET_NOINDEX') == '1'
@@ -112,7 +112,7 @@ def shell_assets():
 
 def page(path, body, root, title=S['brand'], company=False, active='', head='', modals='both', firms=False):
     n = S['nav']
-    scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script><script defer src="{root}my-investors.js?v={V["myinv"]}"></script>' if firms else '')
+    scripts = f'<script defer src="{root}dates.js?v={V["dates"]}"></script>' + (f'<script defer src="{root}company.js?v={V["company"]}"></script>' if company else '') + f'<script defer src="{root}search.js?v={V["search"]}"></script><script defer src="{root}app.js?v={V["app"]}"></script><script defer src="{root}ga.js?v={V["ga"]}"></script><script defer src="{root}track.js?v={V["track"]}"></script>' + (f'<script defer src="{root}firms.js?v={V["firms"]}"></script><script defer src="{root}people-you-know.js?v={V["pyk"]}"></script><script defer src="{root}my-investors.js?v={V["myinv"]}"></script>' if firms else '')
     nav = rn_header()
     rn_css, rn_js = shell_assets()
     # no sign-in popup since 3 Dec: every page uses the one sign-in screen on the home page (js/app.js goSign)
@@ -445,7 +445,7 @@ def launch_firms():
 
 def main():
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
-    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js', 'js/oauth-consent.js'): shutil.copy(os.path.join(HERE, f), OUT)
+    for f in ('style.css', 'logo.svg', 'js/app.js', 'js/company.js', 'js/search.js', 'js/dates.js', 'js/firms.js', 'js/my-investors.js', 'my-investors.css', 'js/people-you-know.js', 'people-you-know.css', 'js/my-investors-save.js', 'my-investors-save.css', 'js/map.js', 'js/founders.js', 'js/top100.js', 'js/ga.js', 'js/track.js', 'js/my-investors-report.js', 'my-investors-report.css', 'js/admin.js', 'js/oauth-consent.js'): shutil.copy(os.path.join(HERE, f), OUT)
     for f in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png', 'favicon.ico'): shutil.copy(os.path.join(HERE, f), OUT)
     shutil.copytree(os.path.join(HERE, 'fav'), os.path.join(OUT, 'fav'))
     shutil.copytree(os.path.join(HERE, 'assets', 'video'), os.path.join(OUT, 'assets', 'video'))
@@ -544,6 +544,8 @@ def main():
         '/dates.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/firms.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/my-investors.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/people-you-know.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
+        '/people-you-know.css\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/my-investors.css\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/my-investors-save.js\n  Cache-Control: public, max-age=0, must-revalidate\n'
         '/my-investors-save.css\n  Cache-Control: public, max-age=0, must-revalidate\n'

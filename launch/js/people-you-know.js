@@ -1,0 +1,234 @@
+/* People you know: the founder's LinkedIn connections on the Investors page.
+   Plan: claude/plans/people-you-know-build.md. Design: canvas "The whole design" (frames F1, F2, F3, F9, F10, F11).
+   This file: the banner, the upload pop-up, reading LinkedIn's file in the browser, and the "People you know" cell that
+   launch/js/my-investors.js draws. Only the connections list leaves the browser (name, company, title, profile link, date).
+   Data: li_save(rows), li_delete(), li_people(null), table li_uploads. All owner-only. Nothing is ever sent to LinkedIn. */
+(function (root) {
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  // ---- pure parts (tested in people-you-know.test.mjs)
+
+  // A CSV text as rows of cells. Quoted cells may hold commas, quotes ("") and line ends.
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    const s = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && s[i + 1] === '\n') i++;
+        row.push(cell); cell = ''; rows.push(row); row = [];
+      } else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  const MONTHS = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+  // "16 Dec 2026" -> "2026-12-16"; anything else -> ''.
+  function isoDate(t) {
+    const m = /^\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})\s*$/.exec(String(t || ''));
+    const mo = m && MONTHS[m[2].toLowerCase()];
+    return mo ? m[3] + '-' + mo + '-' + ('0' + m[1]).slice(-2) : '';
+  }
+  // LinkedIn's Connections.csv (it starts with a note; the table begins at the line "First Name,Last Name,URL,...") as the rows li_save takes.
+  // Returns null when the text is not that file.
+  function connections(text) {
+    const rows = parseCsv(text);
+    const at = rows.findIndex((r) => r[0] && r[0].trim() === 'First Name' && r.some((c) => c.trim() === 'URL'));
+    if (at < 0) return null;
+    const head = rows[at].map((c) => c.trim());
+    const col = (n) => head.indexOf(n);
+    const iF = col('First Name'), iL = col('Last Name'), iU = col('URL'), iC = col('Company'), iP = col('Position'), iD = col('Connected On');
+    const out = [];
+    for (let i = at + 1; i < rows.length; i++) {
+      const r = rows[i], g = (k) => (k >= 0 && r[k] != null ? String(r[k]).trim() : '');
+      const first = g(iF), last = g(iL);
+      if (!first && !last) continue;                  // people who closed their account: a date and nothing else
+      out.push({ first: first, last: last, url: g(iU), company: g(iC), position: g(iP), connected: isoDate(g(iD)) });
+    }
+    return out;
+  }
+  // li_people's rows -> { by: { firm slug: [person] }, investors, founders }. One line per person and firm; a founder's line names
+  // the startup. Sure people first, then by name.
+  function group(rows) {
+    const by = {}, inv = {}, fou = {};
+    (rows || []).forEach((r) => {
+      if (!r || !r.firm_slug || !r.person) return;
+      const key = r.li_url || r.person;
+      (by[r.firm_slug] = by[r.firm_slug] || []).push({ kind: r.kind, person: r.person, title: r.title || '', startup: r.startup || '', year: r.deal_year || null, url: r.li_url || '', sure: r.sure !== false });
+      if (r.kind === 'founder') fou[key] = 1; else inv[key] = 1;
+    });
+    Object.keys(by).forEach((k) => {
+      by[k].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'works' ? -1 : 1) || (a.sure === b.sure ? 0 : a.sure ? -1 : 1) || a.person.localeCompare(b.person));
+    });
+    return { by: by, investors: Object.keys(inv).length, founders: Object.keys(fou).length };
+  }
+  // What stands in the brackets after a name.
+  function role(p) {
+    if (p.kind === 'founder') return 'Founder' + (p.startup ? ', ' + p.startup : '') + (p.year ? ' · backed ' + p.year : '');
+    return p.title || 'works there';
+  }
+  // One person: "Name (Position)". The name opens their LinkedIn profile in a new tab. A match we are not sure of is yellow.
+  function lineHtml(p) {
+    const name = p.url && /^https:\/\/www\.linkedin\.com\/in\//.test(p.url)
+      ? '<a class="pk-n" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.person) + '</a>'
+      : '<span class="pk-n">' + esc(p.person) + '</span>';
+    return '<span class="pk-l' + (p.sure ? '' : ' pk-q') + '">' + name + ' <span class="pk-r">(' + esc(role(p)) + (p.sure ? '' : ' · not sure') + ')</span></span>';
+  }
+  const cellHtml = (list) => '<span class="mi-ppl">' + (list || []).map(lineHtml).join('') + '</span>';
+  const summary = (g) => 'You know ' + g.investors.toLocaleString('en-US') + (g.investors === 1 ? ' investor' : ' investors') + ' and ' + g.founders.toLocaleString('en-US') + (g.founders === 1 ? ' founder' : ' founders') + ' they backed';
+
+  // ---- a ZIP in the browser: find Connections.csv and inflate it. No library: the central directory, then the platform's own inflater.
+  const u16 = (v, o) => v.getUint16(o, true), u32 = (v, o) => v.getUint32(o, true);
+  function zipEntries(buf) {
+    const v = new DataView(buf), n = buf.byteLength;
+    let e = -1;
+    for (let i = n - 22; i >= Math.max(0, n - 66000); i--) if (u32(v, i) === 0x06054b50) { e = i; break; }
+    if (e < 0) return null;
+    const count = u16(v, e + 10); let p = u32(v, e + 16);
+    const dec = new TextDecoder(), out = [];
+    for (let k = 0; k < count && p + 46 <= n; k++) {
+      if (u32(v, p) !== 0x02014b50) break;
+      const method = u16(v, p + 10), csize = u32(v, p + 20), nl = u16(v, p + 28), xl = u16(v, p + 30), cl = u16(v, p + 32), off = u32(v, p + 42);
+      out.push({ name: dec.decode(new Uint8Array(buf, p + 46, nl)), method: method, csize: csize, off: off });
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  async function zipText(buf, entry) {
+    const v = new DataView(buf);
+    if (u32(v, entry.off) !== 0x04034b50) return null;
+    const start = entry.off + 30 + u16(v, entry.off + 26) + u16(v, entry.off + 28);
+    const data = new Uint8Array(buf, start, entry.csize);
+    if (entry.method === 0) return new TextDecoder().decode(data);
+    if (entry.method !== 8 || typeof DecompressionStream !== 'function') return null;
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(stream).text();
+  }
+  // The file the founder chose -> the connection rows, or null when it is not LinkedIn's file.
+  async function readFile(file) {
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf.slice(0, 4));
+    if (head[0] === 0x50 && head[1] === 0x4b) {                 // a ZIP (LinkedIn's archive, as it is)
+      const list = zipEntries(buf) || [];
+      const hit = list.filter((x) => /(^|\/)Connections\.csv$/i.test(x.name))[0];
+      if (!hit) return null;
+      const text = await zipText(buf, hit);
+      return text == null ? null : connections(text);
+    }
+    return connections(new TextDecoder().decode(buf));           // the bare Connections.csv
+  }
+
+  const api = { parseCsv: parseCsv, isoDate: isoDate, connections: connections, group: group, role: role, lineHtml: lineHtml, cellHtml: cellHtml, summary: summary, zipEntries: zipEntries, zipText: zipText, readFile: readFile };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+
+  // ---- the page
+  const PK = root.PYK = Object.assign({ data: null, first: true, list: (slug) => (PK.data && PK.data.by[slug]) || [], has: () => !!(PK.data && Object.keys(PK.data.by).length) }, api);
+  const pg = document.querySelector('.firms-pg'), qbox = document.querySelector('.firms-qbox');
+  const C = root.REGRET || {}, ROOT = root.REGRET_ROOT || '';
+  if (!pg || !qbox) return;
+  const ver = (document.querySelector('script[src*="people-you-know.js"]') || { src: '' }).src.split('v=')[1] || '';
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = ROOT + 'people-you-know.css?v=' + ver; document.head.appendChild(css);
+  if (!(C.url && C.key && root.supabase)) return;
+  const sb = root.supabase.createClient(C.url, C.key);
+  const tell = () => { try { document.dispatchEvent(new CustomEvent('pyk:change')); } catch (e) { /* ignore */ } };
+  const LINKEDIN_PAGE = 'https://www.linkedin.com/mypreferences/d/download-my-data';
+
+  const banner = document.createElement('div');
+  banner.className = 'pk-banner'; banner.hidden = true;
+  banner.innerHTML = '<span class="pk-dot" aria-hidden="true"></span><b>You may already know people at these firms.</b><span class="pk-sub">Add your LinkedIn connections and see who can introduce you.</span><span class="pk-m">This part works on a computer. Open regretamin.com/investors on your laptop to add your LinkedIn connections.</span><span class="pk-sp"></span><button type="button" class="pk-add">Add my connections</button>';
+  qbox.parentNode.insertBefore(banner, qbox);
+
+  const bar = document.createElement('div');
+  bar.className = 'pk-bar'; bar.hidden = true;
+  const tabsAt = () => document.querySelector('.mi-tabs') || document.getElementById('firms-list');
+  function drawBar() {
+    if (!PK.has()) { bar.hidden = true; return; }
+    const t = tabsAt(); if (t && bar.nextSibling !== t) t.parentNode.insertBefore(bar, t);
+    bar.hidden = false;
+    bar.innerHTML = '<span class="pk-sum">' + esc(api.summary(PK.data)) + '</span><button type="button" class="pk-link" data-a="replace">Replace file</button><button type="button" class="pk-link" data-a="delete">Delete</button><span class="pk-sp"></span>'
+      + '<span class="pk-leg"><span class="pk-sw" aria-hidden="true"></span>Yellow: we are not sure it is the same company</span>'
+      + '<label class="pk-first"><input type="checkbox" role="switch"' + (PK.first ? ' checked' : '') + '><span class="pk-tog" aria-hidden="true"></span>People I know first</label>';
+  }
+  bar.addEventListener('change', (e) => { if (e.target && e.target.matches('input[role="switch"]')) { PK.first = e.target.checked; tell(); } });
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.pk-link'); if (!b) return;
+    if (b.getAttribute('data-a') === 'replace') { open('ask'); return; }
+    if (!root.confirm('Delete your LinkedIn connections from Regretamin? This cannot be undone.')) return;
+    Promise.resolve(sb.rpc('li_delete')).then((r) => { if (r && r.error) return; PK.data = null; drawBar(); banner.hidden = false; tell(); }).catch(() => {});
+  });
+
+  // ---- the pop-up: ask (the steps and "Choose file"), reading, wrong (not LinkedIn's file), nobody (no investors among the connections)
+  let dlg = null, lastFocus = null;
+  const steps = '<ol class="pk-steps">'
+    + '<li><span class="pk-num">1</span><a class="pk-open" href="' + LINKEDIN_PAGE + '" target="_blank" rel="noopener">Open LinkedIn’s download page ↗</a></li>'
+    + '<li><span class="pk-num">2</span><span>On that page, press “Request archive”. If LinkedIn asks what you want, pick the option that includes Connections.</span></li>'
+    + '<li><span class="pk-num">3</span><span>LinkedIn emails you when the file is ready. This can take up to 24 hours. Then open the page again and press “Download archive”.</span></li>'
+    + '<li><span class="pk-num">4</span><span>Come back here and choose that file.</span></li></ol>';
+  const privacy = '<p class="pk-priv">We read only the connections list: name, company, title, profile link. Never messages. Only you see it, and you can delete it at any time.</p>';
+  function body(state, info) {
+    if (state === 'nobody') return '<h2 id="pk-t">You don’t have investors among your connections</h2><p class="pk-lead">We read all ' + esc(Number(info || 0).toLocaleString('en-US')) + ' of them. None works at a firm on this list or founded a startup these firms backed.</p><button type="button" class="pk-go pk-close2">Close</button>';
+    const zone = state === 'reading'
+      ? '<div class="pk-zone pk-busy" role="status"><b>Reading your file…</b><span class="pk-prog"><span></span></span><span class="pk-note">' + esc(info || 'Finding your connections.') + '</span></div>'
+      : '<div class="pk-zone">' + (state === 'wrong' ? '<b class="pk-err" role="alert">This is not the file from LinkedIn. We could not find a connections list in it.</b>' : '')
+        + '<button type="button" class="pk-go pk-pick">' + (state === 'wrong' ? 'Choose another file' : 'Choose file') + '</button><span class="pk-note">The ZIP from LinkedIn, as it is</span>'
+        + '<input type="file" class="pk-file" accept=".zip,.csv,application/zip,text/csv" hidden></div>';
+    return '<h2 id="pk-t">See who you already know</h2><p class="pk-lead">Upload your LinkedIn connections. We show which firms you can reach through someone you know.</p>'
+      + '<div class="pk-how"><span class="pk-cap">Get your file from LinkedIn</span>' + steps + '</div>' + zone + privacy;
+  }
+  function open(state, info) {
+    if (!dlg) {
+      dlg = document.createElement('div'); dlg.className = 'pk-veil';
+      dlg.innerHTML = '<div class="pk-box" role="dialog" aria-modal="true" aria-labelledby="pk-t"><button type="button" class="pk-x" aria-label="Close">×</button><div class="pk-in"></div></div>';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', (e) => {
+        if (e.target === dlg || (e.target.closest && e.target.closest('.pk-x, .pk-close2'))) { close(); return; }
+        if (e.target.closest && e.target.closest('.pk-pick')) { const f = dlg.querySelector('.pk-file'); if (f) f.click(); }
+      });
+      dlg.addEventListener('change', (e) => { if (e.target && e.target.classList.contains('pk-file') && e.target.files && e.target.files[0]) take(e.target.files[0]); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dlg && !dlg.hidden) close(); });
+      lastFocus = document.activeElement;
+    }
+    dlg.hidden = false;
+    dlg.querySelector('.pk-box').className = 'pk-box' + (state === 'nobody' ? ' pk-small' : '');
+    dlg.querySelector('.pk-in').innerHTML = body(state, info);
+    const f = dlg.querySelector('.pk-pick, .pk-close2, .pk-x'); if (f) f.focus();
+  }
+  function close() { if (dlg) dlg.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  banner.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.pk-add')) { lastFocus = e.target; open('ask'); } });
+
+  async function people() {
+    const r = await sb.rpc('li_people', { p_firm_ids: null });
+    return r && !r.error && Array.isArray(r.data) ? api.group(r.data) : null;
+  }
+  async function take(file) {
+    open('reading');
+    let rows = null;
+    try { rows = await api.readFile(file); } catch (e) { rows = null; }
+    if (!rows || !rows.length) { open('wrong'); return; }
+    open('reading', rows.length.toLocaleString('en-US') + ' connections found. Matching them to investors. A few seconds.');
+    const saved = await Promise.resolve(sb.rpc('li_save', { p_rows: rows })).catch(() => null);
+    if (!saved || saved.error) { open('wrong'); return; }
+    const g = await people().catch(() => null);
+    if (!g || !Object.keys(g.by).length) {             // nobody: nothing is kept, and the page stays as it was
+      await Promise.resolve(sb.rpc('li_delete')).catch(() => null);
+      PK.data = null; drawBar(); banner.hidden = false; tell();
+      open('nobody', rows.length);
+      return;
+    }
+    PK.data = g; banner.hidden = true; drawBar(); tell(); close();
+  }
+
+  Promise.resolve(sb.auth.getSession()).then(async (r) => {
+    if (!(r && r.data && r.data.session)) return;       // signed out: the page is as it is
+    const up = await sb.from('li_uploads').select('row_count').maybeSingle();
+    if (up && up.error) return;                         // the tables are not there: nothing shows
+    if (!up || !up.data) { banner.hidden = false; return; }
+    const g = await people();
+    if (g && Object.keys(g.by).length) { PK.data = g; drawBar(); tell(); } else banner.hidden = false;
+  }).catch(() => {});
+  document.addEventListener('pyk:tabs', drawBar);       // my-investors.js drew its tabs: the bar sits right above them
+})(typeof window !== 'undefined' ? window : this);

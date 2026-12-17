@@ -1,6 +1,8 @@
 /* My investors, step 4: the Save column (bookmark and cross), saved and crossed rows. Its own file, loaded by launch/js/my-investors.js
    with my-investors-save.js. Nothing here targets a live-page class. The bookmark and its colours follow the My firms page. */
-.mi-panel .mi-row{grid-template-columns:40px minmax(200px,1fr) 60px minmax(125px,.6fr) 74px 74px 84px 74px minmax(300px,2fr) 150px 66px}
+.mi-panel .mi-row{grid-template-columns:40px minmax(200px,1fr) 60px minmax(125px,.6fr) 112px 120px minmax(300px,2fr) 150px 66px}
+/* with the People you know column (the founder uploaded their LinkedIn file and it found someone) */
+.mi-panel.mi-haspk .mi-row{grid-template-columns:40px minmax(160px,1fr) 60px minmax(105px,.6fr) 112px 120px minmax(180px,1.4fr) minmax(220px,1.6fr) 150px 66px;align-items:center}
 .mi-row .mi-sv{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .mi-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mi-sv button{width:28px;height:28px;padding:0;border:1px solid #8A9893;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#10201C}
