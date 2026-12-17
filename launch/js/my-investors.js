@@ -234,6 +234,8 @@
   })();
 
   // ---- DOM: the tabs and the table live between the filters and the live list.
+  const IK = 'iknow';                                    // the tab "Investors I know" (not a report)
+  let ik = false, lastReport = null, qph = null;
   const tabsEl = document.createElement('div');
   tabsEl.className = 'mi-tabs'; tabsEl.setAttribute('role', 'tablist'); tabsEl.setAttribute('aria-label', 'Investors'); tabsEl.hidden = true;
   const panel = document.createElement('div');
@@ -355,10 +357,29 @@
     if (b) b.setAttribute('aria-expanded', 'false');
   }
   function drawTabs() {
-    const all = '<button type="button" role="tab" class="mi-tab' + (current ? '' : ' on') + '" aria-selected="' + (current ? 'false' : 'true') + '" data-r="">All investors</button>';
-    if (window.PYK) window.PYK.report = current || null;          // the card's message is written for the open startup
+    const home = !current && !ik;
+    const all = '<button type="button" role="tab" class="mi-tab' + (home ? ' on' : '') + '" aria-selected="' + (home ? 'true' : 'false') + '" data-r="">All investors</button>';
+    const know = PKon() ? '<button type="button" role="tab" class="mi-tab' + (ik ? ' on' : '') + '" aria-selected="' + (ik ? 'true' : 'false') + '" data-r="' + IK + '">Investors I know</button>' : '';
+    if (current) lastReport = current;
+    // The card's message is written for the open startup; on "Investors I know" for the one last opened, or the only one.
+    if (window.PYK) window.PYK.report = current || (ik ? (lastReport || (tabs.length === 1 ? tabs[0].report : null)) : null);
     try { document.dispatchEvent(new CustomEvent('pyk:tabs')); } catch (e) { /* ignore */ }
-    tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('');
+    tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('') + know;
+  }
+  // "Investors I know": the plain list. One line per firm, the firm on the left, then everyone the founder knows there.
+  // Firms with the most people first. Pressing a name opens the same card as in the table (people-you-know.js).
+  function knowRows() {
+    const P = window.PYK, by = (P.data && P.data.by) || {}, names = (P.data && P.data.names) || {}, t = (qin ? qin.value.trim() : '').toLowerCase();
+    return Object.keys(by).map((slug) => ({ slug: slug, name: names[slug] || slug, list: by[slug] }))
+      .filter((f) => !t || f.name.toLowerCase().indexOf(t) !== -1 || f.list.some((p) => p.person.toLowerCase().indexOf(t) !== -1))
+      .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
+  }
+  function drawKnow() {
+    const rows = knowRows();
+    panel.classList.remove('mi-haspk');
+    panel.innerHTML = '<div class="mi-ik">' + (rows.length ? rows.map((f) => '<div class="mi-ikr" data-slug="' + esc(f.slug) + '"><span class="mi-ikf">' + logo(f) + '<b>' + esc(f.name) + '</b></span>'
+      + '<span class="mi-ppl mi-ikp">' + f.list.map(window.PYK.lineHtml).join('') + '</span></div>').join('') : '<p class="hint mi-none">Nobody by that name.</p>') + '</div>';
+    paintCount(rows.length);
   }
   function drawTable(data) {
     const rows = view(current), fOn = filtersOn(readFilters());
@@ -370,16 +391,19 @@
     if (fOn) askFilters(current);
   }
   function show(report) {
-    current = report || null;
+    ik = report === IK && PKon();
+    current = ik || report === IK ? null : (report || null);
     ['firms-list', 'firms-none', 'firms-sentinel', 'firms-more', 'firms-miss'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
-      if (current) { if (el.dataset.miHid == null) { el.dataset.miHid = el.hidden ? '1' : '0'; } el.style.display = 'none'; }
+      if (current || ik) { if (el.dataset.miHid == null) { el.dataset.miHid = el.hidden ? '1' : '0'; } el.style.display = 'none'; }
       else { el.style.display = ''; delete el.dataset.miHid; }
     });
-    panel.hidden = !current;
+    panel.hidden = !(current || ik);
     drawTabs();
-    if (!current) { paintCount(null); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } return; }
+    if (qin) { if (qph == null) qph = qin.placeholder; qin.placeholder = ik ? 'Search an investor or a person' : qph; }
+    if (ik) { drawKnow(); try { history.replaceState(null, '', '#iknow'); } catch (e) { /* ignore */ } return; }
+    if (!current) { paintCount(null); if (!(report === IK || (/^#iknow/.test(location.hash || '') && !PKon()))) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } } return; }
     try { history.replaceState(null, '', '#startup=' + encodeURIComponent(current)); } catch (e) { /* ignore */ }
     term = qin ? qin.value.trim() : '';
     if (lists[current]) { drawTable(lists[current]); loadAndRun(report); return; }
@@ -428,7 +452,13 @@
   document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('.mi-panel')) closeLegend(); });
 
   // The founder's LinkedIn file arrived, was deleted, or "People I know first" changed: the open tab is drawn again.
-  document.addEventListener('pyk:change', () => { if (current && lists[current]) drawTable(lists[current]); });
+  // The tab "Investors I know" exists only while there is someone to list, with or without a startup tab.
+  document.addEventListener('pyk:change', () => {
+    if (ik && !PKon()) { show(null); return; }
+    if (PKon() || tabs.length) { tabsEl.hidden = false; drawTabs(); } else tabsEl.hidden = true;
+    if (ik) drawKnow(); else if (current && lists[current]) drawTable(lists[current]);
+    if (!current && !ik && PKon() && /^#iknow/.test(location.hash || '')) show(IK);
+  });
 
   // ---- data
   let sb = null;
@@ -474,6 +504,7 @@
   // Search on a startup tab: the rows of the tab at once, and the firms outside it from one call (mi_find) after a short pause.
   let ft = 0;
   if (qin) qin.addEventListener('input', () => {
+    if (ik) { drawKnow(); return; }
     if (!current) return;
     term = qin.value.trim();
     drawTable(lists[current]);
