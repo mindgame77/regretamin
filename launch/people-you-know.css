@@ -1,0 +1,65 @@
+/* People you know: the banner, the upload pop-up, the line above the tabs and the "People you know" cell.
+   Its own file, loaded by launch/js/people-you-know.js. Nothing here targets a live-page class. */
+.pk-banner[hidden],.pk-bar[hidden],.pk-veil[hidden]{display:none}
+.pk-banner{display:flex;align-items:center;gap:12px;min-height:56px;box-sizing:border-box;margin:0 0 14px;padding:8px 8px 8px 16px;border-radius:12px;background:#10201C;color:#fff;font:15px 'Geist',system-ui,sans-serif}
+.pk-banner b{font-weight:600;font-size:16px}
+.pk-banner .pk-sub{color:#C9D3CF}
+.pk-sp{flex:1}
+.pk-dot{width:10px;height:10px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 4px rgba(229,72,77,.25);flex:none}
+.pk-add{height:40px;padding:0 16px;border:0;border-radius:9px;background:#F0861E;color:#10201C;font:600 15px 'Geist',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.pk-add:hover{background:#F59A3C}
+
+.pk-bar{display:flex;align-items:center;gap:16px;min-height:32px;margin:0 0 10px;font:14px 'Geist',system-ui,sans-serif;color:#10201C;flex-wrap:wrap}
+.pk-link{border:0;background:none;padding:0;font:13px 'Geist',system-ui,sans-serif;color:#586964;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pk-link:hover{color:#10201C}
+.pk-leg{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#586964;white-space:nowrap}
+.pk-sw{width:14px;height:14px;border-radius:4px;background:#FFF1B8;border:1px solid #E5CF73}
+.pk-first{display:inline-flex;align-items:center;gap:9px;font-weight:500;white-space:nowrap;cursor:pointer}
+.pk-first input{position:absolute;opacity:0;width:1px;height:1px}
+.pk-tog{width:34px;height:20px;border-radius:10px;background:#8A9893;position:relative;flex:none;transition:background .12s}
+.pk-tog:after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff;transition:left .12s}
+.pk-first input:checked+.pk-tog{background:#10201C}
+.pk-first input:checked+.pk-tog:after{left:16px}
+.pk-first input:focus-visible+.pk-tog{outline:2px solid #10201C;outline-offset:2px}
+
+/* the cell in a My investors row: one person a line, the whole list */
+.mi-ppl{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:8px 0;font:14px/20px 'Geist',system-ui,sans-serif}
+.pk-l{min-width:0}
+.pk-l.pk-q{background:#FFF1B8;border-radius:4px;padding:0 5px;margin-left:-5px;align-self:flex-start}
+.pk-n{color:#10201C;text-decoration:underline;text-decoration-color:#8A9893;text-underline-offset:3px}
+a.pk-n:hover{text-decoration-color:#10201C}
+.pk-r{color:#586964}
+.pk-q .pk-r{color:#6B5300}
+
+.pk-veil{position:fixed;inset:0;z-index:1000;background:rgba(16,32,28,.45);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.pk-box{position:relative;width:600px;max-width:100%;box-sizing:border-box;background:#fff;border:1px solid #E2E7E5;border-radius:16px;padding:28px;box-shadow:0 18px 50px rgba(16,32,28,.18);font:15px/22px 'Geist',system-ui,sans-serif;color:#10201C}
+.pk-box.pk-small{width:520px}
+.pk-in{display:flex;flex-direction:column;gap:18px}
+.pk-x{position:absolute;right:14px;top:14px;width:44px;height:44px;border:0;background:none;font:400 26px/1 'Geist',system-ui,sans-serif;color:#10201C;cursor:pointer;border-radius:10px}
+.pk-x:hover{background:#F3F5F4}
+.pk-box h2{margin:0;padding-right:36px;font:600 24px/30px 'Geist',system-ui,sans-serif;letter-spacing:-.4px}
+.pk-lead{margin:-10px 0 0;color:#586964}
+.pk-how{display:flex;flex-direction:column;gap:10px}
+.pk-cap{font:12px 'Geist Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#586964}
+.pk-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:21px}
+.pk-steps li{display:flex;gap:10px;align-items:flex-start}
+.pk-steps li:first-child{align-items:center}
+.pk-num{width:22px;height:22px;border-radius:50%;background:#F3F5F4;border:1px solid #E2E7E5;font:500 12px/22px 'Geist Mono',ui-monospace,monospace;text-align:center;flex:none}
+.pk-open{height:40px;padding:0 14px;border:1.5px solid #10201C;border-radius:9px;font:600 14px/37px 'Geist',system-ui,sans-serif;color:#10201C;text-decoration:none;box-sizing:border-box}
+.pk-open:hover{background:#F3F5F4}
+.pk-zone{border:1.5px dashed #8A9893;border-radius:12px;padding:18px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;background:#F3F5F4}
+.pk-zone.pk-busy{border-style:solid;border-color:#E2E7E5;align-items:stretch}
+.pk-go{height:44px;padding:0 20px;border:0;border-radius:10px;background:#F0861E;color:#10201C;font:600 15px 'Geist',system-ui,sans-serif;cursor:pointer}
+.pk-go:hover{background:#F59A3C}
+.pk-close2{align-self:flex-start;padding:0 24px}
+.pk-note{font-size:13px;color:#586964}
+.pk-err{font:600 14px/20px 'Geist',system-ui,sans-serif;color:#B3382C;text-align:center}
+.pk-prog{height:8px;border-radius:4px;background:#E2E7E5;overflow:hidden;display:block}
+.pk-prog span{display:block;width:40%;height:8px;border-radius:4px;background:#F0861E;animation:pk-run 1.1s ease-in-out infinite alternate}
+@keyframes pk-run{from{margin-left:0}to{margin-left:60%}}
+@media (prefers-reduced-motion:reduce){.pk-prog span{animation:none;width:100%}}
+.pk-priv{margin:0;padding-top:14px;border-top:1px solid #E2E7E5;font-size:13px;line-height:19px;color:#586964}
+.pk-m{display:none;color:#C9D3CF;font-size:14px;line-height:20px}
+@media (max-width:1100px){.pk-banner .pk-sub{display:none}}
+/* a phone: no upload here, only the notice (founder, 17 Dec) */
+@media (max-width:640px){.pk-banner{flex-wrap:wrap;padding:14px}.pk-banner .pk-add,.pk-banner .pk-sp{display:none}.pk-m{display:block;flex-basis:100%}.pk-bar{display:none}}

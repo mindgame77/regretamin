@@ -40,7 +40,7 @@
     if (f.light === 'q') {
       return '<span class="mi-c"><span class="mi-says">Stated</span></span>';   // plain text, not a link; the word is the founder's choice (30 Nov)
     }
-    return '<span class="mi-c">' + num(f.sector5) + '</span>';
+    return '<span class="mi-c">' + pair(f.sector2, f.sector5) + '</span>';
   }
   function flag(cc) {
     cc = String(cc || '').trim().toUpperCase();
@@ -85,6 +85,10 @@
     return '<span class="frow mi-act"><span class="fact">' + (a ? '<span class="alab ' + a.cls + '">' + esc(a.text) + '</span>' : '') + signals(f) + '</span></span>';
   }
   const num = (n) => (n == null || Number(n) === 0) ? '<span class="mi-zero">0</span>' : esc(Number(n).toLocaleString('en-US'));
+  // Two years, then five years in brackets: "67 (218)" (founder, 17 Dec). A list made before the 2-year sector count existed shows the 5-year one alone.
+  const pair = (a, b) => (a == null ? '' : num(a) + ' ') + '<span class="mi-p5">(' + esc(Number(b || 0).toLocaleString('en-US')) + ')</span>';
+  // People you know (launch/js/people-you-know.js): the column exists only when the founder's LinkedIn file found someone.
+  const PKon = () => !!(window.PYK && window.PYK.has());
   function rowHtml(x, i) {
     const f = x.f, SV = window.MiSave;
     const place = [f.city, f.state && f.country === 'US' ? f.state : ''].filter(Boolean).join(', ') || f.country || '';
@@ -94,18 +98,21 @@
       + '<a class="fnm" href="' + href(f.slug) + '" target="_blank" rel="noopener">' + logo(f) + '<b>' + esc(f.name) + '</b><span class="mi-vh">, opens in a new tab</span></a>'
       + fitCell(f)
       + '<span class="fcity">' + flag(f.country) + esc(place) + '</span>'
-      + '<span class="mi-c">' + num(f.stage2) + '</span><span class="mi-c">' + num(f.stage5) + '</span>' + sectorCell(f) + '<span class="mi-c">' + num(f.geo5) + '</span>'
+      + '<span class="mi-c">' + pair(f.stage2, f.stage5) + '</span>' + sectorCell(f)
       + '<span class="mi-want"></span>'
+      + (PKon() ? window.PYK.cellHtml(window.PYK.list(f.slug)) : '')
       + activity(f)
       + (SV ? SV.cell(x.state, f.name) : '')
       + '</div>';
   }
   // [label, cell class, sort key]; no key = not sortable (the number, Fit and Save)
-  const HEAD = [['#', 'mi-n', ''], ['Investor', '', 'name'], ['Fit', 'mi-fit', ''], ['Based in', '', 'place'], ['Stage 2y', 'mi-c', 'stage2'], ['Stage 5y', 'mi-c', 'stage5'], ['Sector 5y', 'mi-c', 'sector5'], ['Geo 5y', 'mi-c', 'geo5'], ['They want / You have', 'mi-want', 'want'], ['Activity', 'fact', 'activity']];
+  const HEAD0 = [['#', 'mi-n', ''], ['Investor', '', 'name'], ['Fit', 'mi-fit', ''], ['Based in', '', 'place'], ['Stage 2y (5y)', 'mi-c', 'stage2'], ['Sector 2y (5y)', 'mi-c', 'sector2'], ['They want / You have', 'mi-want', 'want']];
+  const HEAD1 = [['Activity', 'fact', 'activity']];
+  const heads = () => HEAD0.concat(PKon() ? [['People you know', 'mi-pplh', 'people']] : [], HEAD1);
   const sorts = {};                                   // report -> { key, asc } or nothing: the engine's order
   function headHtml() {
     const SV = window.MiSave, cur = sorts[current];
-    return '<div class="mi-row mi-h">' + HEAD.map((h) => {
+    return '<div class="mi-row mi-h">' + heads().map((h) => {
       if (h[0] === 'Fit') {                              // Fit sorts (gold, green, blue, ?, red); the ? beside it is the legend
         const on = cur && cur.key === 'fit';
         return '<span class="mi-fit">' + (SV ? '<button type="button" class="mi-sort' + (on ? ' sorted' : '') + '" data-sort="fit" aria-sort="' + (on ? (cur.asc ? 'ascending' : 'descending') : 'none') + '">Fit' + (on ? '<span class="arrow">' + (cur.asc ? '\u2191' : '\u2193') + '</span>' : '') + '</button>' : '<span>Fit</span>')
@@ -299,10 +306,25 @@
     let rows = term ? SV.search(term, ord, (found[report] || {})[SV.fold(term)] || [], saves[report] || []) : ord;
     const fl = readFilters();
     if (filtersOn(fl)) { const ok = (okBy[report] || {})[JSON.stringify(fl)] || {}; rows = rows.filter((x) => ok[x.f.slug] === true); }
-    return SV.sortRows(rows, sorts[report], {
+    const pk = PKon() ? (f) => window.PYK.list(f.slug).length : null;
+    if (pk && sorts[report] && (sorts[report].key === 'people' || sorts[report].key === 'sector2')) {
+      // these two are not columns the Save file knows: sorted here, saved rows first and crossed rows last as everywhere
+      const k = sorts[report].key, dir = sorts[report].asc ? 1 : -1, grp = (x) => (x.state === 'saved' ? 0 : x.state === 'crossed' ? 3 : x.found ? 2 : 1);
+      const val = (f) => (k === 'people' ? pk(f) : Number(f.sector2 != null ? f.sector2 : f.sector5) || 0);
+      return rows.map((x, i) => ({ x: x, i: i })).sort((A, B) => grp(A.x) - grp(B.x) || dir * (val(A.x.f) - val(B.x.f)) || A.i - B.i).map((o) => o.x);
+    }
+    if (!pk && sorts[report] && sorts[report].key === 'sector2') {
+      const dir = sorts[report].asc ? 1 : -1, grp = (x) => (x.state === 'saved' ? 0 : x.state === 'crossed' ? 3 : x.found ? 2 : 1);
+      const val = (f) => Number(f.sector2 != null ? f.sector2 : f.sector5) || 0;
+      return rows.map((x, i) => ({ x: x, i: i })).sort((A, B) => grp(A.x) - grp(B.x) || dir * (val(A.x.f) - val(B.x.f)) || A.i - B.i).map((o) => o.x);
+    }
+    const out = SV.sortRows(rows, sorts[report], {
       activity: (f) => { const r = window.RegretActivity, a = r && f.activity ? r.fromText(f.activity) : null; return a ? a.rank : null; },
       want: (f) => matched((wants[report] || {})[f.slug]).length
     });
+    // "People I know first" (on unless the founder turns it off): with no column sort chosen, the firms where they know someone lead, in the same order as before.
+    if (pk && window.PYK.first && !(sorts[report] && sorts[report].key)) return out.filter((x) => pk(x.f) > 0 && x.state !== 'crossed').concat(out.filter((x) => !(pk(x.f) > 0 && x.state !== 'crossed')));
+    return out;
   }
   // Asks the server about the firms of this tab that have not been asked about for the current filters, then draws again.
   function askFilters(report) {
@@ -334,11 +356,13 @@
   }
   function drawTabs() {
     const all = '<button type="button" role="tab" class="mi-tab' + (current ? '' : ' on') + '" aria-selected="' + (current ? 'false' : 'true') + '" data-r="">All investors</button>';
+    try { document.dispatchEvent(new CustomEvent('pyk:tabs')); } catch (e) { /* ignore */ }
     tabsEl.innerHTML = all + tabs.map((t) => '<button type="button" role="tab" class="mi-tab' + (current === t.report ? ' on' : '') + '" aria-selected="' + (current === t.report ? 'true' : 'false') + '" data-r="' + esc(t.report) + '">' + esc(t.name) + '</button>').join('');
   }
   function drawTable(data) {
     const rows = view(current), fOn = filtersOn(readFilters());
     const none = waiting && fOn ? 'Applying the filters' : fOn ? 'No firm on this list matches these filters.' : term ? 'No firm by that name.' : 'No investors on this list.';
+    panel.classList.toggle('mi-haspk', PKon());
     panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">' + none + '</p>') + '</div>' + legendHtml();
     paintCount(rows.length);
     paintWants();
@@ -401,6 +425,9 @@
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLegend(); });
   document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('.mi-panel')) closeLegend(); });
+
+  // The founder's LinkedIn file arrived, was deleted, or "People I know first" changed: the open tab is drawn again.
+  document.addEventListener('pyk:change', () => { if (current && lists[current]) drawTable(lists[current]); });
 
   // ---- data
   let sb = null;
