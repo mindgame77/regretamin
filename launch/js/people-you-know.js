@@ -234,7 +234,7 @@
   function drawCard() { if (card && st) card.innerHTML = api.cardHtml(st); }
   function closeCard() { if (card) card.hidden = true; st = null; if (from && from.focus) from.focus(); from = null; }
   function place() {
-    const r = from.getBoundingClientRect(), w = 440, h = card.offsetHeight, sx = root.scrollX || 0, sy = root.scrollY || 0;
+    const r = ((from.closest && from.closest('.pk-l')) || from).getBoundingClientRect(), w = 440, h = card.offsetHeight, sx = root.scrollX || 0, sy = root.scrollY || 0;
     const left = Math.max(16, Math.min(r.left, document.documentElement.clientWidth - w - 16));
     const below = r.bottom + 8 + h <= root.innerHeight || r.top - 8 - h < 0;
     card.style.left = (left + sx) + 'px';
