@@ -36,7 +36,7 @@ async function run(ctx) {
 
   const got = await search(env, checkAsk(todo));
   // The model could not be reached: nothing is saved, so the next visit tries these people again.
-  if (got.error) return json({ error: got.error, done: true });
+  if (got.error) return json({ error: got.error, why: got.why || '', done: true });
   const answers = readAnswers(got.content, todo);
   const saved = await rpc('li_verdicts', { p_items: answers });
   if (saved == null) return json({ error: 'save_failed', done: true });

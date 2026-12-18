@@ -38,7 +38,7 @@ export async function run(env, key, deps) {
     if (!todo.user || !Array.isArray(todo.items) || !todo.items.length) break;      // nobody is waiting
     user = todo.user;
     const got = await ask(env, checkAsk(todo.items));
-    if (got.error) return json({ error: got.error, checked, confirmed });           // nothing saved: these people are tried again later
+    if (got.error) return json({ error: got.error, why: got.why || '', checked, confirmed });           // nothing saved: these people are tried again later
     const answers = readAnswers(got.content, todo.items);
     const saved = await rpc('li_bg_verdicts', { p_key: key, p_user: user, p_items: answers });
     if (saved == null) return json({ error: 'save_failed', checked, confirmed });
