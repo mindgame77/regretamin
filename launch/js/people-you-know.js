@@ -295,8 +295,13 @@
   document.addEventListener('pyk:change', () => { if (st) closeCard(); });
 
   async function people() {
-    const r = await sb.rpc('li_people', { p_firm_ids: null });
-    return r && !r.error && Array.isArray(r.data) ? api.group(r.data) : null;
+    const got = await Promise.all([sb.rpc('li_people', { p_firm_ids: null }), Promise.resolve(sb.rpc('li_places')).catch(() => null)]);
+    const r = got[0], pl = got[1];
+    if (!(r && !r.error && Array.isArray(r.data))) return null;
+    const g = api.group(r.data);
+    g.places = {};                                      // where each firm is based, for "Investors I know"
+    ((pl && !pl.error && Array.isArray(pl.data)) ? pl.data : []).forEach((x) => { if (x && x.firm_slug) g.places[x.firm_slug] = { city: x.city || '', state: x.state || '', country: x.country || '' }; });
+    return g;
   }
   // The web check for the people our database cannot confirm: a few per call until the server says done. Silent: nothing on the
   // page says it runs; when someone is confirmed the table is drawn again with them in it. onFirst: called at the first person found.
