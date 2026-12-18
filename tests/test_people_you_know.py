@@ -42,3 +42,9 @@ def test_nothing_on_the_page_is_marked_unsure():
 def test_the_intro_message_rules():
     r = subprocess.run(["node", "--test", "launch/functions/api/_li/message.test.mjs"], cwd=ROOT, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_background_check_handler():
+    r = subprocess.run(["node", "--test", "launch/functions/api/_li/run.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
