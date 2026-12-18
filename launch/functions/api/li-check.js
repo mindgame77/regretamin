@@ -28,6 +28,7 @@ async function run(ctx) {
   const rpc = async (fn, args) => {
     try { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: mine, body: JSON.stringify(args) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
   };
+  await rpc('li_touch', {});                       // our own data moves: the kept list of people is worked out again once a day
   const todo = await rpc('li_todo', { p_limit: BATCH });
   if (!Array.isArray(todo)) return json({ error: 'not_ready', done: true });
   if (!todo.length) return json({ done: true, checked: 0, confirmed: 0 });
