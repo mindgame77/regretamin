@@ -19,7 +19,13 @@ export async function search(env, ask) {
           tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCHES, blocked_domains: ['linkedin.com'] }] }),
       });
     } catch (e) { return { error: 'model_unreachable' }; }
-    if (!r.ok) return { error: `model_${r.status}` };
+    if (!r.ok) {
+      // The model's own reason (its error type and the start of its message), so a refusal can be told from a bad request.
+      // The provider's error text describes the request's shape, never the people in it; it is cut short all the same.
+      let why = '';
+      try { const e = await r.json(); why = [e && e.error && e.error.type, e && e.error && e.error.message].filter(Boolean).join(': ').replace(/\s+/g, ' ').slice(0, 160); } catch (x) { why = ''; }
+      return { error: `model_${r.status}`, why };
+    }
     const out = await r.json();
     content.push(...(out.content || []));
     if (out.stop_reason !== 'pause_turn') break;
