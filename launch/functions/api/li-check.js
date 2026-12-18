@@ -4,10 +4,11 @@
 // each; li_verdicts saves the answers, once. li_people then shows only the confirmed ones. The founder sees nothing of this.
 // Needs the Cloudflare secret ANTHROPIC_API_KEY. LI_MODEL may name another Claude model.
 // Nothing about a person is logged: the answer carries counts only.
-import { checkPrompt, checkAsk, readAnswers } from './_li/check.js';
+import { checkAsk, readAnswers } from './_li/check.js';
+import { search } from './_li/search.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const BATCH = 4, SEARCHES = 10, TURNS = 3;
+const BATCH = 4;
 
 export async function onRequestPost(ctx) {
   const work = run(ctx);
@@ -40,28 +41,4 @@ async function run(ctx) {
   const saved = await rpc('li_verdicts', { p_items: answers });
   if (saved == null) return json({ error: 'save_failed', done: true });
   return json({ done: false, checked: answers.length, people: new Set(todo.map((t) => t.slug)).size, confirmed: answers.filter((a) => a.status === 'yes').length });
-}
-
-// The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.
-async function search(env, ask) {
-  const model = /^claude/.test(env.LI_MODEL || '') ? env.LI_MODEL : 'claude-sonnet-5-5';
-  const content = [];
-  for (let turn = 0; turn < TURNS; turn++) {
-    const messages = [{ role: 'user', content: ask }];
-    if (content.length) messages.push({ role: 'assistant', content });
-    let r;
-    try {
-      r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: 3000, system: checkPrompt(), messages,
-          tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: SEARCHES, blocked_domains: ['linkedin.com'] }] }),
-      });
-    } catch (e) { return { error: 'model_unreachable' }; }
-    if (!r.ok) return { error: `model_${r.status}` };
-    const out = await r.json();
-    content.push(...(out.content || []));
-    if (out.stop_reason !== 'pause_turn') break;
-  }
-  return { content };
 }
