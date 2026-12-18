@@ -6,8 +6,12 @@
 .pk-banner .pk-sub{color:#C9D3CF}
 .pk-sp{flex:1}
 .pk-dot{width:10px;height:10px;border-radius:50%;background:#E5484D;box-shadow:0 0 0 4px rgba(229,72,77,.25);flex:none}
-.pk-add{height:40px;padding:0 16px;border:0;border-radius:9px;background:#F0861E;color:#10201C;font:600 15px 'Geist',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.pk-add:hover{background:#F59A3C}
+.pk-add{height:40px;padding:0 16px;border:0;border-radius:9px;background:#F0861E;color:#10201C;font:600 15px 'Geist',system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .12s,transform .12s,box-shadow .12s}
+/* a clear answer to the pointer: the amber button turns white, lifts a little and glows */
+.pk-add:hover{background:#fff;transform:translateY(-1px);box-shadow:0 0 0 3px rgba(240,134,30,.55)}
+.pk-add:active{transform:none;background:#FFE3C4}
+.pk-add:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.pk-add{transition:none}.pk-add:hover{transform:none}}
 
 .pk-bar{display:flex;align-items:center;gap:16px;min-height:32px;margin:0 0 10px;font:14px 'Geist',system-ui,sans-serif;color:#10201C;flex-wrap:wrap}
 .pk-link{border:0;background:none;padding:0;font:13px 'Geist',system-ui,sans-serif;color:#586964;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
