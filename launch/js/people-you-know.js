@@ -308,27 +308,29 @@
   // The web check for the people our database cannot confirm: a few per call until the server says done. Silent: nothing on the
   // page says it runs; when someone is confirmed the table is drawn again with them in it. onFirst: called at the first person found.
   // While it runs, one small line in the bar says how many people are still being checked; it goes away when the check ends.
-  let checking = false, checkLeft = 0;
-  function countLeft() {
-    Promise.resolve(sb.rpc('li_todo_left')).then((r) => { if (checking && r && !r.error && typeof r.data === 'number') { checkLeft = r.data; drawBar(); } }).catch(() => {});
-  }
+  let checking = false, checkLeft = 0, lastLeft = null;
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The web check runs on our side, in order: the research bot, then the second bot, then the paid model (li_bot_todo in the
+  // database). The page does not check anyone itself: it watches how many people are still waiting, twice a minute, and draws
+  // the table again when someone was confirmed. onFirst: called at the first person found.
   async function runCheck(onFirst) {
     if (checking) return false;
     checking = true;
-    let any = false;
+    let any = false, prev = null;
     try {
-      for (let i = 0; i < 400; i++) {
-        if (i % 5 === 0) countLeft();                     // the real number, now and again every few rounds
-        const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
-        if (!tok) break;
-        const r = await fetch('/api/li-check', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: '{}' }).catch(() => null);
-        const j = r && r.ok ? await r.json().catch(() => null) : null;
-        if (!j || j.error || j.done) break;
-        if (checkLeft > 0 && j.people > 0) { checkLeft = Math.max(1, checkLeft - j.people); drawBar(); }
-        if (j.confirmed > 0) {
+      Promise.resolve(sb.rpc('li_touch')).catch(() => {});   // our own data moves: the kept list is worked out again once a day
+      for (let i = 0; i < 240; i++) {                         // two hours of an open page at most
+        const r = await Promise.resolve(sb.rpc('li_todo_left')).catch(() => null);
+        const left = r && !r.error && typeof r.data === 'number' ? r.data : null;
+        if (left == null) break;
+        lastLeft = left;
+        if (prev != null && left < prev) {
           const g = await people().catch(() => null);
-          if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; drawBar(); tell(); if (!any && onFirst) onFirst(); any = true; }
+          if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; tell(); if (!any && onFirst) onFirst(); any = true; }
         }
+        prev = left; checkLeft = left; drawBar();
+        if (left === 0) break;
+        await pause(30000);
       }
     } finally { checking = false; checkLeft = 0; drawBar(); }
     return any;
@@ -341,12 +343,15 @@
     open('reading', rows.length.toLocaleString('en-US') + ' connections found. Matching them to investors. A few seconds.');
     const saved = await Promise.resolve(sb.rpc('li_save', { p_rows: rows })).catch(() => null);
     if (!saved || saved.error) { open('wrong'); return; }
+    // Wake the research bot: it takes the people to check at once. Nothing waits for it.
+    Promise.resolve(sb.auth.getSession()).then((ss) => { const tok = ss && ss.data && ss.data.session && ss.data.session.access_token; if (tok) fetch('/api/li-ping', { method: 'POST', headers: { authorization: 'Bearer ' + tok } }).catch(() => {}); }).catch(() => {});
     const g = await people().catch(() => null);
     if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; drawBar(); tell(); close(); runCheck(); return; }
     // Nobody our database can confirm. Some may still be confirmed on the web: the pop-up waits for the first one.
-    open('reading', rows.length.toLocaleString('en-US') + ' connections found. Checking them online. This can take a few minutes.');
+    open('reading', rows.length.toLocaleString('en-US') + ' connections found. Checking them online. This can take up to an hour.');
     const found = await runCheck(close);
     if (found) return;
+    if (lastLeft !== 0) { close(); banner.hidden = false; return; }   // still being checked: the file is kept, and they appear on a later visit
     await Promise.resolve(sb.rpc('li_delete')).catch(() => null);   // nobody: nothing is kept, and the page stays as it was
     PK.data = null; drawBar(); banner.hidden = false; tell();
     open('nobody', rows.length);

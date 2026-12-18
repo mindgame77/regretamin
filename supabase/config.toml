@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.deck-research-bot]
 verify_jwt = false
+
+[functions.li-check-bot]
+verify_jwt = false
