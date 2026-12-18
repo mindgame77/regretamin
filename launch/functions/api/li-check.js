@@ -39,7 +39,7 @@ async function run(ctx) {
   const answers = readAnswers(got.content, todo);
   const saved = await rpc('li_verdicts', { p_items: answers });
   if (saved == null) return json({ error: 'save_failed', done: true });
-  return json({ done: false, checked: answers.length, confirmed: answers.filter((a) => a.status === 'yes').length });
+  return json({ done: false, checked: answers.length, people: new Set(todo.map((t) => t.slug)).size, confirmed: answers.filter((a) => a.status === 'yes').length });
 }
 
 // The model with its web search tool. A long search can come back paused: the same conversation is sent again to carry on.

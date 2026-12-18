@@ -179,7 +179,9 @@
     if (!PK.has()) { bar.hidden = true; return; }
     const t = tabsAt(); if (t && bar.nextSibling !== t) t.parentNode.insertBefore(bar, t);
     bar.hidden = false;
-    bar.innerHTML = '<span class="pk-sum">' + esc(api.summary(PK.data)) + '</span><button type="button" class="pk-link" data-a="replace">Replace file</button><button type="button" class="pk-link" data-a="delete">Delete</button><span class="pk-sp"></span>'
+    bar.innerHTML = '<span class="pk-sum">' + esc(api.summary(PK.data)) + '</span><button type="button" class="pk-link" data-a="replace">Replace file</button><button type="button" class="pk-link" data-a="delete">Delete</button>'
+      + (checkLeft > 0 ? '<span class="pk-chk" role="status"><span class="pk-spin" aria-hidden="true"></span>Checking ' + checkLeft.toLocaleString('en-US') + ' more ' + (checkLeft === 1 ? 'person' : 'people') + ' online. They appear here as we confirm them.</span>' : '')
+      + '<span class="pk-sp"></span>'
       + '<label class="pk-first"><input type="checkbox" role="switch"' + (PK.first ? ' checked' : '') + '><span class="pk-tog" aria-hidden="true"></span>People I know first</label>';
   }
   bar.addEventListener('change', (e) => { if (e.target && e.target.matches('input[role="switch"]')) { PK.first = e.target.checked; tell(); } });
@@ -305,24 +307,30 @@
   }
   // The web check for the people our database cannot confirm: a few per call until the server says done. Silent: nothing on the
   // page says it runs; when someone is confirmed the table is drawn again with them in it. onFirst: called at the first person found.
-  let checking = false;
+  // While it runs, one small line in the bar says how many people are still being checked; it goes away when the check ends.
+  let checking = false, checkLeft = 0;
+  function countLeft() {
+    Promise.resolve(sb.rpc('li_todo_left')).then((r) => { if (checking && r && !r.error && typeof r.data === 'number') { checkLeft = r.data; drawBar(); } }).catch(() => {});
+  }
   async function runCheck(onFirst) {
     if (checking) return false;
     checking = true;
     let any = false;
     try {
       for (let i = 0; i < 400; i++) {
+        if (i % 5 === 0) countLeft();                     // the real number, now and again every few rounds
         const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
         if (!tok) break;
         const r = await fetch('/api/li-check', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: '{}' }).catch(() => null);
         const j = r && r.ok ? await r.json().catch(() => null) : null;
         if (!j || j.error || j.done) break;
+        if (checkLeft > 0 && j.people > 0) { checkLeft = Math.max(1, checkLeft - j.people); drawBar(); }
         if (j.confirmed > 0) {
           const g = await people().catch(() => null);
           if (g && Object.keys(g.by).length) { PK.data = g; banner.hidden = true; drawBar(); tell(); if (!any && onFirst) onFirst(); any = true; }
         }
       }
-    } finally { checking = false; }
+    } finally { checking = false; checkLeft = 0; drawBar(); }
     return any;
   }
   async function take(file) {

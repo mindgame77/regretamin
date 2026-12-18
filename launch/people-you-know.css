@@ -84,3 +84,7 @@ a.pk-n:hover{text-decoration-color:#10201C}
 .pk-co.pk-cw{background:none;border-color:#E2E7E5}
 .pk-cf{font-size:13px;line-height:18px;color:#586964}
 .pk-cout{color:#10201C}
+.pk-chk{display:inline-flex;align-items:center;gap:8px;font:13px 'Geist',system-ui,sans-serif;color:#586964;margin-left:8px;white-space:nowrap}
+.pk-spin{width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:2px solid #E2E7E5;border-top-color:#F0861E;display:inline-block;animation:pk-turn .9s linear infinite}
+@keyframes pk-turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pk-spin{animation:none}}
