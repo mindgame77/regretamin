@@ -59,7 +59,7 @@ begin
   if p_report is not null then rep := _mi_report(p_report); end if;
   if rep is not null then
     select l into ln from jsonb_array_elements(coalesce(mi_lines(p_report, array[p_firm_slug])->'firms'->0->'lines', '[]'::jsonb)) l
-     where jsonb_typeof(l->'have') = 'array' and jsonb_array_length(l->'have') > 0 limit 1;
+     where case when jsonb_typeof(l->'have') = 'array' then jsonb_array_length(l->'have') > 0 else false end limit 1;
   end if;
   select m.body into msg from li_messages m
    where m.user_id = u and m.li_slug = sl and m.firm_id = fid and m.report_key = coalesce(case when rep is not null then p_report::text end, '');
