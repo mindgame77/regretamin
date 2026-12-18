@@ -108,3 +108,5 @@ div.mi-row:not(.mi-h):hover{background:#FAFAFC}
 .mi-ikh .mi-ikf{font:inherit}
 .mi-ikh .mi-ikp{display:flex;align-items:center;padding:0 16px}
 .mi-sent{height:1px}
+a.mi-ikf{color:inherit;text-decoration:none}
+a.mi-ikf:hover b{text-decoration:underline}
