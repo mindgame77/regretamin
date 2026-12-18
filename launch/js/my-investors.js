@@ -370,14 +370,16 @@
   // Firms with the most people first. Pressing a name opens the same card as in the table (people-you-know.js).
   function knowRows() {
     const P = window.PYK, by = (P.data && P.data.by) || {}, names = (P.data && P.data.names) || {}, t = (qin ? qin.value.trim() : '').toLowerCase();
-    return Object.keys(by).map((slug) => ({ slug: slug, name: names[slug] || slug, list: by[slug] }))
+    const places = (P.data && P.data.places) || {};
+    return Object.keys(by).map((slug) => Object.assign({ slug: slug, name: names[slug] || slug, list: by[slug] }, places[slug] || {}))
       .filter((f) => !t || f.name.toLowerCase().indexOf(t) !== -1 || f.list.some((p) => p.person.toLowerCase().indexOf(t) !== -1))
       .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
   }
   function drawKnow() {
     const rows = knowRows();
     panel.classList.remove('mi-haspk');
-    panel.innerHTML = '<div class="mi-ik">' + (rows.length ? rows.map((f) => '<div class="mi-ikr" data-slug="' + esc(f.slug) + '"><span class="mi-ikf">' + logo(f) + '<b>' + esc(f.name) + '</b></span>'
+    panel.innerHTML = '<div class="mi-ik"><div class="mi-ikr mi-ikh"><span class="mi-ikn">#</span><span class="mi-ikf">Investor</span><span class="mi-ikc">Based in</span><span class="mi-ikp">People you know</span></div>' + (rows.length ? rows.map((f, i) => '<div class="mi-ikr" data-slug="' + esc(f.slug) + '"><span class="mi-ikn">' + (i + 1) + '</span><span class="mi-ikf">' + logo(f) + '<b>' + esc(f.name) + '</b></span>'
+      + '<span class="mi-ikc">' + flag(f.country) + esc([f.city, f.state && f.country === 'US' ? f.state : ''].filter(Boolean).join(', ') || f.country || '') + '</span>'
       + '<span class="mi-ppl mi-ikp">' + f.list.map(window.PYK.lineHtml).join('') + '</span></div>').join('') : '<p class="hint mi-none">Nobody by that name.</p>') + '</div>';
     paintCount(rows.length);
   }
