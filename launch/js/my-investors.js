@@ -162,13 +162,17 @@
             + l.have.map((h) => '<span class="mi-oh">' + esc(h) + '</span>').join('') : '') + '</div>';
     }).join('') + '</div>';
   }
-  function paintWants() {
+  // only: the rows just added by scrolling; without it every row on the page is painted.
+  function paintWants(only) {
     if (!current) return;
     const w = wants[current] || {};
-    panel.querySelectorAll('.mi-table > .mi-row[data-slug]').forEach((row) => {
+    const all = only || panel.querySelectorAll('.mi-table > .mi-row[data-slug]');
+    // Every row has the same columns, so the cell's width is read once: reading it per row made the browser lay the table out per row.
+    const one = panel.querySelector('.mi-table > .mi-row[data-slug] .mi-want');
+    const room = Math.max(60, (one ? one.clientWidth : 0) - 150);     // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
+    all.forEach((row) => {
       const cell = row.querySelector('.mi-want'), slug = row.getAttribute('data-slug');
       if (!cell) return;
-      const room = Math.max(60, cell.clientWidth - 150);                // a quote is shown when it fits on its own line (the label and "+N more" take the rest)
       cell.innerHTML = wantCellHtml(w[slug], room);
       const next = row.nextElementSibling, isOpen = openFirm[current] === slug;   // any row opens, also one with no statements
       if (next && next.classList.contains('mi-open')) next.remove();
@@ -383,13 +387,45 @@
       + '<span class="mi-ppl mi-ikp">' + f.list.map(window.PYK.lineHtml).join('') + '</span></div>').join('') : '<p class="hint mi-none">Nobody by that name.</p>') + '</div>';
     paintCount(rows.length);
   }
+  // The table draws its first 50 rows; the rest are added 100 at a time as the founder scrolls (a long list drew 1,000 rows at
+  // once, and again for every update). The count, the sorting, the search and the filters still work on the whole list.
+  // A new tab, sort, search or filter starts again at 50; an update of the same view keeps what is already on the page.
+  const FIRST = 50, STEP = 100;
+  let limit = FIRST, viewKey = '', drawn = [], watchMore = null;
+  function more() {
+    if (!current || limit >= drawn.length) return;
+    const from = limit, table = panel.querySelector('.mi-table');
+    if (!table) return;
+    limit = Math.min(drawn.length, limit + STEP);
+    const last = table.lastElementChild;
+    table.insertAdjacentHTML('beforeend', drawn.slice(from, limit).map((x, i) => rowHtml(x, from + i)).join(''));
+    const added = []; for (let el = last ? last.nextElementSibling : table.firstElementChild; el; el = el.nextElementSibling) added.push(el);
+    paintWants(added);
+    watch();
+  }
+  function watch() {
+    if (watchMore) { watchMore.disconnect(); watchMore = null; }
+    const s = panel.querySelector('.mi-sent');
+    if (!s) return;
+    if (limit >= drawn.length) { s.remove(); return; }
+    if (!window.IntersectionObserver) { limit = drawn.length - STEP; more(); return; }   // an old browser: everything at once, as before
+    watchMore = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '800px 0px' });
+    watchMore.observe(s);
+  }
   function drawTable(data) {
-    const rows = view(current), fOn = filtersOn(readFilters());
+    const rows = view(current), fl = readFilters(), fOn = filtersOn(fl);
     const none = waiting && fOn ? 'Applying the filters' : fOn ? 'No firm on this list matches these filters.' : term ? 'No firm by that name.' : 'No investors on this list.';
+    const key = [current, JSON.stringify(sorts[current] || null), term, JSON.stringify(fl), PKon() && window.PYK.first ? 1 : 0].join('|');
+    if (key !== viewKey) { viewKey = key; limit = FIRST; }
+    const openAt = openFirm[current] ? rows.findIndex((x) => x.f.slug === openFirm[current]) : -1;   // an open firm is always on the page
+    if (openAt >= limit) limit = openAt + 1;
+    drawn = rows;
     panel.classList.toggle('mi-haspk', PKon());
-    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.map(rowHtml).join('') : '<p class="hint mi-none">' + none + '</p>') + '</div>' + legendHtml();
+    panel.innerHTML = '<div class="mi-table">' + headHtml() + (rows.length ? rows.slice(0, limit).map(rowHtml).join('') : '<p class="hint mi-none">' + none + '</p>') + '</div>'
+      + (rows.length > limit ? '<div class="mi-sent" aria-hidden="true"></div>' : '') + legendHtml();
     paintCount(rows.length);
     paintWants();
+    watch();
     if (fOn) askFilters(current);
   }
   function show(report) {
