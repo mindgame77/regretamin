@@ -35,3 +35,13 @@ test('the kept text: quotes off, one paragraph; empty, long or chatty answers ar
   assert.equal(tidyMessage(''), null); assert.equal(tidyMessage('x'.repeat(701)), null);
   assert.equal(tidyMessage('Here is a message you could send to Tessa today'), null);
 });
+
+import { grokBody as gB, grokText as gT, whyText as wT } from './message.js';
+test('Grok writes the message: the request, the text out, and the reason when it refuses', () => {
+  const b = gB(undefined, 'rules', 'facts');
+  assert.equal(b.model, 'grok-4.7'); assert.equal(gB('grok-4.5', 'r', 'f').model, 'grok-4.5'); assert.equal(gB('gpt-x; drop', 'r', 'f').model, 'grok-4.7');
+  assert.deepEqual(b.messages, [{ role: 'system', content: 'rules' }, { role: 'user', content: 'facts' }]);
+  assert.equal(gT({ choices: [{ message: { content: 'Hi Tessa, ...' } }] }), 'Hi Tessa, ...'); assert.equal(gT({}), ''); assert.equal(gT(null), '');
+  assert.equal(wT('grok', 400, '{"error":{"type":"invalid_request_error","message":"The model does not exist"}}'), 'grok 400 invalid_request_error: The model does not exist');
+  assert.equal(wT('grok', 401, '{"error":"Incorrect API key"}'), 'grok 401 Incorrect API key'); assert.equal(wT('claude', 500, '<html>'), 'claude 500');
+});
