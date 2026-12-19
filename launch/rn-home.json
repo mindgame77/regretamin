@@ -99,7 +99,18 @@
   "err_off_title": "Not open yet",
   "off_title": "Reports are paused for now",
   "off_sub": "We are not taking new decks at the moment. Nothing was uploaded. The map and the investors list work as usual.",
-  "off_map": "Open the map"
+  "off_map": "Open the map",
+  "tab_li": "LinkedIn connections",
+  "li_title": "Drop your LinkedIn connections here",
+  "li_sub": "The ZIP file LinkedIn sends you.",
+  "li_how": "How to get it",
+  "li_found": "{n} connections found.",
+  "li_change": "Choose another file",
+  "li_check": "See who I know",
+  "li_phone": "This part works on a computer. Open regretamin.com there to add your LinkedIn connections.",
+  "err_li_file": "This is not the file from LinkedIn. We could not find a connections list in it.",
+  "err_li_file_title": "That is not the LinkedIn file",
+  "err_li_none": "Add the file LinkedIn sent you first."
  },
  "stats": {
   "deals": {

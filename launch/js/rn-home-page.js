@@ -64,7 +64,17 @@
   // When the browser cannot keep the file over the trip, it is kept in memory only: it is lost when the page goes to Google.
   let mem = null;
 
-  const S = { tab: 'pdf', file: null, link: '', error: null, kind: 'in' };   // sign in comes first, sign up second (handoff)
+  // The LinkedIn tab (founder, 19 Dec): the file is read here, in the browser, by the same code the Investors page uses
+  // (people-you-know.js, loaded only when the tab is used). The rows wait in this browser through sign-in, like a deck does, and the
+  // Investors page saves them and shows "Investors I know". Nothing about the connections is sent before sign-in.
+  const LI_TO = '/investors/#iknow';
+  let pykLoad = null;
+  const pyk = () => pykLoad || (pykLoad = new Promise((ok, no) => {
+    if (window.PYK && window.PYK.readFile) return ok(window.PYK);
+    const el = document.createElement('script'); el.src = '/people-you-know.js'; el.onload = () => (window.PYK && window.PYK.readFile ? ok(window.PYK) : no(new Error('no reader'))); el.onerror = () => no(new Error('no reader'));
+    document.head.appendChild(el);
+  }).catch((e) => { pykLoad = null; throw e; }));
+  const S = { tab: 'pdf', file: null, li: null, link: '', error: null, kind: 'in' };   // sign in comes first, sign up second (handoff)
   const say = (html) => { root.innerHTML = html; };
   // The reading screen moves (a sliding bar, a spinning ring on the lines being worked on), so it must not be redrawn on every look at the
   // progress: that would restart every animation. Only the lines whose state changed are replaced.
@@ -85,13 +95,20 @@
     try { const q = await fetch('/api/report-status', { cache: 'no-store' }); const j = q.ok ? await q.json() : null; if (j && j.open === false) OPEN = false; } catch (e) { /* unknown: the box stays, /api/report still decides */ }
   }
   function showHome() {
-    say(H.home(W, STATS, { closed: !OPEN, tab: S.tab, file: S.file && { name: S.file.name, size: S.file.size }, link: S.link, error: S.error, photo: C.photo }));
+    say(H.home(W, STATS, { closed: !OPEN, tab: S.tab, file: S.file && { name: S.file.name, size: S.file.size }, li: S.li && { name: S.li.name, count: S.li.rows.length }, error: S.error, photo: C.photo }));
     S.error = null;
     const drop = $('#rh-drop'), pick = $('#rh-pick'), inp = $('#rh-file');
-    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { const l = $('#rh-link'); if (l) S.link = l.value; S.tab = b.dataset.tab; showHome(); }));
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab === 'li' ? 'li' : 'pdf'; if (S.tab === 'li') pyk().catch(() => {}); showHome(); }));
+    const how = $('#rh-how'); if (how) how.addEventListener('click', (e) => { e.stopPropagation(); pyk().then((P) => P.howTo()).catch(() => {}); });
     if (drop) {
-      const take = (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; return fail(bad, backToBox('pdf')); } S.file = f; showHome(); };
-      pick.addEventListener('click', (e) => { e.stopPropagation(); inp.click(); });
+      const takeLi = async (f) => {
+        let rows = null;
+        try { rows = await (await pyk()).readFile(f); } catch (e) { rows = null; }
+        if (!rows || !rows.length) { S.li = null; return fail('err_li_file', backToBox('li')); }
+        S.li = { name: f.name || 'LinkedIn connections', rows: rows }; showHome();
+      };
+      const take = S.tab === 'li' ? takeLi : (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; return fail(bad, backToBox('pdf')); } S.file = f; showHome(); };
+      if (pick) pick.addEventListener('click', (e) => { e.stopPropagation(); inp.click(); });
       drop.addEventListener('click', () => inp.click());
       drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
       inp.addEventListener('change', () => { if (inp.files[0]) take(inp.files[0]); });
@@ -115,11 +132,12 @@
       mem = { kind: 'file', file: S.file };
       await hold.put({ kind: 'file', file: S.file, name: S.file.name, size: S.file.size });
     } else {
-      const l = $('#rh-link'); S.link = l ? l.value : S.link;
-      const c = H.checkLink(S.link);
-      if (c.error) return fail(c.error, backToBox('link'));
-      mem = { kind: 'link', url: c.url };
-      await hold.put({ kind: 'link', url: c.url });
+      if (!S.li) return fail('err_li_none', backToBox('li'));
+      mem = { kind: 'li', rows: S.li.rows };
+      await hold.put({ kind: 'li', rows: S.li.rows, name: S.li.name });
+      const ses = await session();
+      if (ses) return location.assign(LI_TO);          // signed in already: the Investors page takes the held rows
+      return showAuth(S.kind);
     }
     next();
   }
@@ -200,7 +218,7 @@
 
   // An error screen: what went wrong, one button. What the button does is `retry`; by default it goes back to the box.
   const fail = (key, retry) => { say(H.stopped(W, key)); $('#rh-retry').addEventListener('click', () => (retry || showHome)()); };
-  const backToBox = (tab) => () => { if (tab) S.tab = tab; S.file = null; showHome(); };
+  const backToBox = (tab) => () => { if (tab) S.tab = tab === 'li' ? 'li' : 'pdf'; S.file = null; S.li = null; showHome(); };
   async function run(ses, extra, release) {
     const held = mem || (await hold.get());
     if (!held) { release(); return fail('err_gone'); }   // the browser lost it: back to the box, with one plain line
@@ -310,6 +328,9 @@
       if (g && g.status === 'done') return location.replace('/report-new/?report=' + encodeURIComponent(half));
       if (g && g.status === 'working' && g.job && g.job.kind === 'full') { sayReading(g.job); return follow(half, ses.access_token); }
     }
+    // Held LinkedIn connections (dropped before sign-in, in the last 30 minutes): on to the Investors page, which saves and shows them.
+    // This does not depend on the report being switched on.
+    if (ses) { const li = await hold.get().catch(() => null); if (li && li.kind === 'li' && Date.now() - li.at < 30 * 60 * 1000) return location.replace(LI_TO); }
     const back = q.get('resume') === '1';
     const recent = ses && !back && OPEN ? await hold.get() : null;
     if (ses && (back || (recent && Date.now() - recent.at < 30 * 60 * 1000))) {

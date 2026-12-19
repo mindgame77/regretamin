@@ -39,9 +39,13 @@ test('words are counted the way the note limit counts them', () => {
   assert.equal(H.words(''), 0); assert.equal(H.words(' a  b\nc '), 3);
 });
 test('the home page: both tabs, the box, the four tiles, no uploads before sign-in', () => {
-  const a = H.home(W, S, { tab: 'pdf' }), b = H.home(W, S, { tab: 'link' });
-  assert.match(a, /id="rh-drop"/); assert.match(a, /accept="application\/pdf,\.pdf"/); assert.match(a, /id="rh-check"/);
-  assert.match(b, /id="rh-link"/); assert.doesNotMatch(b, /id="rh-drop"/);
+  const a = H.home(W, S, { tab: 'pdf' }), b = H.home(W, S, { tab: 'li' });
+  assert.match(a, /id="rh-drop"/); assert.match(a, /accept="application\/pdf,\.pdf"/); assert.match(a, /id="rh-check"/); assert.match(a, />Check my deck</);
+  // the second tab is LinkedIn connections (it took the place of "Paste a link"): its own drop zone, a way to the instructions, its own button
+  assert.match(a, /data-tab="li"[^>]*>.*LinkedIn connections/); assert.doesNotMatch(a, /Paste a link/); assert.doesNotMatch(b, /id="rh-link"/);
+  assert.match(b, /Drop your LinkedIn connections here/); assert.match(b, /id="rh-how"/); assert.match(b, /accept="\.zip,\.csv/); assert.match(b, />See who I know</);
+  assert.match(b, /class="rh-card rh-li"/); assert.match(b, /class="rh-lim"/);                       // the phone line is in the page, shown by the styles
+  assert.match(H.home(W, S, { tab: 'li', li: { name: 'Basic<b>.zip', count: 3843 } }), /Basic&lt;b&gt;\.zip.*3,843 connections found\./);
   assert.equal((a.match(/class="rh-tile"/g) || []).length, 4);
   assert.doesNotMatch(a, /<form[^>]*action=/);                    // nothing is sent by the page itself
   assert.match(H.home(W, S, { file: { name: 'x<b>.pdf', size: 3e6 } }), /x&lt;b&gt;\.pdf/);   // a file name is text, never markup
