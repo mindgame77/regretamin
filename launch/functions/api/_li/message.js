@@ -52,3 +52,19 @@ export function tidyMessage(text) {
   if (/^(subject|here is|here's|sure[,!])/i.test(t)) return null;
   return t;
 }
+
+// Grok (xAI) writes the message: the request and the text out of its answer. The model name may be set (XAI_MODEL); only a grok name is taken.
+export function grokBody(model, system, ask) {
+  return { model: /^grok[\w.-]*$/.test(model || '') ? model : 'grok-4.7', max_tokens: 300, stream: false,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: ask }] };
+}
+export function grokText(out) {
+  const m = out && Array.isArray(out.choices) && out.choices[0] && out.choices[0].message;
+  return m && typeof m.content === 'string' ? m.content : '';
+}
+// Why the writer refused: who, the status, and the service's own error words (its type and message), cut short. Never what we sent.
+export function whyText(who, status, body) {
+  let said = '';
+  try { const j = JSON.parse(body), e = j && j.error; said = typeof e === 'string' ? e : e ? [e.type, e.code, e.message].filter((x) => typeof x === 'string').join(': ') : (typeof j.message === 'string' ? j.message : ''); } catch (e) { said = ''; }
+  return (who + ' ' + Number(status) + (said ? ' ' + said : '')).replace(/\s+/g, ' ').slice(0, 300);
+}
