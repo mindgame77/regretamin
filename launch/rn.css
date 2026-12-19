@@ -331,3 +331,6 @@ html.rn-lock{overflow:hidden}
 /* the LinkedIn connections tab of the home box (19 Dec): on a phone it shows one line instead of the drop zone */
 .rh-lim{display:none;margin:0;font-size:16px;line-height:24px;color:#44544F;text-align:center;padding:8px 4px}
 @media(max-width:760px){.rh-li .rh-drop,.rh-li .rh-go{display:none}.rh-li .rh-lim{display:block}.rh-seg{font-size:15px;gap:6px;padding-left:8px;padding-right:8px}.rh-seg span{white-space:nowrap}}
+/* phone: the top bar (logo and menu button) stays in view while the page scrolls (founder, 19 Dec). Things that used to stick to the very
+   top of the screen now stick just under it. */
+@media (max-width:640px){.rn-head,#rn-hd{position:sticky;top:0;z-index:9000}.firms-pg .frow.h{top:76px}.rr-mbar{top:84px}}
