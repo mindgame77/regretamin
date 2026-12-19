@@ -39,6 +39,7 @@
   const G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   const UP = (n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>`;
   const LINK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>';
+  const PEOPLE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.3 4.5 2.5 4.5 5.3"/></svg>';
   const TRI = '<svg class="rh-tri" width="9" height="8" viewBox="0 0 9 8" aria-hidden="true"><path d="M4.5 0L9 8H0z" fill="currentColor"/></svg>';
   const ARROW = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6" fill="none" stroke="#10201C" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const DOTS = (stroke, vb) => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" class="rh-dots"><use href="/assets/home/dots.svg#d" stroke="${stroke}"/></svg>`;
@@ -64,24 +65,29 @@
   }
 
   // ---- the screens ----------------------------------------------------------------------------------------------------------
-  // The deck box. o: { tab: 'pdf' | 'link', file: {name,size} | null, link, error }
+  // The box. o: { tab: 'pdf' | 'li', file: {name,size} | null, li: {name, count} | null, error }
+  // 'li' is the LinkedIn connections tab (founder, 19 Dec: it takes the place of "Paste a link"). The file is read in the browser;
+  // the page shows how many connections it holds. On a phone the tab shows one line instead: that part works on a computer.
   function home(W, stats, o) {
-    o = o || {}; const tab = o.tab === 'link' ? 'link' : 'pdf';
+    o = o || {}; const tab = o.tab === 'li' ? 'li' : 'pdf';
     const seg = (id, on, icon, label) => `<button type="button" class="rh-seg${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-tab="${id}">${icon}<span>${esc(label)}</span></button>`;
     const body = tab === 'pdf'
       ? `<div class="rh-drop${o.file ? ' has' : ''}" id="rh-drop" tabindex="0">${UP(26)}`
         + (o.file ? `<div class="rh-dt">${esc(o.file.name)}</div><div class="rh-ds">${esc(W.drop_chosen)} · ${(o.file.size / 1048576).toFixed(1)} MB. <button type="button" class="rh-u" id="rh-pick">${esc(W.drop_change)}</button></div>`
           : `<div class="rh-dt">${esc(W.drop_title)}</div><div class="rh-ds">${esc(W.drop_sub)} <button type="button" class="rh-u" id="rh-pick">${esc(W.drop_choose)}</button></div>`)
         + `<input type="file" id="rh-file" accept="application/pdf,.pdf" hidden></div>`
-      : `<div class="rh-linkbox"><div class="rh-dt">${esc(W.link_title)}</div><input class="rh-in" id="rh-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="${esc(W.link_ph)}" value="${esc(o.link || '')}" aria-label="${esc(W.link_title)}"><div class="rh-ds">${esc(W.link_help)}</div></div>`;
+      : `<div class="rh-drop${o.li ? ' has' : ''}" id="rh-drop" tabindex="0">${UP(26)}`
+        + (o.li ? `<div class="rh-dt">${esc(o.li.name)}</div><div class="rh-ds">${esc(fill(W.li_found, { n: num(o.li.count) }))} <button type="button" class="rh-u" id="rh-pick">${esc(W.li_change)}</button></div>`
+          : `<div class="rh-dt">${esc(W.li_title)}</div><div class="rh-ds">${esc(W.li_sub)} <button type="button" class="rh-u" id="rh-how">${esc(W.li_how)}</button></div>`)
+        + `<input type="file" id="rh-file" accept=".zip,.csv,application/zip,text/csv" hidden></div><p class="rh-lim">${esc(W.li_phone)}</p>`;
     return `<section class="rh-hero" aria-label="${esc(W.title_1)}"><div class="rh-bg">${DOTS('#E6ECE9', '0 0 1200 620')}</div><div class="rh-hin">`
       + `<h1 class="rh-h1">${esc(W.title_1)}<br><span>${esc(W.title_2)}</span></h1>`
       + (o.closed
         // The report is switched off (/api/report-status): the box takes nothing, so nothing is started that would fail. The map stays.
         ? `<div class="rh-card rh-off" id="rh-off" role="status"><div class="rh-dt">${esc(W.off_title)}</div><div class="rh-ds">${esc(W.off_sub)}</div><div class="rh-go">${button(W.off_map, { kind: 'dark', href: '/map/' })}</div></div>`
-        : `<div class="rh-card"><div class="rh-segs" role="tablist">${seg('pdf', tab === 'pdf', UP(18), W.tab_pdf)}${seg('link', tab === 'link', LINK, W.tab_link)}</div>${body}`
+        : `<div class="rh-card${tab === 'li' ? ' rh-li' : ''}"><div class="rh-segs" role="tablist">${seg('pdf', tab === 'pdf', UP(18), W.tab_pdf)}${seg('li', tab === 'li', PEOPLE, W.tab_li)}</div>${body}`
         + `<p class="rh-err" id="rh-err" role="alert"${o.error ? '' : ' hidden'}>${o.error ? esc(W[o.error] || o.error) : ''}</p>`
-        + `<div class="rh-go">${button(W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`)
+        + `<div class="rh-go">${button(tab === 'li' ? W.li_check : W.check, { kind: 'orange', id: 'rh-check' })}</div></div>`)
       + `<figure class="rh-quote">${o.photo ? `<img src="${esc(o.photo)}" alt="${esc(W.quote_by)}" width="56" height="56">` : `<span class="rh-ph" aria-hidden="true">${esc(String(W.quote_by || '').trim().slice(0, 1))}</span>`}<div><blockquote>“${esc(W.quote)}”</blockquote><figcaption>— ${esc(W.quote_by)}</figcaption></div></figure>`
       + `</div></section>`
       // "What you get" (founder, 4 Dec; Designer's board "Example report block"): three tiles with the Designer's own pictures of report parts
@@ -131,7 +137,7 @@
   }
   // The error screens (board 3): what went wrong in plain words, one button. `key` is a words key (err_not_pdf ...); its title is key + '_title'.
   // The button is "Try again" and what it does is the controller's: the screen only carries id rh-retry.
-  const SCREENS = ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https', 'err_link_pdf', 'err_link_gone', 'err_unreadable', 'err_busy', 'err_credits', 'err_limit', 'err_upload', 'err_gone', 'err_off'];
+  const SCREENS = ['err_not_pdf', 'err_too_large', 'err_empty', 'err_link', 'err_link_https', 'err_link_pdf', 'err_link_gone', 'err_unreadable', 'err_busy', 'err_credits', 'err_limit', 'err_upload', 'err_gone', 'err_off', 'err_li_file', 'err_li_none'];
   function stopped(W, key) {
     const k = SCREENS.includes(key) ? key : 'err_busy';
     return `<section class="rh-center"><div class="rh-panel rh-err-screen" role="alert"><h1 class="rh-h">${esc(W[k + '_title'] || W.err_title)}</h1><p class="rh-p">${esc(W[k] || W.err_busy)}</p>`

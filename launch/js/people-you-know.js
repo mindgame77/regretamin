@@ -159,13 +159,38 @@
   const PK = root.PYK = Object.assign({ data: null, first: true, list: (slug) => (PK.data && PK.data.by[slug]) || [], has: () => !!(PK.data && Object.keys(PK.data.by).length) }, api);
   const pg = document.querySelector('.firms-pg'), qbox = document.querySelector('.firms-qbox');
   const C = root.REGRET || {}, ROOT = root.REGRET_ROOT || '';
-  if (!pg || !qbox) return;
   const ver = (document.querySelector('script[src*="people-you-know.js"]') || { src: '' }).src.split('v=')[1] || '';
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = ROOT + 'people-you-know.css?v=' + ver; document.head.appendChild(css);
+  let cssOn = null;                                    // the styles, asked for once; the promise settles when they are in (or cannot be had)
+  const loadCss = () => cssOn || (cssOn = new Promise((ok) => { const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = (pg ? ROOT : '/') + 'people-you-know.css' + (ver ? '?v=' + ver : ''); css.onload = ok; css.onerror = ok; document.head.appendChild(css); }));
+  const LINKEDIN_PAGE = 'https://www.linkedin.com/mypreferences/d/download-my-data';
+  const steps = '<ol class="pk-steps">'
+    + '<li><span class="pk-num">1</span><a class="pk-open" href="' + LINKEDIN_PAGE + '" target="_blank" rel="noopener">Open LinkedIn’s download page ↗</a></li>'
+    + '<li><span class="pk-num">2</span><span>On that page, press “Request archive”. If LinkedIn asks what you want, pick the option that includes Connections.</span></li>'
+    + '<li><span class="pk-num">3</span><span>LinkedIn emails you when the file is ready. This can take up to 24 hours. Then open the page again and press “Download archive”.</span></li>'
+    + '<li><span class="pk-num">4</span><span>Come back here and choose that file.</span></li></ol>';
+  const privacy = '<p class="pk-priv">We read only the connections list: name, company, title, profile link. Never messages. Only you see it, and you can delete it at any time.</p>';
+  // The home page's "How to get it": the same instructions as the upload pop-up, with nothing to choose (the home page has its own box).
+  let how = null;
+  PK.howTo = async () => {
+    const back = document.activeElement;
+    await loadCss();                                    // shown only once it can look like a pop-up
+    if (!how) {
+      how = document.createElement('div'); how.className = 'pk-veil';
+      how.innerHTML = '<div class="pk-box" role="dialog" aria-modal="true" aria-labelledby="pk-ht"><button type="button" class="pk-x" aria-label="Close">×</button><div class="pk-in">'
+        + '<h2 id="pk-ht">Get your connections from LinkedIn</h2><div class="pk-how">' + steps + '</div>' + privacy + '<button type="button" class="pk-go pk-close2">Close</button></div></div>';
+      document.body.appendChild(how);
+      const shut = () => { how.hidden = true; if (how.back && how.back.focus) how.back.focus(); };
+      how.addEventListener('click', (e) => { if (e.target === how || (e.target.closest && e.target.closest('.pk-x, .pk-close2'))) shut(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && how && !how.hidden) shut(); });
+    }
+    how.back = back; how.hidden = false;
+    const f = how.querySelector('.pk-open'); if (f) f.focus({ preventScroll: true });
+  };
+  if (!pg || !qbox) return;
+  loadCss();
   if (!(C.url && C.key && root.supabase)) return;
   const sb = root.supabase.createClient(C.url, C.key);
   const tell = () => { try { document.dispatchEvent(new CustomEvent('pyk:change')); } catch (e) { /* ignore */ } };
-  const LINKEDIN_PAGE = 'https://www.linkedin.com/mypreferences/d/download-my-data';
 
   const banner = document.createElement('div');
   banner.className = 'pk-banner'; banner.hidden = true;
@@ -194,12 +219,6 @@
 
   // ---- the pop-up: ask (the steps and "Choose file"), reading, wrong (not LinkedIn's file), nobody (no investors among the connections)
   let dlg = null, lastFocus = null;
-  const steps = '<ol class="pk-steps">'
-    + '<li><span class="pk-num">1</span><a class="pk-open" href="' + LINKEDIN_PAGE + '" target="_blank" rel="noopener">Open LinkedIn’s download page ↗</a></li>'
-    + '<li><span class="pk-num">2</span><span>On that page, press “Request archive”. If LinkedIn asks what you want, pick the option that includes Connections.</span></li>'
-    + '<li><span class="pk-num">3</span><span>LinkedIn emails you when the file is ready. This can take up to 24 hours. Then open the page again and press “Download archive”.</span></li>'
-    + '<li><span class="pk-num">4</span><span>Come back here and choose that file.</span></li></ol>';
-  const privacy = '<p class="pk-priv">We read only the connections list: name, company, title, profile link. Never messages. Only you see it, and you can delete it at any time.</p>';
   function body(state, info) {
     if (state === 'nobody') return '<h2 id="pk-t">You don’t have investors among your connections</h2><p class="pk-lead">We read all ' + esc(Number(info || 0).toLocaleString('en-US')) + ' of them. None works at a firm on this list or founded a startup these firms backed.</p><button type="button" class="pk-go pk-close2">Close</button>';
     const zone = state === 'reading'
@@ -339,6 +358,24 @@
     open('reading');
     let rows = null;
     try { rows = await api.readFile(file); } catch (e) { rows = null; }
+    return takeRows(rows);
+  }
+  // Rows dropped on the home page before sign-in wait in this browser (rn-home-page.js keeps them, like a deck). Taken once, within 30 minutes.
+  const heldRows = () => new Promise((ok) => {
+    try {
+      if (!root.indexedDB) return ok(null);
+      const r = root.indexedDB.open('rn-home', 1);
+      r.onupgradeneeded = () => { try { r.result.createObjectStore('hold'); } catch (e) { /* ignore */ } };
+      r.onerror = () => ok(null);
+      r.onsuccess = () => { try {
+        const tx = r.result.transaction('hold', 'readwrite'), st2 = tx.objectStore('hold'), q = st2.get('deck');
+        q.onerror = () => ok(null);
+        q.onsuccess = () => { const v = q.result; if (!v || v.kind !== 'li') return ok(null); st2.delete('deck'); try { root.localStorage.removeItem('rn-deck'); } catch (e) { /* ignore */ }
+          ok(Array.isArray(v.rows) && v.rows.length && Date.now() - v.at < 30 * 60 * 1000 ? v.rows : null); };
+      } catch (e) { ok(null); } };
+    } catch (e) { ok(null); }
+  });
+  async function takeRows(rows) {
     if (!rows || !rows.length) { open('wrong'); return; }
     open('reading', rows.length.toLocaleString('en-US') + ' connections found. Matching them to investors. A few seconds.');
     const saved = await Promise.resolve(sb.rpc('li_save', { p_rows: rows })).catch(() => null);
@@ -359,6 +396,8 @@
 
   Promise.resolve(sb.auth.getSession()).then(async (r) => {
     if (!(r && r.data && r.data.session)) return;       // signed out: the page is as it is
+    const fromHome = await heldRows();                  // connections dropped on the home page before sign-in
+    if (fromHome) { open('reading'); return takeRows(fromHome); }
     const up = await sb.from('li_uploads').select('row_count').maybeSingle();
     if (up && up.error) return;                         // the tables are not there: nothing shows
     if (!up || !up.data) { banner.hidden = false; return; }
