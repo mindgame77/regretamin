@@ -71,13 +71,12 @@ test('the reading: seven lines, the first is now when nothing is known, the job 
   assert.match(H.reading(W, S, { lines: [{ id: 'points', state: 'now' }], counts: { points: 41 } }), /41/);
   assert.doesNotMatch(H.reading(W, S, { lines: [{ id: 'points', state: 'now' }], counts: { points: '<b>' } }), /<b>/);
 });
-test('the research bot has not answered: the page says the report is being prepared and that an email follows; the lines come back once it has answered', () => {
-  for (const job of [{ bot: 'queued', stage: 'reading', lines: [{ id: 'deck', state: 'now' }] }, { bot: 'fallback', stage: 'reading' }]) {
+test('the steps show at every stage, also before the research bot has taken the deck; no "we will email you" on screen (20 Dec)', () => {
+  for (const job of [{ bot: 'queued', stage: 'reading', lines: [{ id: 'deck', state: 'now' }] }, { bot: 'fallback', stage: 'reading' }, { bot: 'working', stage: 'reading' }]) {
     const h = H.reading(W, S, job);
-    assert.match(h, /Your report is being prepared\./); assert.match(h, /We&#39;ll email you when it&#39;s ready\.|We'll email you when it's ready\./);
-    assert.doesNotMatch(h, /rh-steps|<li /);
+    assert.equal((h.match(/<li /g) || []).length, 7); assert.match(h, /Reading your deck\./); assert.match(h, /Ready in about 5 minutes\./);
+    assert.doesNotMatch(h, /email/i);
   }
-  assert.equal(W.wait_title, 'Your report is being prepared.'); assert.equal(W.wait_sub, "We'll email you when it's ready.");
   for (const bot of ['answered', 'finishing', undefined]) assert.equal((H.reading(W, S, { bot, stage: 'matching' }).match(/<li /g) || []).length, 7, String(bot));
   assert.equal((H.reading(W, S, null).match(/<li /g) || []).length, 7);
 });

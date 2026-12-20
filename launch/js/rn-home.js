@@ -127,7 +127,7 @@
     return `<section class="rh-center"><div class="rh-panel" role="status" aria-live="polite"><h1 class="rh-h">${esc(W.wait_title)}</h1><p class="rh-p">${esc(W.wait_sub)}</p></div></section>`;
   }
   function reading(W, stats, job) {
-    if (job && (job.bot === 'queued' || job.bot === 'fallback') && job.stage !== 'failed') return waiting(W);
+    // Always the steps, also before the research bot has taken the deck (founder, 20 Dec 2026: "Lets not show we'll email you").
     const lines = IDS.map((id, i) => { const f = job && Array.isArray(job.lines) ? job.lines.find((l) => l && l.id === id) : null; return { id, state: f && /^(done|now|wait)$/.test(f.state) ? f.state : (i === 0 && !job ? 'now' : 'wait') }; });
     const pts = job && job.counts && Number.isInteger(job.counts.points) ? job.counts.points : null;
     const text = { deck: W.step_deck, claims: W.step_claims, points: pts ? fill(W.step_points, { points: pts }) : W.step_points_plain, deals: real(stats.deals.n) ? fill(W.step_deals, { deals: num(stats.deals.n) }) : W.step_deals_plain, firms: real(stats.firms.n) ? fill(W.step_firms, { firms: num(stats.firms.n) }) : W.step_firms_plain, views: W.step_views, write: W.step_write };
