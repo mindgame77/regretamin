@@ -108,10 +108,11 @@ test('the card: two buttons in the same places in every state, and no price on a
   const st = (o) => P.cardHtml(Object.assign({ p: p, firm: 'Ostwind Partners', state: 'ready', message: '', free: 7, want: null }, o));
   const left = (h) => /<div class="pk-cbs"><(?:button|a)[^>]*>([^<]+)</.exec(h)[1];
   assert.equal(left(st({})), 'Generate message'); assert.match(st({}), /7 of 10 free messages left\./);
-  assert.equal(left(st({ state: 'writing' })), 'Writing…'); assert.match(st({ state: 'writing' }), /About 10 seconds\./);
+  assert.equal(left(st({ state: 'writing' })), 'Writing…'); assert.match(st({ state: 'writing' }), /About a minute\./);
+  assert.equal(left(st({ state: 'slow' })), 'Writing…'); assert.match(st({ state: 'slow' }), /Still writing\. It will be here when you come back\./);
   assert.equal(left(st({ state: 'done', message: 'Hi Tessa <b>', free: 6 })), 'Copy message'); assert.match(st({ state: 'done', message: 'Hi Tessa <b>', free: 6 }), /Hi Tessa &lt;b&gt;/);
   assert.equal(left(st({ state: 'out', free: 0 })), 'Add credits'); assert.match(st({ state: 'out', free: 0 }), /data-open="paywall"/);
-  ['ready', 'writing', 'done', 'out', 'error'].forEach((s) => { const h = st({ state: s, message: 'm' }); assert.match(h, /Open LinkedIn ↗/); assert.ok(!/0\.25|credit each/.test(h)); });
+  ['ready', 'writing', 'slow', 'done', 'out', 'error'].forEach((s) => { const h = st({ state: s, message: 'm' }); assert.match(h, /Open LinkedIn ↗/); assert.ok(!/0\.25|credit each/.test(h)); });
   assert.ok(!/free messages left/.test(st({ free: 0 })));
 });
 test('the card: what the firm looks for and what the deck shows, only when both are known', () => {

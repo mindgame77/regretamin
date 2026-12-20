@@ -18,11 +18,14 @@ export async function onRequestPost(ctx) {
   return json({ pinged: await pingPeopleCheck(env) });
 }
 
-export async function pingPeopleCheck(env, f) {
+export const pingPeopleCheck = (env, f) => pingEvent(env, 'people_check', f);
+// The same ping with another event: "ai_jobs" when a deck's facts, the "You have" matching or an intro message wait for the bot
+// (supabase/functions/ai-bot). No account, no names.
+export async function pingEvent(env, event, f) {
   const url = env && env.DECK_BOT_WEBHOOK_URL;
   if (!url) return false;
   try {
-    const body = JSON.stringify({ event: 'people_check', sent_at: new Date().toISOString() });
+    const body = JSON.stringify({ event, sent_at: new Date().toISOString() });
     const headers = { 'content-type': 'application/json' };
     if (env.DECK_BOT_WEBHOOK_SECRET) { const t = Math.floor(Date.now() / 1000); headers['x-regretamin-signature'] = `t=${t},v1=${await signBody(env.DECK_BOT_WEBHOOK_SECRET, `${t}.${body}`)}`; }
     const r = await (f || fetch)(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(5000) });

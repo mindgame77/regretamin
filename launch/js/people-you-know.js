@@ -84,18 +84,19 @@
   // Always two buttons in the same places: left Generate message / Writing… / Copy message / Add credits, right Open LinkedIn.
   function cardHtml(st) {
     const p = st.p, okUrl = p.url && /^https:\/\/www\.linkedin\.com\/in\//.test(p.url);
-    const left = st.state === 'writing' ? '<button type="button" class="pk-cb pk-cw" disabled>Writing…</button>'
+    const left = st.state === 'writing' || st.state === 'slow' ? '<button type="button" class="pk-cb pk-cw" disabled>Writing…</button>'
       : st.state === 'done' ? '<button type="button" class="pk-cb" data-a="copy">Copy message</button>'
       : st.state === 'out' ? '<a class="pk-cb" href="/plans/" data-open="paywall">Add credits</a>'
       : '<button type="button" class="pk-cb" data-a="gen">Generate message</button>';
     const free = st.free > 0 ? st.free + ' of 10 free messages left.' : '';
-    const foot = st.state === 'writing' ? 'About 10 seconds.'
+    const foot = st.state === 'writing' ? 'About a minute.'
+      : st.state === 'slow' ? 'Still writing. It will be here when you come back.'
       : st.state === 'out' ? '<span class="pk-cout">You used your 10 free messages and have no credits left. Add credits to generate this message.</span>'
       : st.state === 'error' ? '<span class="pk-cout">That did not work, and nothing was charged. Try again.</span>' : free;
     return '<div class="pk-ch"><div class="pk-ct"><b>' + esc(p.person) + '</b><span>' + esc(whoLine(p, st.firm)) + '</span></div>'
       + '<button type="button" class="pk-cx" data-a="close" aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
       + (st.want && st.want.want && st.want.have ? '<span class="pk-cwant">' + esc(st.firm) + ' says it looks for <b>' + esc(st.want.want) + '</b>. Your deck shows <b class="pk-g">' + esc(st.want.have) + '</b>.</span>' : '')
-      + (st.state === 'writing' ? '<div class="pk-cm pk-cs" aria-hidden="true"><span style="width:92%"></span><span style="width:96%"></span><span style="width:58%"></span></div>'
+      + (st.state === 'writing' || st.state === 'slow' ? '<div class="pk-cm pk-cs" aria-hidden="true"><span style="width:92%"></span><span style="width:96%"></span><span style="width:58%"></span></div>'
         : st.state === 'done' ? '<div class="pk-cm">' + esc(st.message) + '</div>' : '')
       + '<div class="pk-cbs">' + left + (okUrl ? '<a class="pk-cb pk-co" href="' + esc(p.url) + '" target="_blank" rel="noopener">Open LinkedIn ↗</a>' : '<span class="pk-cb pk-co pk-cw">Open LinkedIn ↗</span>') + '</div>'
       + (foot ? '<span class="pk-cf" role="status">' + foot + '</span>' : '');
@@ -279,7 +280,7 @@
     const x = card.querySelector('.pk-cb'); if (x && x.focus) x.focus();
     Promise.resolve(sb.rpc('li_msg_context', { p_firm_slug: slug, p_url: p.url, p_report: mine.report })).then((r) => {
       const c = r && !r.error ? r.data : null;
-      if (st !== mine || !c || mine.state === 'writing') return;
+      if (st !== mine || !c || mine.state === 'writing' || mine.state === 'slow') return;
       mine.want = c.want || null; mine.free = c.free_left;
       if (c.message) { mine.message = c.message; mine.state = 'done'; }
       else if (!(c.free_left > 0) && !(c.credits >= 0.25)) mine.state = 'out';
@@ -287,14 +288,23 @@
     }).catch(() => {});
   }
   async function generate() {
-    const mine = st; if (!mine || mine.state === 'writing') return;
+    const mine = st; if (!mine || mine.state === 'writing' || mine.state === 'slow') return;
     mine.state = 'writing'; drawCard(); place();
-    let j = null;
-    try {
+    const ask = async () => {
       const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
       const r = tok ? await fetch('/api/li-message', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ firm: mine.slug, url: mine.p.url, report: mine.report }) }) : null;
-      j = r ? await r.json().catch(() => null) : null;
-    } catch (e) { j = null; }
+      return r ? await r.json().catch(() => null) : null;
+    };
+    let j = await ask().catch(() => null);
+    // The research bot writes the message (since 20 Dec): "writing" until it is there. The card looks again every 5 seconds; after
+    // 3 minutes it says it is still writing and keeps looking while it is open. The message is kept, so a later open shows it.
+    for (let i = 0; j && j.status === 'writing' && st === mine && i < 120; i++) {
+      if (i === 36) { mine.state = 'slow'; drawCard(); }
+      await new Promise((ok) => setTimeout(ok, 5000));
+      if (st !== mine) return;
+      j = await ask().catch(() => null);
+    }
+    if (j && j.status === 'writing') return;
     if (j && j.status === 'ok' && j.message) { mine.state = 'done'; mine.message = j.message; mine.free = j.free_left; }
     else mine.state = j && j.status === 'out' ? 'out' : 'error';
     if (st === mine) { drawCard(); place(); }
