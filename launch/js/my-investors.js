@@ -205,13 +205,15 @@
     if (demo || running[report] || !sb) return;
     running[report] = true;
     try {
-      for (let i = 0, busy = 0; i < 80 && current === report; i++) {
+      for (let i = 0, busy = 0; i < 200 && current === report; i++) {
         const ss = await sb.auth.getSession(), tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
         if (!tok) break;
         const r = await fetch('/api/mi-match', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ report: report, extra: (extras[report] || []).map((f) => f.slug) }) }).catch(() => null);
         const j = r && r.ok ? await r.json().catch(() => null) : null;
         if (!j || j.error) break;
         if (j.busy) { if (++busy > 25) break; await new Promise((ok) => setTimeout(ok, 3000)); continue; }
+        // The research bot does the work (since 20 Dec): the page shows what is saved so far and looks again, for up to 10 minutes.
+        if (j.waiting) { if (++busy > 120) break; const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) wantsIn(report); } await new Promise((ok) => setTimeout(ok, 5000)); continue; }
         if (j.step) { const w = await loadWants(report); if (w) { delete w.__pending; wants[report] = w; if (current === report) wantsIn(report); } }
         if (j.done) break;
       }

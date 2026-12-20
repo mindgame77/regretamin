@@ -2,7 +2,8 @@
 // Pure functions and the model call; nothing here touches the database. The endpoint is ../mi-match.js.
 // Proof rule: a fact counts only when its quote is really in the deck's record. The model that matches never writes deck words:
 // it only says which fact answers which line.
-import { parseModelJson } from '../_ready/rules.js';
+import { parseModelJson } from './json.js';
+export { parseModelJson };
 
 const clip = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
 // The same squash applyMatches uses, so "really in the record" means the same thing in both places.
