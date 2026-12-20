@@ -7,9 +7,13 @@
 -- functions as that founder (so every rule, owner check and charge is the same as when the founder's page called it).
 
 -- 1. A pressed "Generate message" waits in li_messages until the bot writes it.
-alter table public.li_messages alter column body drop not null;
-alter table public.li_messages add column if not exists asked_at timestamptz;
-alter table public.li_messages add column if not exists bot_claim_at timestamptz;
+do $$
+begin
+  if to_regclass('public.li_messages') is null then return; end if;   -- a database without People you know: nothing to change
+  alter table public.li_messages alter column body drop not null;
+  alter table public.li_messages add column if not exists asked_at timestamptz;
+  alter table public.li_messages add column if not exists bot_claim_at timestamptz;
+end $$;
 
 -- li_msg_save fills the waiting row (it used to only insert).
 do $$
