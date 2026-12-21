@@ -1,11 +1,12 @@
 // ai-bot: the research bot's door for the site's AI work (20 Dec 2026, founder: "Move both jobs to Grogbot"): a deck's facts,
-// matching those facts with what each firm wants ("You have" on the Investors page), and the intro message ("Generate message").
+// matching those facts with what each firm wants ("You have" on the Investors page), the intro message ("Generate message"), and since
+// 21 Dec the "You have" line on a deck report's firm cards (kind "report").
 // The site no longer calls a model for these. The bot asks for work, writes each answer by the instructions it is given, and sends
 // it back; this door checks the answer with the site's own code (the same files as the site: launch/functions/api/_mi/facts.js and
 // _li/message.js) and saves it with the founder's own database functions, run as that founder (ai_bot_call).
 // Auth: the same as deck-research-bot and li-check-bot: header x-ingest-key, its bot listed in app_settings deck_bot_ids. verify_jwt = false.
 // How a bot does the work: docs/ai-bot/RUNBOOK.md.
-//   {"action":"next","limit":3}       up to 5 jobs: [{job, kind (facts | match | message), system, ask, answer: "json" | "text"}].
+//   {"action":"next","limit":3}       up to 5 jobs: [{job, kind (facts | match | message | report), system, ask, answer: "json" | "text"}].
 //                                      Taking a job holds it for 5 minutes. {"jobs":[]} when nothing is waiting.
 //   {"action":"submit","job":"...","answer":"..."}
 //                                      the answer to one job, as text. Checked, then saved: {"saved":true} or {"saved":false,"why":"..."}.
@@ -14,6 +15,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { factsPrompt, factsAsk, readFacts, compareExact, buildApply, matchPrompt, matchAsk, readMatches, parseModelJson } from "../../../launch/functions/api/_mi/facts.js";
 import { messagePrompt, messageAsk, tidyMessage } from "../../../launch/functions/api/_li/message.js";
+import { matchPrompt as reportPrompt, matchAsk as reportAsk, applyMatches as reportApply } from "../../../launch/functions/api/_ready/match.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
@@ -23,12 +25,12 @@ const HINT = 'POST {"action":"next","limit":3} | {"action":"submit","job":"<job>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A job travels to the bot and back as a token: what it is about, never the deck or the person.
-type Job = { k: "facts" | "match" | "message"; u: string; r?: string | null; f?: string; url?: string; ids?: number[] };
+type Job = { k: "facts" | "match" | "message" | "report"; u: string; r?: string | null; f?: string; url?: string; ids?: number[] };
 const pack = (j: Job) => btoa(JSON.stringify(j));
 const unpack = (s: unknown): Job | null => {
   try {
     const j = JSON.parse(atob(String(s || "")));
-    if (!j || !["facts", "match", "message"].includes(j.k) || !UUID.test(String(j.u))) return null;
+    if (!j || !["facts", "match", "message", "report"].includes(j.k) || !UUID.test(String(j.u))) return null;
     if (j.r != null && !UUID.test(String(j.r))) return null;
     return j;
   } catch { return null; }
@@ -38,8 +40,14 @@ const call = async (user: string, fn: string, args: Record<string, unknown>) => 
   if (r.error) throw new Error(fn);
   return r.data;
 };
+// A deck report's "You have" line (kind "report", since 21 Dec): read and saved straight on the report row, as the service.
+const reportRow = async (id: string, user: string) => {
+  const r = await db.from("ready_reports").select("user_id,status,result").eq("id", id).maybeSingle();
+  return r.data && r.data.user_id === user && r.data.status === "done" ? r.data.result : null;
+};
 const release = async (j: Job) => {
-  if (j.k === "message") await call(j.u, "li_msg_unclaim", { firm: j.f, url: j.url, report: j.r ?? "" }).catch(() => null);
+  if (j.k === "report") await db.rpc("ai_report_match_claim", { p_report: j.r, p_take: false });
+  else if (j.k === "message") await call(j.u, "li_msg_unclaim", { firm: j.f, url: j.url, report: j.r ?? "" }).catch(() => null);
   else await call(j.u, "mi_release", { report: j.r, kind: j.k }).catch(() => null);
 };
 
@@ -55,6 +63,16 @@ async function take(item: any) {
     return { job: pack(j), kind: "message", answer: "text", system: messagePrompt(), ask: messageAsk(ctx) };
   }
   const r = String(item.report || "");
+  if (item.kind === "report") {
+    if (!UUID.test(r)) return null;
+    const took = await db.rpc("ai_report_match_claim", { p_report: r, p_take: true });
+    if (took.error || took.data !== true) return null;
+    const j: Job = { k: "report", u, r };
+    const res = await reportRow(r, u);
+    const ask = res ? reportAsk(res.record, res.research && res.research.investors) : "";
+    if (!ask) { await release(j); return null; }
+    return { job: pack(j), kind: "report", answer: "json", system: reportPrompt(), ask };
+  }
   if (!UUID.test(r) || !["facts", "match"].includes(item.kind)) return null;
   if ((await call(u, "mi_claim", { report: r, kind: item.kind })) !== true) return null;
   const j: Job = { k: item.kind, u, r };
@@ -79,6 +97,15 @@ async function submit(j: Job, answer: string) {
     const out = await call(j.u, "li_msg_save", { firm: j.f, url: j.url, report: j.r ?? "", body });
     if (!out || out.status !== "ok") { await release(j); return { saved: false, why: (out && out.status) || "save_failed" }; }
     return { saved: true };
+  }
+  if (j.k === "report") {
+    const got = parseModelJson(answer);
+    const res = got ? await reportRow(String(j.r), j.u) : null;
+    if (!got || !res) { await release(j); return { saved: false, why: got ? "gone" : "not_json" }; }
+    const out = reportApply(res.research && res.research.investors, got, res.record);
+    const saved = await db.rpc("ai_report_match_save", { p_report: j.r, p_investors: out.investors, p_matched: out.matched });
+    if (saved.error || saved.data !== true) { await release(j); return { saved: false, why: "save_failed" }; }
+    return { saved: true, matched: out.matched };
   }
   try {
     const got = parseModelJson(answer);
