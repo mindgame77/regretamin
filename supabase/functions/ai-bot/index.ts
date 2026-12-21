@@ -117,13 +117,17 @@ Deno.serve(async (req) => {
   try {
     if (action === "next") {
       const want = Math.max(1, Math.min(Number(body?.limit) || 3, 5));
-      const todo = await db.rpc("ai_bot_todo", { p_limit: want * 3 });
-      if (todo.error) return json({ error: "db" }, 500);
+      // The list looks at most 8 seconds per call ("more": it stopped early); an empty page with "more" is asked again, three times at most.
       const jobs = [];
-      for (const item of todo.data?.items || []) {
-        if (jobs.length >= want) break;
-        const j = await take(item).catch(() => null);
-        if (j) jobs.push(j);
+      for (let round = 0; round < 3 && !jobs.length; round++) {
+        const todo = await db.rpc("ai_bot_todo", { p_limit: want * 3 });
+        if (todo.error) return json({ error: "db", step: "todo" }, 500);
+        for (const item of todo.data?.items || []) {
+          if (jobs.length >= want) break;
+          const j = await take(item).catch(() => null);
+          if (j) jobs.push(j);
+        }
+        if (!todo.data?.more) break;
       }
       return json({ jobs });
     }
