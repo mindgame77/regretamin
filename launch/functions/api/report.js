@@ -15,9 +15,8 @@ import { FREE_FIRMS, forPage } from './_ready/pick.js';
 import { sectorPrompt, checkSectors } from './_ready/sectors.js';
 import { callPicker } from './_ready/picker_call.js';
 import { keepOpen } from './_ready/keep_open.js';
-import { researchAsk, pagesSeen, answerText, vetted, checkSource, buildResearch, matchAsk, applyMatches } from './_ready/research.js';
+import { researchAsk, pagesSeen, answerText, vetted, checkSource, buildResearch, matchAsk } from './_ready/research.js';
 import { competitorsToCheck, recheckFirms } from './_ready/recheck.js';
-import { matchCall } from './_ready/match_call.js';
 import { PRICE, switchState, mayUse, scoreRules, SCORE_NOTE, founderFacts, progress, failScreen, once, limitResearch, TRIED_NOTE, founderNote, foundersBefore, jobOf, isNewFlowDone, isOldFlowDone, draftOf } from './_report/job.js';
 import { botEngine, pingBot } from './_report/bot.js';
 import { researchPrompt } from './_ready/research.js';
@@ -30,7 +29,6 @@ export async function onRequestPost(ctx) {
   if (!sw.on) return json({ error: 'not_found' }, 404);   // the private switch is off: the address does not exist
   const SB = env.SUPABASE_URL, ANON = env.SUPABASE_ANON_KEY;
   if (!SB || !ANON) return json({ error: 'not_configured' }, 503);
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'no_key' }, 503);   // only the small "You have" call uses it now; the research is the bot's
   const token = (ctx.request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   let body = null;
   try { body = await ctx.request.json(); } catch (e) { body = null; }
@@ -219,14 +217,10 @@ export async function onRequestPost(ctx) {
     const signals = {};
     await Promise.all(slugs.map(async (slug) => { const g = await rpc('v2_firm_signals_for', { p_slug: slug }); if (g && Array.isArray(g.signals)) signals[slug] = g.signals; }));
     let research = buildResearch(rows, ours, base, { at: new Date().toISOString(), ...work.meta }, tips, signals, peers);
-    // "You have" on the firm cards: one small call; if it fails the cards show "They want" alone and the failure is recorded.
-    const q = matchAsk(report.record, research.investors);
-    if (q) {
-      const m = await matchCall(env, q);   // the small API call, on the bot path too
-      const answer = m.text ? parseModelJson(m.text) : null;
-      if (answer) { const got = applyMatches(research.investors, answer, report.record); research.investors = got.investors; research.match = { ok: true, matched: got.matched, model: m.model, tokens_in: m.in, tokens_out: m.out }; }
-      else research.match = { ok: false, reason: m.error || 'unreadable', model: m.model || null };
-    }
+    // "You have" on the firm cards: the research bot writes it after the report is saved (21 Dec 2026, founder: the Anthropic step goes
+    // to the bot). The report opens with "They want" alone and the line appears when the bot has answered (supabase/functions/ai-bot,
+    // checked with ./_ready/match.js). The site calls no model here any more.
+    if (matchAsk(report.record, research.investors)) research.match = { ok: false, waiting: 'bot' };
     research = limitResearch(research);   // the report's fixed sizes: at most 5 competitors, at most 3 who tried, three statuses
     research.founders_before = work.founders || [];   // what the founders built before, found on the web (job.js foundersBefore)
     if (work.facts) { research.founder_facts = work.facts.facts; research.traction_found = work.facts.traction; research.industry_booming = work.facts.booming || null; }   // the five-part rules: what lifts a score
