@@ -1,11 +1,11 @@
 // POST /api/report-view  { id }  with the visitor's own sign-in token: the new report page's data (onboarding step 2).
-// Read-only: it never starts a reading, never charges, never writes. The page gets only what its blocks show (_report/view.js).
+// It never starts a reading and never charges; it writes only the report's saved phrase and saved firms, the first time it opens. The page gets only what its blocks show (_report/view.js).
 //  - the private switch (REPORT_ONE, the same as /api/report): off = 404, as if the address did not exist;
 //  - the founder's own row only (the database's row rules decide, with their token);
 //  - the report must be a finished new-flow report AND paid as 'full': the database says so from credit_log (report_paid), not a
 //    field of the row, which its owner can edit. Not paid = 404 and nothing else: no part of an unpaid report is sent.
 import { switchState, mayUse, isNewFlowDone } from './_report/job.js';
-import { buildView, backerNames } from './_report/view.js';
+import { buildView, backerNames, savedFirms, firmsToSave } from './_report/view.js';
 import { rangeKey, choose, valid, show } from './_report/phrases.js';
 import { PICS } from './_report/phrase_pics.js';
 
@@ -41,14 +41,21 @@ export async function onRequestPost(ctx) {
   // mi_list is the full list, so only the first rows of it are passed on, never the whole list. Null: the rows show their empty state.
   // These lookups do not depend on each other, so they run side by side (3 Dec, founder: opening a report was slow; the two heaviest each take about 1.4 seconds in the database):
   // the firm list and then its lines; the numbers; the investor names matched to the firms we hold.
+  // The five firms and the count are saved in the report the first time it opens (founder, 22 Dec 2026), so it shows the same firms every
+  // time: report_firms_save keeps the first one saved. If it cannot save (not installed), the firms of this opening are shown.
   const firmsPart = (async () => {
     const miList = await rpc('mi_list', { p_report: id });
-    const top = ((miList && miList.firms) || []).filter((f) => f && (f.light === 'gold' || f.light === 'green')).slice(0, 5).map((f) => f.slug);
+    let saved = savedFirms(row.result && row.result.job);
+    if (!saved) {
+      const pick = firmsToSave(miList);
+      if (pick) saved = savedFirms({ firms: await rpc('report_firms_save', { p_report: id, p_firms: pick }) }) || savedFirms({ firms: pick });
+    }
+    const top = saved ? saved.rows.map((f) => f.slug) : [];
     const miLines = top.length ? await rpc('mi_lines', { p_report: id, p_slugs: top }) : null;
-    return { miList, miLines };
+    return { miList, miLines, saved };
   })();
   const names = backerNames(row.result);
-  const [{ miList, miLines }, numbers, slugs] = await Promise.all([
+  const [{ miList, miLines, saved }, numbers, slugs] = await Promise.all([
     firmsPart,
     rpc('report_view_numbers', { p_report: id }),   // null (not found, or the function is not installed yet): the blocks that need it show their empty state
     names.length ? rpc('report_firm_slugs', { p_names: names }) : Promise.resolve(null),   // null when the function is not installed: the names show as plain text
@@ -65,5 +72,5 @@ export async function onRequestPost(ctx) {
       pick = valid(kept, key, PICS) ? kept : choose(key, PICS, fromId(id));
     }
   }
-  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines }, slugs && typeof slugs === 'object' ? slugs : null), id });
+  return json({ view: buildView(id, row.result, numbers, pick ? show(pick, PICS) : null, { list: miList, lines: miLines, saved }, slugs && typeof slugs === 'object' ? slugs : null), id });
 }

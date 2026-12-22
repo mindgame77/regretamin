@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { onRequestPost } from '../report-view.js';
-import { buildView, exceptionalOf, isTopUniversity, raiseFirms, deckOf, foundersOf } from './view.js';
+import { buildView, exceptionalOf, isTopUniversity, raiseFirms, savedFirms, firmsToSave, deckOf, foundersOf } from './view.js';
 import { rangeKey, choose, valid, show, PHRASES, idOf } from './phrases.js';
 import { PICS } from './phrase_pics.js';
 
@@ -91,6 +91,21 @@ test('your raise: five firms of the My investors list, gold and green only, with
   assert.equal(raiseFirms(null, null, 31).fit, 31); assert.equal(raiseFirms(null, null, null).fit, null); assert.deepEqual(raiseFirms(null, null, 5).rows, []);
 });
 
+test('your raise, saved (founder, 22 Dec 2026): the saved five in their saved order, whatever their light is now, and the saved count', () => {
+  const pick = firmsToSave(LIST);
+  assert.deepEqual(pick.rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']); assert.deepEqual(pick.avatars, ['Fund 6', 'Fund 7']); assert.equal(pick.fit, 7);
+  assert.equal(firmsToSave(null), null); assert.equal(firmsToSave({}), null);
+  const saved = savedFirms({ firms: { rows: [{ slug: 'f8', name: 'Fund 8' }, { slug: 'f2', name: 'Fund 2' }, { slug: 'gone', name: 'Gone Fund' }], avatars: ['A', 'B'], fit: 40 } });
+  const r = raiseFirms(LIST, LINES, 49, saved);
+  assert.deepEqual(r.rows.map((f) => f.slug), ['f8', 'f2', 'gone']); assert.equal(r.rows[0].light, 'blue');   // kept even though it is blue now
+  assert.equal(r.rows[2].name, 'Gone Fund'); assert.equal(r.rows[2].light, null);                          // no longer listed: the saved name, no light
+  assert.deepEqual(r.avatars, ['A', 'B']); assert.equal(r.fit, 40);
+  for (const bad of [null, {}, { firms: null }, { firms: { rows: 'x', fit: 1 } }, { firms: { rows: [], fit: -1 } }, { firms: { rows: [], fit: 1.5 } }]) assert.equal(savedFirms(bad), null);
+  assert.equal(savedFirms({ firms: { rows: Array.from({ length: 9 }, (_, i) => ({ slug: 's' + i })), fit: 9 } }).rows.length, 5);
+  const v = buildView(ID, REPORT(), NUMS, null, { list: LIST, lines: LINES, saved });
+  assert.equal(v.result.fit, 40); assert.equal(v.raise.firms.fit, 40);                                    // the headline count is the saved one too
+});
+
 test('the view holds only what the blocks show: no deck record, no draft, no slides, no heartbeat', () => {
   const v = buildView(ID, REPORT(), NUMS), s = JSON.stringify(v);
   for (const secret of ['THE DECK RECORD', 'SECRET DRAFT', '"record"', '"draft"', '"lines"', '"job"', 'heartbeat']) assert.ok(!s.includes(secret), secret);
@@ -121,8 +136,8 @@ test('the deck: every slide in order, whole-deck items first, "not in the deck" 
 
 // ---- the endpoint -------------------------------------------------------------------------------------------------------------
 async function call(o = {}) {
-  const { env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: '1' }, row = { id: ID, status: 'done', result: REPORT() }, paid = true, user = { id: 'u1', email: 'a@invented.test' }, body = { id: ID }, token = 'tok', saveFails = false } = o;
-  const seen = [], saves = [], orig = globalThis.fetch;
+  const { env = { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'k', REPORT_ONE: '1' }, row = { id: ID, status: 'done', result: REPORT() }, paid = true, user = { id: 'u1', email: 'a@invented.test' }, body = { id: ID }, token = 'tok', saveFails = false, mi = null, firmSave = 'ok' } = o;
+  const seen = [], saves = [], firmSaves = [], orig = globalThis.fetch;
   globalThis.fetch = async (url, opt = {}) => {
     const u = String(url); seen.push(u.replace('https://db.example', ''));
     const ok = (x) => new Response(JSON.stringify(x), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -130,12 +145,19 @@ async function call(o = {}) {
     if (u.includes('/rest/v1/ready_reports')) return ok(row ? [row] : []);
     if (u.includes('/rpc/report_paid')) return ok(paid);
     if (u.includes('/rpc/report_view_numbers')) return ok(NUMS);
+    if (u.includes('/rpc/mi_list')) return ok(mi);
+    if (u.includes('/rpc/mi_lines')) return ok(LINES);
+    if (u.includes('/rpc/report_firms_save')) {
+      firmSaves.push(JSON.parse(opt.body).p_firms);
+      if (firmSave === 'missing') return new Response('{}', { status: 404 });
+      return ok(firmSave === 'kept' ? { rows: [{ slug: 'f9', name: 'Fund 9' }], avatars: [], fit: 3 } : JSON.parse(opt.body).p_firms);
+    }
     if (u.includes('/rpc/report_phrase_save')) { saves.push(JSON.parse(opt.body).p_pick); return saveFails ? new Response('{}', { status: 404 }) : ok(row && row.result.job.phrase || JSON.parse(opt.body).p_pick); }
     return new Response('{}', { status: 404 });
   };
   try {
     const res = await onRequestPost({ env, request: new Request('https://x.example/api/report-view', { method: 'POST', headers: { authorization: token ? 'Bearer ' + token : '' }, body: JSON.stringify(body) }) });
-    return { status: res.status, body: await res.json(), seen, saves };
+    return { status: res.status, body: await res.json(), seen, saves, firmSaves };
   } finally { globalThis.fetch = orig; }
 }
 
@@ -167,6 +189,21 @@ test('the endpoint: the phrase is chosen once and saved; a saved one is kept; if
   assert.equal(exact.body.view.result.phrase.text, '66, 67, 68, 69 :)');
   assert.equal((await call({ row: { id: ID, status: 'done', result: REPORT({ scores: {} }) } })).saves.length, 0);   // no score, no phrase to save
 });
+test('the endpoint: the five firms are saved the first time; a saved list is kept; the first one saved wins; no save, no harm', async () => {
+  const a = await call({ mi: LIST });
+  assert.equal(a.firmSaves.length, 1); assert.deepEqual(a.firmSaves[0].rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']); assert.equal(a.firmSaves[0].fit, 7);
+  assert.deepEqual(a.body.view.raise.firms.rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']); assert.equal(a.body.view.result.fit, 7);
+  const kept = { rows: [{ slug: 'f7', name: 'Fund 7' }, { slug: 'f1', name: 'Fund 1' }], avatars: ['Fund 2'], fit: 12 };
+  const b = await call({ mi: LIST, row: { id: ID, status: 'done', result: REPORT({ job: { kind: 'full', firms: kept } }) } });
+  assert.equal(b.firmSaves.length, 0); assert.deepEqual(b.body.view.raise.firms.rows.map((f) => f.slug), ['f7', 'f1']); assert.equal(b.body.view.result.fit, 12);
+  const c = await call({ mi: LIST, firmSave: 'kept' });                                                  // another tab saved first: its list shows
+  assert.deepEqual(c.body.view.raise.firms.rows.map((f) => f.slug), ['f9']); assert.equal(c.body.view.raise.firms.fit, 3);
+  const d = await call({ mi: LIST, firmSave: 'missing' });                                               // the save is not installed: this opening's five
+  assert.deepEqual(d.body.view.raise.firms.rows.map((f) => f.slug), ['f1', 'f2', 'f3', 'f4', 'f5']);
+  const e = await call();                                                                                // no list (not paid research): nothing saved, the old count
+  assert.equal(e.firmSaves.length, 0); assert.equal(e.body.view.result.fit, 49);
+});
+
 test('the endpoint: a paid report gets the view, read-only (only reads, one write-free path)', async () => {
   const r = await call(); assert.equal(r.status, 200); assert.equal(r.body.view.id, ID); assert.equal(r.body.view.result.fit, 49);
   assert.ok(r.seen.every((u) => !/charge|claim|progress|picks_log/.test(u)));

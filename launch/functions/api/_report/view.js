@@ -69,8 +69,27 @@ export function exceptionalOf(report, opt = {}) {
 // The rows are the My investors list itself (mi_list, best first, the same lights, signals and activity) and its "They want / You have"
 // lines (mi_lines), so the page draws the same row as the live table. Only the five shown rows carry lines; only gold and green fit.
 const FIT_LIGHTS = ['gold', 'green'];
-export function raiseFirms(miList, miLines, fitN) {
-  const all = list(miList && miList.firms).filter((f) => f && f.slug && FIT_LIGHTS.includes(f.light));
+// The five firms and the count are saved in the report the first time it opens (founder, 22 Dec 2026: a report shows the same firms every
+// time), in result.job.firms = { rows: [{ slug, name }] (5 at most), avatars: [name] (4 at most), fit }. Null when missing or malformed.
+export function savedFirms(job) {
+  const f = job && typeof job === 'object' ? job.firms : null;
+  if (!f || typeof f !== 'object' || !Array.isArray(f.rows) || !Number.isInteger(f.fit) || f.fit < 0) return null;
+  const rows = f.rows.filter((x) => x && typeof x.slug === 'string' && x.slug).slice(0, RAISE_FIRMS).map((x) => ({ slug: text(x.slug, 120), name: text(x.name, 80) || x.slug }));
+  return { rows, avatars: list(f.avatars).filter((x) => typeof x === 'string').slice(0, 4).map((x) => text(x, 80)), fit: f.fit };
+}
+// What to save for a report that has nothing saved yet: the first five gold and green firms of the list, the next four names and the count.
+export function firmsToSave(miList) {
+  if (!miList || !Array.isArray(miList.firms)) return null;
+  const all = miList.firms.filter((f) => f && f.slug && FIT_LIGHTS.includes(f.light));
+  return { rows: all.slice(0, RAISE_FIRMS).map((f) => ({ slug: text(f.slug, 120), name: text(f.name, 80) })), avatars: all.slice(RAISE_FIRMS, RAISE_FIRMS + 4).map((f) => text(f.name, 80)), fit: all.length };
+}
+export function raiseFirms(miList, miLines, fitN, saved) {
+  if (saved) {
+    // the saved firms in their saved order, whatever their light is now; a firm no longer listed keeps its saved name
+    const by = new Map(list(miList && miList.firms).filter((f) => f && f.slug).map((f) => [f.slug, f]));
+    miList = { firms: saved.rows.map((r) => by.get(r.slug) || { slug: r.slug, name: r.name, light: null }) };
+  }
+  const all = saved ? miList.firms : list(miList && miList.firms).filter((f) => f && f.slug && FIT_LIGHTS.includes(f.light));
   const byslug = new Map(list(miLines && miLines.firms).map((g) => [g && g.slug, list(g && g.lines)]));
   const rows = all.slice(0, RAISE_FIRMS).map((f) => {
     const lines = byslug.get(f.slug) || [];
@@ -81,6 +100,7 @@ export function raiseFirms(miList, miLines, fitN) {
       lines: top.filter(Boolean).map((l) => ({ quote: text(l.quote, 240) || null, summary: text(l.summary, 240), type: text(l.type, 40) || null, src: https(l.src),
         have: list(l.have).map((h) => text(h, 200)).filter(Boolean).slice(0, 3) })) };
   });
+  if (saved) return { rows, avatars: saved.avatars, fit: saved.fit };
   const rest = all.slice(RAISE_FIRMS, RAISE_FIRMS + 4).map((f) => text(f.name, 80));
   return { rows, avatars: rest, fit: miList ? all.length : num(fitN) };
 }
@@ -212,12 +232,12 @@ export function buildView(id, report, numbers, phrase, firms, slugs) {
     || summaryOf(r.summary_parts, co.ask_usd, nb.rounds, SUMMARY_MAX) || null;
   return {
     v: 1, id,
-    result: { areas, summary, score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
+    result: { areas, summary, score, phrase: phrase ? { text: text(phrase.text, 120), pic: phrase.pic || null } : null, topline: num(nb.topline), fit: firms && firms.saved ? firms.saved.fit : num(nb.fit), red: list(r.reds).length, stage: text(nb.stage, 20) || null, sector: text(nb.sector || co.sector, 60) || null },
     exceptional: exceptionalOf(r),
     founders: foundersOf(r),
     facts: { stage: text(rs.stage || co.stage, 30) || null, stage_note: text(co.stage_note, 60) || null, country: text((r.read && r.read.country) || co.country, 60) || null,
       sectors: (list(co.sectors).length ? list(co.sectors) : [co.sector]).filter(Boolean).slice(0, 3).map((x) => text(x, 40)), ask, ask_in_deck: ask != null },
-    raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit), investors_path: INVESTORS_PATH, rounds, peers },
+    raise: { firms: raiseFirms(firms && firms.list, firms && firms.lines, nb.fit, firms && firms.saved), investors_path: INVESTORS_PATH, rounds, peers },
     deck: deckOf(r),
     competitors: competitorsOf(rs, slugs),
     tried: triedOf(rs, slugs),
