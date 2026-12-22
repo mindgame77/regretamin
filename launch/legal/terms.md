@@ -73,7 +73,7 @@ If you use "Am I ready to pitch?", you let us store and use your deck, your Link
 1 firm = 1 credit. Using a credit unlocks one firm's full page. Reopening a firm you already unlocked is free. A pitch report costs 25 credits and includes the full research. We take the credits only once the report is delivered; if it fails, you pay nothing. Without an account you get 2 free credits on your device; creating a free account adds 35 more. We may change free amounts and credit costs with notice on the site. Credits have no cash value and can't be transferred.
 
 ## 9. Corrections and replies
-Anyone named on Regretamin, including firms, partners and limited partners, can ask for a correction, add context, or send a response, free, at **malytskyyo@gmail.com** (or our corrections form when available). Tell us the page and entry, what is wrong, and include any supporting documents.
+Anyone named on Regretamin, including firms, partners and limited partners, can ask for a correction, add context, or send a response, free, at **support@regretamin.com** (or our corrections form when available). Tell us the page and entry, what is wrong, and include any supporting documents.
 
 - We acknowledge requests within 5 business days and aim to resolve them within 30 days.
 - If an entry is inaccurate, we correct or remove it. If it is accurate but incomplete (for example, a case was dismissed), we update it.
@@ -81,7 +81,7 @@ Anyone named on Regretamin, including firms, partners and limited partners, can 
 - **We never charge to change or remove information, and no one can pay us to add, keep or remove an entry.**
 
 ## 9a. Reporting content
-Every entry has a "Report" link (or email malytskyyo@gmail.com). Once notified, we review the entry against these terms and its source. Flagged entries stay visible while we review, unless they appear to break the law or reveal private information. We do not remove accurate, sourced information just because a firm or person disagrees with it, and paying customers get no say in what is shown about others.
+Every entry has a "Report" link (or email support@regretamin.com). Once notified, we review the entry against these terms and its source. Flagged entries stay visible while we review, unless they appear to break the law or reveal private information. We do not remove accurate, sourced information just because a firm or person disagrees with it, and paying customers get no say in what is shown about others.
 
 ## 10. Subscriptions and promo codes
 Plans: {{plan.preseed.name}} is {{plan.preseed.price}}/month for {{plan.preseed.checks}} credits a month, or {{plan.preseed.yearly.price}}/year. {{plan.seed.name}} is {{plan.seed.price}}/month for {{plan.seed.checks}} credits a month, or {{plan.seed.yearly.price}}/year. {{plan.incubator.name}} is {{plan.incubator.price}}/month for {{plan.incubator.checks}} credits a month, or {{plan.incubator.yearly.price}}/year. A yearly plan costs ten months and gives two free; its credits still refill each month. Prices are shown before you pay. Stripe handles payments, subscriptions and promo codes.
@@ -113,7 +113,7 @@ Regretamin publishes information on matters of public concern: who funds compani
 You agree to defend, indemnify and hold harmless Know Your Group INC. and its officers, employees and agents from claims, losses and costs (including reasonable attorneys' fees) arising from information you submit, your breach of these terms, or your misuse of the site.
 
 ## 17. Disputes
-**Talk to us first.** Before filing any claim, email malytskyyo@gmail.com with a description, and give us 30 days to try to resolve it.
+**Talk to us first.** Before filing any claim, email support@regretamin.com with a description, and give us 30 days to try to resolve it.
 
 **Arbitration and class waiver.** If we can't resolve it, any dispute between you and us about Regretamin or these terms will be settled by binding individual arbitration administered by the American Arbitration Association under its Consumer Arbitration Rules, not in court. Either of us may instead bring an individual claim in small claims court. **You and we each give up the right to a jury trial and to take part in a class or representative action.** You can opt out of this arbitration section by emailing us within 30 days of first accepting these terms. Claims for intellectual property infringement or misuse of the site may go to court.
 
@@ -126,4 +126,4 @@ You agree not to file a pre-suit discovery proceeding (or a similar procedure an
 We may update these terms. We'll change the date above and, for significant changes, tell people on the site. If you keep using the site after that, the new terms apply.
 
 ## 19. Contact
-Know Your Group INC. · malytskyyo@gmail.com
+Know Your Group INC. · support@regretamin.com

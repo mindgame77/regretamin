@@ -53,7 +53,7 @@ def render(c):
 <div class="hw-say"><h1>Everything here<br>has a source.</h1><ol class="hw-steps">{lines}</ol>
 <p class="hw-go"><a class="hw-btn on" href="../investors/">Browse investors</a><a class="hw-btn" href="../">Open the map</a></p></div></section>
 <section><h2>What a firm page shows</h2><div class="hw-cards">{cards}</div></section>
-<section><h2>10 background checks <em>Coming back soon</em></h2><div class="hw-chks">{checks}</div></section>
+<section><h2>10 background checks <em>In progress</em></h2><div class="hw-chks">{checks}</div></section>
 <section><h2>How to read a result</h2><div class="hw-pills">{pills}</div></section>
 <p class="hw-fine">{E(H.get('disclaimer') or '')}</p>
 </main>"""
