@@ -7,7 +7,7 @@ import { stripeKey as activeKey } from "../_shared/stripe_env.ts";
 import { exitReason } from "../_shared/exit_reason.ts";
 import { removeFolder } from "../_shared/deck_retention.mjs";
 
-const PLAN_MSG = "We couldn't cancel your plan, contact malytskyyo@gmail.com";
+const PLAN_MSG = "We couldn't cancel your plan, contact support@regretamin.com";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const cors = {

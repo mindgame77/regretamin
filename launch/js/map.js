@@ -778,7 +778,7 @@ ${S.sectors.length === 1 ? '' : top.map(([n, v], j) => `<span class="vm-tr"><i s
     // line, the black button. The title no longer names the place or the sector: the buttons and the list card do.
     $('#vm-h1').textContent = 'Where it is heating up.';
     S.countId = (S.countId || 0) + 1; S.shown = null;
-    $('#vm-based').textContent = `Based on ${num(t.deals)} deal${t.deals === 1 ? '' : 's'} and ${num(t.firms || 0)} VC firm${t.firms === 1 ? '' : 's'}`;
+    $('#vm-based').textContent = `Based on ${num(t.deals)} deal${t.deals === 1 ? '' : 's'} and ${num(t.firms || 0)} VC firm${t.firms === 1 ? '' : 's'} active in this period`;
     const note = whoNote();
     $('#vm-legend').innerHTML = note ? `<span class="vm-whonote"><b>${esc(WHO.find(([k]) => k === who())[1])}</b><span>${esc(note)}</span></span>` : '<span class="vm-keys"><span><i class="vm-up"></i>up 10% or more</span><span><i class="vm-flat"></i>steady</span><span><i class="vm-down"></i>down 10% or more</span><span><i class="vm-few"></i>too few to call</span></span>';
   }
@@ -804,7 +804,7 @@ ${S.sectors.length === 1 ? '' : top.map(([n, v], j) => `<span class="vm-tr"><i s
       const k = still ? 1 : Math.min(1, (now - t0) / 500), e = 1 - Math.pow(1 - k, 3);
       const dd = Math.round(a0.deals + (t.deals - a0.deals) * e), ff = Math.round(a0.firms + (t.firms - a0.firms) * e);
       S.shown = { deals: dd, firms: ff };
-      $('#vm-based').textContent = `Based on ${num(dd)} deal${dd === 1 ? '' : 's'} and ${num(ff)} VC firm${ff === 1 ? '' : 's'}`;
+      $('#vm-based').textContent = `Based on ${num(dd)} deal${dd === 1 ? '' : 's'} and ${num(ff)} VC firm${ff === 1 ? '' : 's'} active in this period`;
       if (k < 1) requestAnimationFrame(step);
     };
     step(t0);

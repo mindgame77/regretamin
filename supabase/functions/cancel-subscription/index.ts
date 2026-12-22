@@ -6,7 +6,7 @@ import { stripeKey as activeKey } from "../_shared/stripe_env.ts";
 import { exitReason } from "../_shared/exit_reason.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FAIL = "We couldn't update your plan. Try again or contact malytskyyo@gmail.com";
+const FAIL = "We couldn't update your plan. Try again or contact support@regretamin.com";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

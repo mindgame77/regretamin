@@ -13,7 +13,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLANS = json.load(open(os.path.join(HERE, '..', 'copy.json')))['plans']
-EMAIL = 'malytskyyo@gmail.com'
+EMAIL = 'support@regretamin.com'
 # Plan keys in copy.json: preseed, seed, incubator.
 ALIASES = {'preseed': 'preseed', 'seed': 'seed', 'incubator': 'incubator'}
 

@@ -17,7 +17,7 @@ def test_terms_and_privacy_render_the_approved_pages():
         assert "[DATE]" not in page
         assert "[DATE]" not in page and "{{" not in page
         assert "Know Your Group INC." in page
-        assert 'href="mailto:malytskyyo@gmail.com"' in page
+        assert 'href="mailto:support@regretamin.com"' in page
         assert page.count("<h2>") >= 10
         assert page.count('<a href="#') == page.count("<h2>")
     assert "November 28, 2026" in terms and "7c. Pitch decks you upload" in terms and "reviews your deck" in terms  # pitch decks 26 Nov
