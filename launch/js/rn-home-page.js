@@ -104,7 +104,11 @@
       const takeLi = async (f) => {
         let rows = null;
         try { rows = await (await pyk()).readFile(f); } catch (e) { rows = null; }
-        if (!rows || !rows.length) { S.li = null; return fail('err_li_file', backToBox('li')); }
+        if (!rows || !rows.length) {
+          // recorded for the Analytics page (founder, 22 Dec 2026): a wrong file on the home page, with no account and no file content
+          try { if (sb) Promise.resolve(sb.rpc('li_upload_try', { p_place: 'home', p_result: 'wrong' })).catch(() => {}); } catch (e) { /* never in the way */ }
+          S.li = null; return fail('err_li_file', backToBox('li'));
+        }
         S.li = { name: f.name || 'LinkedIn connections', rows: rows }; showHome();
       };
       const take = S.tab === 'li' ? takeLi : (f) => { const bad = H.checkFile(f); if (bad) { S.file = null; return fail(bad, backToBox('pdf')); } S.file = f; showHome(); };

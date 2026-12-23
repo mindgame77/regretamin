@@ -39,6 +39,10 @@
   .adm .bar{height:10px;background:${AMBER};display:block}.adm .bar.f{background:#EFE3CC}
   .adm .none{color:var(--mute);font-size:14px}.adm .legend{display:flex;gap:16px;font-size:13px;color:var(--ink2);margin-top:8px}.adm .legend i{display:inline-block;width:14px;height:5px;margin-right:6px;vertical-align:middle}
   .adm .scroll{overflow-x:auto}
+  .adm .lisum{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px;color:var(--ink2);margin:-4px 0 12px}.adm .lisum b{font-size:18px;color:${INK};margin-right:4px}.adm .lisum .r b{color:#C4281C}
+  .adm .li{display:inline-block;width:max-content;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}.adm .li.g{background:#E3F4EA;color:#1F7A45}.adm .li.a{background:#FFF1D6;color:#9A5B00}
+  .adm .li.r{background:#FBE4E1;color:#B3261E}.adm .li.m{background:#EEF1F0;color:#586964}.adm .linote{color:var(--mute);font-size:13px;margin:10px 0 0}
+  .adm #adm-li td{white-space:nowrap;overflow-wrap:normal}.adm #adm-li td,.adm #adm-li th{padding-left:6px;padding-right:6px}
   @media(max-width:860px){.adm .nums{grid-template-columns:repeat(2,1fr)}.adm .two{grid-template-columns:1fr}.adm{padding:20px 16px 60px}}
   </style>`;
 
@@ -84,7 +88,7 @@
       + `<div class="box"><h2>Where people come from</h2>${table([['Source'], ['Visitors', 1], ['Registered', 1]], src, 'No visits counted yet.')}</div></div>`
       + `<div class="box"><h2>From visit to payment</h2><table>${fun}</table></div>`
       + `<div class="box"><h2>New registrations</h2>${table([['When'], ['Email'], ['From'], ['Invite'], ['Since']], reg, 'No new registrations in this period.')}</div>`
-      + `<div class="box"><h2>New deck uploads</h2>${table([['When'], ['Email'], ['Deck'], ['Stage and field'], ['Deck score'], ['Verdict'], ['Full research']], decks, 'No decks in this period.')}</div>`
+      + `<div class="box" id="adm-decks"><h2>New deck uploads</h2>${table([['When'], ['Email'], ['Deck'], ['Stage and field'], ['Deck score'], ['Verdict'], ['Full research']], decks, 'No decks in this period.')}</div>`
       + `<div class="box"><h2>Registrations through an invite</h2>${table([['Invited by'], ['Who joined'], ['Friend got', 1], ['Why only 10'], ["Owner's 50"]], inv, 'No invites yet.')}</div>`
       + `<div class="box"><h2>Firms people asked for</h2>${table([['Firm'], ['When'], ['By whom']], asks, 'Nobody asked for a firm in this period.')}</div>`
       + `<div class="two"><div class="box"><h2>Most opened firms</h2>${table([['Firm'], ['Opened', 1]], firms, 'No firm opened in this period.')}</div>`
@@ -110,6 +114,28 @@
       + `<div class="box" id="adm-reads"><h2>Sectors read, and why</h2>${table([['When'], ['Deck'], ['Sectors']], rd, 'No new reports in this period.')}</div>`);
   }
 
+  // LinkedIn uploads (founder, 22 Dec 2026): every try with its result, from admin_linkedin() (nothing for anyone who is not an admin).
+  // Missing function (not yet applied): the box is simply not drawn. It sits right under "New deck uploads".
+  const LI = { worked: ['g', 'Worked'], checking: ['a', 'Checking'], nobody: ['m', 'No investors found'], wrong: ['r', "Not LinkedIn's file"], save_failed: ['r', 'Could not save'] };
+  async function linkedin(d, me) {
+    let got = null;
+    try { got = await sb.rpc('admin_linkedin', { p_days: d }); } catch (e) { got = null; }
+    if (me !== TOKEN || !got || got.error || !got.data) return;
+    const L = got.data, S = L.sum || {}, n = (v) => (v == null ? '·' : fmt(v));
+    const pct = (a, b) => (a == null || !b ? '·' : Math.round(a * 100 / b) + '%');
+    const rows = (L.rows || []).map((r) => { const k = LI[r.result] || ['m', r.result]; return `<tr><td>${esc(when(r.at))}</td><td>${esc(r.email || 'not signed in')}</td>`
+      + `<td>${r.place === 'home' ? 'Home page' : r.place === 'investors' ? 'Investors page' : '·'}</td><td><span class="li ${k[0]}">${esc(k[1])}</span></td>`
+      + `<td class="n">${n(r.people)}</td><td class="n">${pct(r.with_company, r.people)}</td><td class="n">${n(r.investors)}</td><td class="n">${n(r.founders)}</td><td class="n">${n(r.checked)}</td></tr>`; });
+    const sum = `<div class="lisum"><span><b>${fmt(S.tries)}</b> ${S.tries === 1 ? 'try' : 'tries'}</span><span><b>${fmt(S.worked)}</b> worked</span><span><b>${fmt(S.checking)}</b> still checking</span>`
+      + `<span><b>${fmt(S.nobody)}</b> no investors found</span><span class="r"><b>${fmt(S.failed)}</b> failed</span></div>`;
+    const box = `<div class="box" id="adm-li"><h2>LinkedIn uploads</h2>${sum}`
+      + table([['When'], ['Email'], ['Where'], ['Result'], ['People', 1], ['With company', 1], ['Investors', 1], ['Founders', 1], ['Checked online', 1]], rows, 'No LinkedIn uploads in this period.')
+      + `<p class="linote">"With company" is the share of people whose current company is in the file. LinkedIn stopped including it from 20 Dec, so 0% files can only be matched by profile link. Failed tries are recorded from 22 Dec.</p></div>`;
+    const old = document.getElementById('adm-li'); if (old) old.remove();
+    const after = document.getElementById('adm-decks');
+    if (after) after.insertAdjacentHTML('afterend', box); else host.insertAdjacentHTML('beforeend', box);
+  }
+
   async function load(d) {
     DAYS = d; const me = ++TOKEN;
     if (!host.hidden) host.style.opacity = '.5';
@@ -119,6 +145,7 @@
     host.style.opacity = ''; if (notfound) notfound.hidden = true; host.hidden = false;
     document.title = 'Analytics · Regretamin'; draw(data);
     suggestions(d, me);
+    linkedin(d, me);
   }
 
   (async () => {
