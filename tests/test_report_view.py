@@ -209,6 +209,29 @@ def test_the_phrase_is_saved_once_and_first_wins(db):
     assert r['job']['kind'] == 'full' and r['company']['name'] == 'Full Co'                       # nothing else in the report changed
 
 
+FIRMS = os.path.join(MIGS, '20261222240000_report_firms_order_and_save.sql')
+
+
+def test_the_firms_are_saved_once_and_first_wins(db):
+    db.execute(open(FIRMS).read())
+    db.execute(open(FIRMS).read())                                                                # applying twice is harmless
+    pick = json.dumps({'rows': [{'slug': 'a', 'name': 'A Fund'}, {'slug': 'b'}] + [{'slug': f's{i}'} for i in range(6)], 'avatars': ['C', 'D', 5, 'E', 'F', 'G'], 'fit': 40})
+    as_user(db, '')
+    assert db.execute('select report_firms_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0] is None
+    as_user(db, OTHER)
+    assert db.execute('select report_firms_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0] is None   # not your report
+    as_user(db, OWNER)
+    assert db.execute('select report_firms_save(%s, %s::jsonb)', (R_NONE, pick)).fetchone()[0] is None   # not paid as full
+    assert db.execute("select report_firms_save(%s, '{\"rows\": []}'::jsonb)", (R_FULL,)).fetchone()[0] is None   # no count
+    got = db.execute('select report_firms_save(%s, %s::jsonb)', (R_FULL, pick)).fetchone()[0]
+    assert [r['slug'] for r in got['rows']] == ['a', 'b', 's0', 's1', 's2'] and got['rows'][1]['name'] == 'b'   # five at most; a missing name is the slug
+    assert got['avatars'] == ['C', 'D', 'E', 'F'] and got['fit'] == 40                                 # four names at most, strings only
+    again = json.dumps({'rows': [{'slug': 'z'}], 'avatars': [], 'fit': 1})
+    assert db.execute('select report_firms_save(%s, %s::jsonb)', (R_FULL, again)).fetchone()[0] == got   # the first list stays
+    r = db.execute('select result from ready_reports where id = %s', (R_FULL,)).fetchone()[0]
+    assert r['job']['kind'] == 'full' and r['company']['name'] == 'Full Co'                       # nothing else in the report changed
+
+
 def test_the_picture_list_matches_the_folder():
     out = subprocess.run(['node', '--input-type=module', '-e', "import {PICS} from './launch/functions/api/_report/phrase_pics.js'; import {PHRASES, idOf} from './launch/functions/api/_report/phrases.js'; console.log(JSON.stringify({PICS, ids: Object.entries(PHRASES).flatMap(([k, l]) => l.map((_, i) => idOf(k, i)))}))"], capture_output=True, text=True, cwd=ROOT)
     assert out.returncode == 0, out.stderr
