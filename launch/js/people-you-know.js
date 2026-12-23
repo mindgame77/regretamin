@@ -385,11 +385,18 @@
       } catch (e) { ok(null); } };
     } catch (e) { ok(null); }
   });
-  async function takeRows(rows) {
-    if (!rows || !rows.length) { open('wrong'); return; }
+  // Each result is recorded for the Analytics page (founder, 22 Dec 2026): where, what happened and two counts, never names or the file.
+  const tried = (place, result, rows) => { try {
+    const n = Array.isArray(rows) ? rows.length : null, co = Array.isArray(rows) ? rows.filter((x) => x && x.company).length : null;
+    Promise.resolve(sb.rpc('li_upload_try', { p_place: place, p_result: result, p_people: n, p_with_company: co })).catch(() => {});
+  } catch (e) { /* never in the way */ } };
+  async function takeRows(rows, place) {
+    place = place === 'home' ? 'home' : 'investors';
+    if (!rows || !rows.length) { tried(place, 'wrong', null); open('wrong'); return; }
     open('reading', rows.length.toLocaleString('en-US') + ' connections found. Matching them to investors. A few seconds.');
     const saved = await Promise.resolve(sb.rpc('li_save', { p_rows: rows })).catch(() => null);
-    if (!saved || saved.error) { open('wrong'); return; }
+    if (!saved || saved.error) { tried(place, 'save_failed', rows); open('wrong'); return; }
+    tried(place, 'worked', rows);   // saved: "worked" (the Analytics page shows "Checking" while people are still being checked online)
     // Wake the research bot: it takes the people to check at once. Nothing waits for it.
     Promise.resolve(sb.auth.getSession()).then((ss) => { const tok = ss && ss.data && ss.data.session && ss.data.session.access_token; if (tok) fetch('/api/li-ping', { method: 'POST', headers: { authorization: 'Bearer ' + tok } }).catch(() => {}); }).catch(() => {});
     const g = await people().catch(() => null);
@@ -401,13 +408,14 @@
     if (lastLeft !== 0) { close(); banner.hidden = false; return; }   // still being checked: the file is kept, and they appear on a later visit
     await Promise.resolve(sb.rpc('li_delete')).catch(() => null);   // nobody: nothing is kept, and the page stays as it was
     PK.data = null; drawBar(); banner.hidden = false; tell();
+    tried(place, 'nobody', rows);   // the Analytics page shows this instead of the "worked" recorded at the save
     open('nobody', rows.length);
   }
 
   Promise.resolve(sb.auth.getSession()).then(async (r) => {
     if (!(r && r.data && r.data.session)) return;       // signed out: the page is as it is
     const fromHome = await heldRows();                  // connections dropped on the home page before sign-in
-    if (fromHome) { open('reading'); return takeRows(fromHome); }
+    if (fromHome) { open('reading'); return takeRows(fromHome, 'home'); }
     const up = await sb.from('li_uploads').select('row_count').maybeSingle();
     if (up && up.error) return;                         // the tables are not there: nothing shows
     if (!up || !up.data) { banner.hidden = false; return; }

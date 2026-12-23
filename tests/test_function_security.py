@@ -32,6 +32,7 @@ ANON_ALLOWED = {
     "firm_suggest",
     "is_admin",
     "is_paid",
+    "li_upload_try",   # the home page records a wrong LinkedIn file before sign-in (counts only, rate-limited)
     "my_billing",
     "notify_when_checked",
     "public_site_bundle",
