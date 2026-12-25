@@ -1,0 +1,44 @@
+# Angels: runbook for the research bot
+
+From 25 Dec 2026 we save angel investors too. An angel is saved like any other investor: a firm with the type
+**"Angel investor"**, with deals, through the same door you already use (`research-ingest-v2`, your ingest key).
+Nothing else changes in how you research a round.
+
+## When
+Every time you read a round's announcement (a round you claim, or a deal you submit for any firm), also look for
+angels named in it.
+
+## Who counts
+- Only a person the page itself calls an **angel**, **business angel**, **individual investor**, or who invested
+  **personally / in a personal capacity**.
+- Use the name exactly as the page writes it.
+- **Skip** anyone not named ("angels from Google", "a group of founders", "Boston angels from Toast").
+- **Skip** angel groups and syndicates (they are a different type: "Angel group").
+- **Skip** a person who invested through their own fund: save the fund as a normal firm instead.
+- Advisors, board members and employees are not investors unless the page says they invested.
+
+## How to save one angel
+1. Add the angel:
+
+   ```json
+   {"action":"add_firm","firm":{"firm_type":"Angel investor","name":"<name>","source_url":"https://<the page that names them>","website":"<optional: their own site>"}}
+   ```
+
+   - It returns `firm_id`. If the angel is already saved you get the same `firm_id` back (or a 409 with `same_as`:
+     then use that id).
+   - `source_url` must be https and is required. `website` is optional: their own site only.
+2. Send the deal with `submit`, exactly as you send a deal for any firm: the same startup, round, date and source link.
+
+   ```json
+   {"action":"submit","items":[{"firm_id":<angel firm_id>,"box":"F12","table":"v2_deals","fact":{"startup_id":<id>,"round":"Seed","deal_date":"2026-12-21","deal_date_precision":"full date","source_url":"https://<the same page>","source_date":"2026-12-21","source_type":"News","source_level":3}}]}
+   ```
+
+   Leave `lead` out unless the page says the angel led the round. No `round_amount` and no `firm_amount` unless the
+   page gives the angel's own cheque (then `firm_amount` only).
+
+`add_firm` already tags the angel as "Angel investor"; you do not send the type again.
+
+## Never
+- Never open, read or cite linkedin.com (it is refused anyway).
+- Never guess a name, a role or a deal. If the sentence is unclear, skip the person.
+- Never add personal details: no emails, phone numbers, home towns or family.
