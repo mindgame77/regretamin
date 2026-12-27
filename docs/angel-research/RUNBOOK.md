@@ -51,6 +51,15 @@ After an angel is saved, add their own accounts so their page shows them, exactl
   leave it out.
 - `source_url` is the page where you found the link; `source_type` is "Own website", "Company website" or "Profile".
 
+## Look-up tasks: an angel we name for you
+Sometimes we give you a person's name and ask you to find their deals.
+1. Find deals where a public page names them as an investor in a specific startup and round: a funding
+   announcement, the startup's own page, or the angel's own website or portfolio page.
+2. Save the angel (as above, `source_url` = one of those pages) only once you have at least one such deal.
+3. Send each deal the normal way. If the startup or round is not in our data yet, add it like any other deal.
+4. A post where they say "I invested in 100+ startups" without naming them is not a deal.
+5. Then add their social accounts and website (section above). Reply with how many deals you saved.
+
 ## Never
 - Never open, read or cite linkedin.com (it is refused anyway).
 - Never guess a name, a role or a deal. If the sentence is unclear, skip the person.
