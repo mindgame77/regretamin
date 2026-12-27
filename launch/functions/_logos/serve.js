@@ -5,9 +5,10 @@
 //   firms.json      which firms have a logo: the f-*.png names in the bucket, as before ["sequoia", ...]
 //   companies.json  which companies have a logo: the c-*.png names, as before
 //   startups.json   a file kept in the bucket (lower-case startup name -> startup id), as before
+//   startup-ids.json  the ids of all startups with a logo (the s-*.png names, as numbers): read by v2_startup_logos_sync()
 // Answers are kept in the edge cache: pictures a day, the two made lists 10 minutes, a missing file an hour.
 const NAME = /^[a-z0-9][a-z0-9._-]{0,200}\.(png|json)$/;
-export const LISTS = { 'firms.json': 'f-', 'companies.json': 'c-' };
+export const LISTS = { 'firms.json': 'f-', 'companies.json': 'c-', 'startup-ids.json': 's-' };
 const TYPES = { png: 'image/png', json: 'application/json' };
 const DAY = 'public, max-age=86400', TEN_MIN = 'public, max-age=600', HOUR = 'public, max-age=3600';
 
@@ -28,7 +29,8 @@ export async function listNames(bucket, prefix) {
 export async function logoResponse(name, bucket) {
   if (!bucket || !NAME.test(name)) return notFound();
   if (LISTS[name]) {
-    const names = await listNames(bucket, LISTS[name]);
+    let names = await listNames(bucket, LISTS[name]);
+    if (name === 'startup-ids.json') names = names.filter((n) => /^[0-9]+$/.test(n)).map(Number).sort((a, b) => a - b);
     return new Response(JSON.stringify(names), { headers: { 'content-type': TYPES.json, 'cache-control': TEN_MIN } });
   }
   const obj = await bucket.get(name);

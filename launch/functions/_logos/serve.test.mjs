@@ -42,7 +42,7 @@ test('firms.json and companies.json are the f- and c- names in the bucket, sorte
   assert.equal(f.headers.get('content-type'), 'application/json'); assert.equal(f.headers.get('cache-control'), 'public, max-age=600');
   assert.deepEqual(await f.json(), ['a16z', 'sequoia', 'y-combinator']);
   assert.deepEqual(await (await serveLogo(ctx('companies.json'))).json(), ['stripe']);
-  assert.deepEqual(LISTS, { 'firms.json': 'f-', 'companies.json': 'c-' });
+  assert.deepEqual(LISTS, { 'firms.json': 'f-', 'companies.json': 'c-', 'startup-ids.json': 's-' });
 });
 
 test('startups.json is the file kept in the bucket', async () => {
@@ -83,4 +83,11 @@ test('no bucket bound: 404, never an error page', async () => {
 test('the route file hands everything to serveLogo', async () => {
   globalThis.caches = { default: fakeCache() };
   assert.equal((await onRequest(ctx('f-a16z.png'))).status, 200);
+});
+
+test('startup-ids.json: the ids of every s-*.png in the bucket, as numbers, in order (read by v2_startup_logos_sync)', async () => {
+  globalThis.caches = { default: fakeCache() };
+  const b = bucket(['s-42.png', 's-7.png', 's-1000.png', 's-x.png', 'f-sequoia.png', 'startups.json']);
+  const r = await serveLogo(ctx('startup-ids.json', { b }));
+  assert.equal(r.status, 200); assert.deepEqual(await r.json(), [7, 42, 1000]);
 });
