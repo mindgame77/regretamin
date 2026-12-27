@@ -38,6 +38,19 @@ angels named in it.
 
 `add_firm` already tags the angel as "Angel investor"; you do not send the type again.
 
+## Social accounts and website
+After an angel is saved, add their own accounts so their page shows them, exactly as you do for a firm
+(`submit`, box `F19`, table `v2_social_accounts`, plus `website_url` if you find their own site).
+
+- **Platforms:** X, LinkedIn, YouTube, Instagram, Substack, and their personal website.
+- **Only accounts that are clearly theirs:** linked from their own website, from their company's team page, or
+  from another of their own verified profiles. Same name alone is not enough: skip it.
+- **LinkedIn:** save their profile link only when one of those pages links to it. Never open linkedin.com, never
+  search on it, never read a profile. No follower count for LinkedIn.
+- **Follower count:** only when the profile shows an exact number without signing in (as for firms); otherwise
+  leave it out.
+- `source_url` is the page where you found the link; `source_type` is "Own website", "Company website" or "Profile".
+
 ## Never
 - Never open, read or cite linkedin.com (it is refused anyway).
 - Never guess a name, a role or a deal. If the sentence is unclear, skip the person.
