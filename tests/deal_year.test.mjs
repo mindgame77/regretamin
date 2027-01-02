@@ -108,6 +108,61 @@ test('Sectors and Rounds have This year \/ All time, and Deals announced is all 
   assert.doesNotMatch(announced.box.innerHTML, /Jan|12 months/);
 });
 
+test('This year on Sectors and Rounds uses the same window as Deals, this year', () => {
+  const fresh = {
+    window: { REGRET: { copy } },
+    document: { addEventListener() {}, getElementById() { return null; }, createElement: () => el(), body: { appendChild() {} } },
+    console, URL, Intl, Date,
+  };
+  fresh.window.window = fresh.window;
+  fresh.globalThis = fresh;
+  vm.createContext(fresh);
+  vm.runInContext(read('launch/js/dates.js'), fresh, { filename: 'dates.js' });
+  vm.runInContext(js, fresh, { filename: 'company.js' });
+  const now = new Date();
+  const utcYear = now.getUTCFullYear();
+  const start = now.getUTCMonth() < 5 ? utcYear - 1 : utcYear;
+  const main = mainEl();
+  const act = main.set('.actw', el());
+  main.set('.pmain', el());
+  main.set('.ph .m', el());
+  const charts = ['s', 'r', 'd'].map(k => {
+    const tile = el();
+    tile.attrs['data-chart'] = k;
+    const sw = el();
+    const box = el();
+    tile.kids = { '.segw': sw, '.cc': box };
+    tile.sw = sw;
+    tile.box = box;
+    return tile;
+  });
+  main.charts = charts;
+  fresh.window.RegretCompany.render(main, {
+    open: true, checks: [],
+    firm: { name: 'Example', slug: 'example' },
+    activity: {
+      deals: [
+        { company: 'WinA', date: start + '-03-01', date_precision: 'full date', sector: 'Fintech', round: 'Seed' },
+        { company: 'WinB', date: start + '-04-02', date_precision: 'full date', sector: 'Health', round: 'Seed' },
+        { company: 'WinC', date: start + '-05-03', date_precision: 'full date', sector: 'Bio', round: 'Series A' },
+        { company: 'Old', date: '2019-06-01', date_precision: 'full date', sector: 'Security', round: 'Series A' },
+      ],
+    },
+    sections: [],
+  });
+  const [sectors, rounds] = charts;
+  assert.match(act.innerHTML, /Deals, this year/);
+  assert.match(act.innerHTML, />3</);
+  assert.match(sectors.sw.innerHTML, /This year/);
+  assert.match(rounds.sw.innerHTML, /This year/);
+  assert.match(sectors.box.innerHTML, /aria-label="3 deals"/);
+  assert.doesNotMatch(sectors.box.innerHTML, /No deals in this range|Security/);
+  assert.doesNotMatch(rounds.box.innerHTML, /No deals in this range/);
+  assert.match(rounds.box.innerHTML, /Seed/);
+  assert.match(js, /RegretActivity\.inThisYear/);
+  assert.doesNotMatch(js, /pacificYear/);
+});
+
 test('fewer than 3 deals this year hides the switch and shows all time', () => {
   const y = String(new Date().getFullYear());
   const { charts } = paint({
