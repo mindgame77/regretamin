@@ -127,13 +127,17 @@
     const y = d.getUTCFullYear();
     return String(d.getUTCMonth() < 5 ? y - 1 : y);
   }
-  function countThisYear(deals, now) {
+  function inThisYear(deal, now) {
     const d = now instanceof Date && !isNaN(now) ? now : new Date();
+    const y = yearOf(deal && deal.date);
+    if (!y) return false;
     const start = activityYear(d);
     const end = String(d.getUTCFullYear());
+    return y >= start && y <= end;
+  }
+  function countThisYear(deals, now) {
     return (deals || []).filter(function (deal) {
-      const y = yearOf(deal && deal.date);
-      return y >= start && y <= end;
+      return inThisYear(deal, now);
     }).length;
   }
   // Active and Low activity use dated deals in the window only.
@@ -169,5 +173,5 @@
     const t = TEXTS[String(text || '')];
     return t ? { cls: t[1], text: String(text), rank: t[0] } : null;
   }
-  root.RegretActivity = { activityYear: activityYear, countThisYear: countThisYear, rank: rank, label: label, fromText: fromText };
+  root.RegretActivity = { activityYear: activityYear, inThisYear: inThisYear, countThisYear: countThisYear, rank: rank, label: label, fromText: fromText };
 })(typeof window !== 'undefined' ? window : globalThis);

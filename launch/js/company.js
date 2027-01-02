@@ -2338,10 +2338,6 @@
   // Sectors and Rounds share This year / Since 2021. Deals announced is all time, one bar per year.
   let CHART_PERIOD = 'year', CHART_P = null;
   const RC = { 'Series A': '#2F70F2', 'Undisclosed': '#9A97AD', 'Seed': '#1F9D6A', 'Series B': '#D9822B', 'Series C+': '#7952D8', 'Pre-seed': '#D968A0' };
-  function pacificYear() {
-    try { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' }).format(new Date()); }
-    catch (e) { return String(new Date().getFullYear()); }
-  }
   function dealYear(d) {
     const y = String(d && d.date || '').match(/(\d{4})/);
     return y ? y[1] : '';
@@ -2358,8 +2354,8 @@
   function periodDeals(all, period) {
     const rows = (all || []).filter(d => dealYear(d));
     if (period === 'all') return rows;
-    const y = pacificYear();
-    return rows.filter(d => dealYear(d) === y);
+    // Same window as Deals, this year: last year plus this year from January through May, this year only from June.
+    return rows.filter(d => window.RegretActivity.inThisYear(d));
   }
   function topSectors(ds) {
     const c = {};
